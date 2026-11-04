@@ -12,7 +12,7 @@ export function ByLine({ r, d }: { r: StudentRecord; d: DomainKey }) {
   if (!by.length) return <span>עדיין לא מולא</span>;
   return (
     <span>מילאו: {by.map((b, k) => (
-      <span key={k}>{k > 0 && ' · '}<b>{b.name ?? ROLES[b.role].name}</b> ({b.name ? 'מחנך/ת' : ROLES[b.role].short}, {fmtDate(b.date)})</span>
+      <span key={k}>{k > 0 && ' · '}<b>{b.name ?? ROLES[b.role].name}</b> ({b.as ?? (b.name ? 'מחנך/ת' : ROLES[b.role].short)}, {fmtDate(b.date)})</span>
     ))}</span>
   );
 }
@@ -26,7 +26,7 @@ export function RatingSection({ sid, d }: { sid: number; d: DomainKey }) {
   const cur = r.cur[d] ?? {};
   const n = D.items.length;
   const got = Object.keys(cur).length;
-  const mine = (r.by[d] ?? []).some((b) => b.role === s.roleKey);
+  const mine = (r.by[d] ?? []).some((b) => s.isMine(b));
 
   const meta = (
     <>

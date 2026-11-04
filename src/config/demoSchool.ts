@@ -2,12 +2,12 @@
  * Invented school data for the demo: teachers, classes, groups and students.
  * In the real system this comes from Mashov and the school's admin screen.
  */
-import type { Role, RoleKey, Student, Unit } from '../types';
+import type { Role, RoleKey, SectionKey, Student, Unit } from '../types';
 import { makeId, rng } from '../lib/util';
 
 export const ROLES: Record<RoleKey, Role> = {
   mechanech: {
-    name: 'רונית לוי', first: 'רונית', title: 'מחנכת ח׳3', short: 'מחנכת', id: makeId('31278454'), phone: '4521',
+    name: 'רונית לוי', first: 'רונית', title: 'מחנכת ח׳3 ומורה למתמטיקה', short: 'מחנכת', id: makeId('31278454'), phone: '4521',
     sections: ['personal', 'hobbies', 'opening', 'listen', 'oral', 'attention', 'motivation', 'emotional', 'social', 'behavior', 'strengths'],
   },
   english: {
@@ -74,8 +74,18 @@ export const idsOf = (f: (s: Student) => boolean) => STUDENTS.filter(f).map((s) 
 const classUnit = (c: string): Unit => ({ key: 'c' + c, label: `כיתה ${c}`, sub: `מחנך/ת: ${HOMEROOM[c]}`, ids: idsOf((s) => s.cls === c), group: false });
 const MIXED = 'תלמידים מכיתות ח׳1, ח׳2, ח׳3';
 
+/** A class the teacher teaches a subject in, without being its homeroom teacher. */
+const teachUnit = (c: string, subject: string, as: string, sections: SectionKey[]): Unit =>
+  ({ ...classUnit(c), key: `t${c}`, label: `${subject} · ${c}`, sections, as });
+const MATH_SECS: SectionKey[] = ['attention', 'motivation', 'math'];
+
 export const UNITS: Record<RoleKey, Unit[]> = {
-  mechanech: [{ ...classUnit('ח׳3'), sub: 'כיתת החינוך שלך' }],
+  // the homeroom class comes first; in the other classes she is only the maths teacher
+  mechanech: [
+    { ...classUnit('ח׳3'), sub: 'כיתת החינוך שלך' },
+    teachUnit('ח׳1', 'מתמטיקה', 'מורה למתמטיקה', MATH_SECS),
+    teachUnit('ח׳2', 'מתמטיקה', 'מורה למתמטיקה', MATH_SECS),
+  ],
   english: [
     { key: 'ga', label: 'אנגלית · הקבצה א׳', sub: MIXED, ids: idsOf((s) => s.eng === 'a'), group: true },
     { key: 'gb', label: 'אנגלית · הקבצה ב׳', sub: MIXED, ids: idsOf((s) => s.eng === 'b'), group: true },

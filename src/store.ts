@@ -3,10 +3,10 @@
  * In the real system the files live on a server; only this module would change.
  */
 import { useSyncExternalStore } from 'react';
-import type { DomainKey, FormSectionKey, RoleKey, SectionKey, StudentRecord, Unit, View } from './types';
+import type { ByEntry, DomainKey, FormSectionKey, RoleKey, SectionKey, StudentRecord, Unit, View } from './types';
 import { BASE_TAGS, DOMAINS, DOMAIN_ORDER, PERIOD } from './config/tik';
 import { ROLES, SEED_MY_TAGS, UNITS } from './config/demoSchool';
-import { analyze, draftLine, draftStrengths } from './lib/logic';
+import { analyze, byPerson, draftLine, draftStrengths, inFileOrder, sectionState, studentProgress } from './lib/logic';
 import { seed } from './lib/seed';
 import { todayISO } from './lib/util';
 
@@ -75,6 +75,24 @@ class Store {
   curUnit(): Unit { const us = this.units(); return us.find((u) => u.key === this.ui.unit) ?? us[0]; }
   homeLabel() { const us = this.units(); return us.length === 1 ? 'הכיתה שלי' : us[0].group ? 'הקבוצות שלי' : 'הכיתות שלי'; }
 
+  /* ---- what this teacher fills, per class and per student ---- */
+  unitSecs(u: Unit): SectionKey[] { return u.sections ?? this.role.sections; }
+  /** A teacher can meet a student in more than one class (homeroom and a subject): they fill the sections of all of them. */
+  secsFor(sid: number): SectionKey[] {
+    const us = this.units().filter((u) => u.ids.includes(sid));
+    return inFileOrder((us.length ? us : [this.curUnit()]).flatMap((u) => this.unitSecs(u)));
+  }
+  /** "מורה למתמטיקה" when the teacher meets this student only as a subject teacher; empty in their own role. */
+  hatFor(sid: number): string | undefined {
+    const us = this.units().filter((u) => u.ids.includes(sid));
+    return us.some((u) => !u.as) ? undefined : us[0]?.as;
+  }
+  /** Homeroom teacher of this student (sees parents' details and the other private parts). */
+  isHomeroomOf(sid: number) { return this.roleKey === 'mechanech' && this.hatFor(sid) === undefined && this.units().some((u) => u.ids.includes(sid)); }
+  isMine(b: ByEntry) { return b.role === this.roleKey && byPerson(b) === this.role.name; }
+  progress(sid: number) { return studentProgress(this.rec(sid), this.roleKey, { secs: this.secsFor(sid), person: this.role.name }); }
+  secState(sid: number, sec: SectionKey) { return sectionState(this.rec(sid), sec, this.roleKey, this.role.name); }
+
   toast(msg: string) {
     this.setUi({ toast: msg });
     clearTimeout(this.toastTimer);
@@ -108,7 +126,10 @@ class Store {
   /* ---- ratings ---- */
   private addBy(r: StudentRecord, d: DomainKey) {
     const by = (r.by[d] ??= []);
-    if (!by.some((b) => b.role === this.roleKey)) by.push({ role: this.roleKey, date: todayISO() });
+    if (!by.some((b) => this.isMine(b))) {
+      const as = this.hatFor(this.data.recs.indexOf(r));
+      by.push(as ? { role: this.roleKey, date: todayISO(), as } : { role: this.roleKey, date: todayISO() });
+    }
   }
   rate(sid: number, d: DomainKey, i: number, v: number) {
     let alerted = false;

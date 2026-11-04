@@ -1,7 +1,6 @@
 import type { SectionKey } from '../types';
 import { DOT, SECTIONS, STATUS_LABEL, isDomain } from '../config/tik';
 import { STUDENTS } from '../config/demoSchool';
-import { sectionState, studentProgress } from '../lib/logic';
 import { pctOf } from '../lib/util';
 import { useStore } from '../store';
 import { Bar, Crumbs, StatusChip } from './common';
@@ -23,16 +22,15 @@ function SectionBody({ sid, sec }: { sid: number; sec: SectionKey }) {
 
 export function StudentView() {
   const s = useStore();
-  const rk = s.roleKey;
   const sid = s.ui.sid;
   const st = STUDENTS[sid];
-  const r = s.rec(sid);
-  const secs = s.role.sections;
+  const secs = s.secsFor(sid);
+  const hat = s.hatFor(sid);
   // open on the first section that still needs work
   const sec = s.ui.sec && secs.includes(s.ui.sec)
     ? s.ui.sec
-    : secs.find((x) => !['done', 'skipped'].includes(sectionState(r, x, rk))) ?? secs[0];
-  const p = studentProgress(r, rk);
+    : secs.find((x) => !['done', 'skipped'].includes(s.secState(sid, x))) ?? secs[0];
+  const p = s.progress(sid);
   const next = secs[secs.indexOf(sec) + 1];
   const ids = s.curUnit().ids;
   const nextSid = ids[(ids.indexOf(sid) + 1) % ids.length];
@@ -46,6 +44,7 @@ export function StudentView() {
           <div className="facts small">
             <span>כיתה <b>{st.cls}</b></span><span>ת״ז <b className="num">{st.id}</b></span>
             <span>תאריך לידה <b className="num">{st.birth}</b></span><span className="chip mashov">פרטים ממשוב</span>
+            {hat && <span className="chip empty">את/ה {hat} של {st.first}</span>}
           </div>
         </div>
         <div className="stack" style={{ gap: '.5rem', minWidth: '14rem' }}>
@@ -58,7 +57,7 @@ export function StudentView() {
         <nav className="snav" aria-label="פרקי התיק">
           <div className="snav-title">הפרקים שלך</div>
           {secs.map((x) => {
-            const ss = sectionState(r, x, rk);
+            const ss = s.secState(sid, x);
             return (
               <button key={x} aria-current={sec === x ? 'true' : undefined} onClick={() => s.go('student', { sec: x })}>
                 <span className={`dot ${ss}`} aria-label={STATUS_LABEL[ss]}>{DOT[ss]}</span>

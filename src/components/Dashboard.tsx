@@ -3,7 +3,7 @@ import { CLASSES, HOMEROOM, ROLES, ROLE_ORDER, STUDENTS, UNITS, idsOf } from '..
 import { lowCount, studentProgress } from '../lib/logic';
 import { fmtDate, pctOf } from '../lib/util';
 import { useStore } from '../store';
-import type { RoleKey } from '../types';
+import type { RoleKey, SectionKey } from '../types';
 import { Bar } from './common';
 
 /** Grade overview for the counsellor / coordinator. */
@@ -20,9 +20,19 @@ export function Dashboard() {
     .filter((x) => x.l.n >= 3 || x.r.alerts.length)
     .sort((a, b) => b.r.alerts.length - a.r.alerts.length || b.l.n - a.l.n);
   const attn = attnAll.slice(0, 8);
-  const people: { name: string; title: string; rk: RoleKey; ids: number[] }[] = [
-    ...CLASSES.map((c) => ({ name: HOMEROOM[c], title: `מחנך/ת ${c}`, rk: 'mechanech' as RoleKey, ids: idsOf((x) => x.cls === c) })),
-    ...(['english', 'matal'] as RoleKey[]).map((rk) => ({ name: ROLES[rk].name, title: ROLES[rk].title, rk, ids: [...new Set(UNITS[rk].flatMap((u) => u.ids))] })),
+  type Person = { key: string; name: string; title: string; rk: RoleKey; ids: number[]; secs?: SectionKey[] };
+  // a homeroom teacher who also teaches a subject gets a second row for those classes
+  const teaching: Person[] = ROLE_ORDER.flatMap((rk) => {
+    const us = UNITS[rk].filter((u) => u.as);
+    return us.length ? [{
+      key: `${rk}-as`, name: ROLES[rk].name, title: `${us[0].as} ${us.map((u) => u.label.split(' · ').pop()).join(', ')}`,
+      rk, ids: [...new Set(us.flatMap((u) => u.ids))], secs: us[0].sections,
+    }] : [];
+  });
+  const people: Person[] = [
+    ...CLASSES.map((c) => ({ key: c, name: HOMEROOM[c], title: `מחנך/ת ${c}`, rk: 'mechanech' as RoleKey, ids: idsOf((x) => x.cls === c) })),
+    ...teaching,
+    ...(['english', 'matal'] as RoleKey[]).map((rk) => ({ key: rk, name: ROLES[rk].name, title: ROLES[rk].title, rk, ids: [...new Set(UNITS[rk].flatMap((u) => u.ids))] })),
   ];
 
   return (
@@ -69,9 +79,9 @@ export function Dashboard() {
             <thead><tr><th>בעל/ת תפקיד</th><th>תיקים שהושלמו</th><th>התקדמות</th><th /></tr></thead>
             <tbody>
               {people.map((pp) => {
-                const c = pp.ids.filter((i) => studentProgress(s.rec(i), pp.rk).status === 'done').length;
+                const c = pp.ids.filter((i) => studentProgress(s.rec(i), pp.rk, { secs: pp.secs, person: pp.name }).status === 'done').length;
                 return (
-                  <tr key={pp.name}>
+                  <tr key={pp.key}>
                     <td><b>{pp.name}</b><div className="small muted">{pp.title}</div></td>
                     <td className="num">{c} / {pp.ids.length}</td>
                     <td style={{ minWidth: '8rem' }}><Bar pct={pctOf(c, pp.ids.length)} /></td>

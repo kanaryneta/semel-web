@@ -1,7 +1,7 @@
 import type { DomainKey } from '../types';
 import { DOMAINS, PERIOD, SCALES, isDomain, word } from '../config/tik';
 import { STUDENTS } from '../config/demoSchool';
-import { isSkipped, sectionState } from '../lib/logic';
+import { isSkipped } from '../lib/logic';
 import { useStore } from '../store';
 import { Crumbs, MashovHint } from './common';
 
@@ -10,7 +10,7 @@ export function BulkView() {
   const s = useStore();
   const u = s.curUnit();
   const US = u.ids.map((i) => STUDENTS[i]);
-  const doms = s.role.sections.filter(isDomain) as DomainKey[];
+  const doms = s.unitSecs(u).filter(isDomain) as DomainKey[];
   const d = s.ui.bulk.dom && doms.includes(s.ui.bulk.dom) ? s.ui.bulk.dom : doms[0];
   const D = DOMAINS[d];
   const idx = Math.min(s.ui.bulk.idx, D.items.length - 1);
@@ -28,7 +28,7 @@ export function BulkView() {
       </div>
       <div className="domchips" role="group" aria-label="בחירת פרק">
         {doms.map((x) => {
-          const c = US.filter((st) => ['done', 'skipped'].includes(sectionState(s.rec(st.i), x, s.roleKey))).length;
+          const c = US.filter((st) => ['done', 'skipped'].includes(s.secState(st.i, x))).length;
           return (
             <button key={x} aria-pressed={x === d} onClick={() => s.setUi({ bulk: { dom: x, idx: 0 } })}>
               {DOMAINS[x].title} <span className="num muted small">{c}/{US.length}</span>

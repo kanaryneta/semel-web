@@ -92,6 +92,8 @@ export interface ByEntry {
   date: string;
   /** set when the filler is a homeroom teacher other than the demo one */
   name?: string;
+  /** the hat the filler wore, when not their role's usual one (e.g. "מורה למתמטיקה") */
+  as?: string;
 }
 
 export interface Convo {
@@ -138,4 +140,8 @@ export interface Unit {
   ids: number[];
   /** an ability group that mixes classes */
   group: boolean;
+  /** the teacher's sections for this class, when they differ from the role's (e.g. a homeroom teacher who also teaches a subject here) */
+  sections?: SectionKey[];
+  /** what the teacher is in this class, when it isn't their role (e.g. "מורה למתמטיקה") */
+  as?: string;
 }

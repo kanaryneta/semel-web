@@ -1,4 +1,4 @@
-import type { DomainKey, RoleKey, SectionKey, Status, StudentRecord } from '../types';
+import type { ByEntry, DomainKey, RoleKey, SectionKey, Status, StudentRecord } from '../types';
 import { DOMAINS, DOMAIN_ORDER, FORM, PERIOD, SECTIONS, isDomain } from '../config/tik';
 import { ROLES } from '../config/demoSchool';
 import { filled } from './util';
@@ -17,12 +17,23 @@ export function emptyRec(): StudentRecord {
 /** The opening page said "yes" for this domain, so nobody needs to fill it. */
 export const isSkipped = (r: StudentRecord, d: DomainKey) => r.opening[d] === true && !r.force[d];
 
-export function sectionState(r: StudentRecord, sec: SectionKey, roleKey: RoleKey): Status {
+/** Who filled it: other homeroom teachers carry their name; an entry without one is the demo user of that role. */
+export const byPerson = (b: ByEntry) => b.name ?? ROLES[b.role].name;
+
+/** Sections in the order of the paper file (by page). */
+export const inFileOrder = (secs: SectionKey[]) =>
+  [...new Set(secs)].sort((a, b) => parseInt(SECTIONS[a].page) - parseInt(SECTIONS[b].page));
+
+/**
+ * person: count a rating section as done only once this person signed it.
+ * Without it, anyone in the role counts (the grade overview works that way).
+ */
+export function sectionState(r: StudentRecord, sec: SectionKey, roleKey: RoleKey, person?: string): Status {
   if (isDomain(sec)) {
     if (isSkipped(r, sec)) return 'skipped';
     const n = DOMAINS[sec].items.length;
     const got = Object.keys(r.cur[sec] ?? {}).length;
-    const mine = (r.by[sec] ?? []).some((b) => b.role === roleKey);
+    const mine = (r.by[sec] ?? []).some((b) => b.role === roleKey && (!person || byPerson(b) === person));
     if (got === n && mine) return 'done';
     return got > 0 ? 'partial' : 'empty';
   }
@@ -50,9 +61,9 @@ export function sectionState(r: StudentRecord, sec: SectionKey, roleKey: RoleKey
   }
 }
 
-export function studentProgress(r: StudentRecord, roleKey: RoleKey) {
-  const secs = ROLES[roleKey].sections;
-  const states = secs.map((s) => sectionState(r, s, roleKey));
+export function studentProgress(r: StudentRecord, roleKey: RoleKey, opts: { secs?: SectionKey[]; person?: string } = {}) {
+  const secs = opts.secs ?? ROLES[roleKey].sections;
+  const states = secs.map((s) => sectionState(r, s, roleKey, opts.person));
   const done = states.filter((s) => s === 'done' || s === 'skipped').length;
   const status: Status = done === secs.length ? 'done' : states.some((s) => s !== 'empty') ? 'partial' : 'empty';
   return { done, total: secs.length, status };

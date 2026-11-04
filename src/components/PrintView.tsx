@@ -12,7 +12,7 @@ export function PrintView() {
   const sid = s.ui.sid;
   const st = STUDENTS[sid];
   const r = s.rec(sid);
-  const seesPrivate = s.roleKey === 'mechanech' || s.roleKey === 'yoetzet';
+  const seesPrivate = s.roleKey === 'yoetzet' || s.isHomeroomOf(sid);
 
   const domainTable = (d: DomainKey) => {
     const D = DOMAINS[d];

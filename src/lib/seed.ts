@@ -84,5 +84,11 @@ export function seed(): StudentRecord[] {
     }
     if (R() < 0.4 && !recs[si].opening.english) fillDomain(si, 'english', 'english', '2026-10-30');
   }
+  // רונית also teaches maths in ח׳1 and has started there
+  [10, 11, 12, 13].forEach((si) => {
+    if (recs[si].opening.math) return;
+    fillDomain(si, 'math', 'mechanech', '2026-11-03');
+    recs[si].by.math![0].as = 'מורה למתמטיקה';
+  });
   return recs;
 }

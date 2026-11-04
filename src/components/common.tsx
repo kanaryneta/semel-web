@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type { Status, Student } from '../types';
 import { PERIOD, STATUS_LABEL } from '../config/tik';
-import { daysLeft, studentProgress } from '../lib/logic';
+import { daysLeft } from '../lib/logic';
 import { fmtDate, pctOf } from '../lib/util';
 import { useStore } from '../store';
 
@@ -51,7 +51,7 @@ export function Crumbs({ last, mid }: { last: ReactNode; mid?: ReactNode }) {
 
 export function StudentRow({ st, showCls }: { st: Student; showCls: boolean }) {
   const s = useStore();
-  const p = studentProgress(s.rec(st.i), s.roleKey);
+  const p = s.progress(st.i);
   return (
     <div className="srow">
       <div>

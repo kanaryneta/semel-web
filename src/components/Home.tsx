@@ -1,13 +1,14 @@
 import { SECTIONS } from '../config/tik';
 import { STUDENTS } from '../config/demoSchool';
-import { studentProgress } from '../lib/logic';
 import { pctOf } from '../lib/util';
-import { useStore } from '../store';
-import type { RoleKey, StudentRecord } from '../types';
+import { store, useStore } from '../store';
+import type { SectionKey } from '../types';
 import { Bar, DeadlineCard, SearchBox, StudentRow } from './common';
 
-function unitStats(ids: number[], rec: (i: number) => StudentRecord, rk: RoleKey) {
-  const ps = ids.map((i) => studentProgress(rec(i), rk));
+const secList = (secs: SectionKey[]) => secs.map((x) => SECTIONS[x].title).join(' · ');
+
+function unitStats(ids: number[]) {
+  const ps = ids.map((i) => store.progress(i));
   return {
     done: ps.reduce((a, p) => a + p.done, 0),
     total: ps.reduce((a, p) => a + p.total, 0),
@@ -22,11 +23,12 @@ export function HomeView() {
   const units = s.units();
   if (units.length === 1) return <UnitView />;
 
-  const rk = s.roleKey;
   const grp = units[0].group;
   const plural = grp ? 'קבוצות' : 'כיתות';
   const myIds = [...new Set(units.flatMap((u) => u.ids))];
-  const all = unitStats(myIds, (i) => s.rec(i), rk);
+  const all = unitStats(myIds);
+  // a homeroom teacher who also teaches a subject fills different sections in each class
+  const sameSecs = units.every((u) => secList(s.unitSecs(u)) === secList(s.unitSecs(units[0])));
   const hits = s.ui.q ? myIds.map((i) => STUDENTS[i]).filter((st) => `${st.first} ${st.last}`.includes(s.ui.q)) : [];
 
   return (
@@ -35,7 +37,9 @@ export function HomeView() {
         <h1>שלום, {s.role.first}</h1>
         <p className="muted">
           יש לך <b className="num">{myIds.length}</b> תלמידים ב-{units.length} {plural}. בוחרים {grp ? 'קבוצה' : 'כיתה'} ומתחילים למלא.
-          בכל תיק מופיעים רק הפרקים שלך: <b>{s.role.sections.map((x) => SECTIONS[x].title).join(' · ')}</b>.
+          {sameSecs
+            ? <>בכל תיק מופיעים רק הפרקים שלך: <b>{secList(s.unitSecs(units[0]))}</b>.</>
+            : <>בכל תיק מופיעים רק הפרקים שבאחריותך, והם תלויים בתפקיד שלך בכיתה: בכיתת החינוך כל פרקי המחנך/ת, ובכיתות שבהן את/ה מלמד/ת רק פרקי המורה המקצועי.</>}
         </p>
       </div>
       <div className="hero-row">
@@ -54,7 +58,7 @@ export function HomeView() {
       ) : (
         <div className="units">
           {units.map((u) => {
-            const st = unitStats(u.ids, (i) => s.rec(i), rk);
+            const st = unitStats(u.ids);
             const left = st.n - st.complete;
             return (
               <div className="card unit" key={u.key}>
@@ -63,6 +67,7 @@ export function HomeView() {
                   {left ? <span className="chip partial">{left} טרם הושלמו</span> : <span className="chip done">הכול הושלם</span>}
                 </div>
                 <p className="small muted">{u.sub} · <span className="num">{st.n}</span> תלמידים</p>
+                {!sameSecs && <p className="small"><span className="chip mashov">{u.as ?? 'מחנך/ת'}</span> {u.as ? <>הפרקים שלך כאן: {secList(s.unitSecs(u))}</> : <>כל פרקי המחנך/ת (<span className="num">{s.unitSecs(u).length}</span>)</>}</p>}
                 <Bar pct={pctOf(st.done, st.total)} />
                 <p className="small muted num">{st.done} מתוך {st.total} פרקים מולאו</p>
                 <button className="btn primary" onClick={() => s.openUnit(u.key)}>לרשימת התלמידים ←</button>
@@ -78,14 +83,13 @@ export function HomeView() {
 /** One class or group: the student list. */
 export function UnitView() {
   const s = useStore();
-  const rk = s.roleKey;
   const u = s.curUnit();
   const multi = s.units().length > 1;
-  const st = unitStats(u.ids, (i) => s.rec(i), rk);
+  const st = unitStats(u.ids);
 
   let list = u.ids.map((i) => STUDENTS[i]);
-  if (s.ui.filter === 'todo') list = list.filter((x) => studentProgress(s.rec(x.i), rk).status !== 'done');
-  if (s.ui.filter === 'done') list = list.filter((x) => studentProgress(s.rec(x.i), rk).status === 'done');
+  if (s.ui.filter === 'todo') list = list.filter((x) => s.progress(x.i).status !== 'done');
+  if (s.ui.filter === 'done') list = list.filter((x) => s.progress(x.i).status === 'done');
   if (s.ui.q) list = list.filter((x) => `${x.first} ${x.last}`.includes(s.ui.q));
 
   const tabs: [typeof s.ui.filter, string][] = [['all', 'כל התלמידים'], ['todo', 'טרם הושלמו'], ['done', 'הושלמו']];
@@ -101,7 +105,7 @@ export function UnitView() {
         <h1>{multi ? u.label : `שלום, ${s.role.first}`}</h1>
         <p className="muted">
           {multi
-            ? <>{u.sub} · <span className="num">{st.n}</span> תלמידים</>
+            ? <>{u.sub} · <span className="num">{st.n}</span> תלמידים{u.as && <> · כאן את/ה {u.as}, ובכל תיק מופיעים רק: <b>{secList(s.unitSecs(u))}</b></>}</>
             : `אלה התלמידים בכיתת החינוך שלך, ${u.label}. בכל תיק מופיעים רק הפרקים שבאחריותך.`}
         </p>
       </div>
