@@ -44,7 +44,7 @@ export function Shell() {
           </div>
         </div>
       </header>
-      <div className="ribbon"><div className="wrap">אב-טיפוס להדגמה · כל התלמידים, המורים והנתונים מומצאים · הנתונים נשמרים רק בדפדפן הזה</div></div>
+      <div className="ribbon"><div className="wrap">גרסת הדגמה · כל התלמידים, המורים והנתונים מומצאים · הנתונים נשמרים רק בדפדפן הזה</div></div>
       <main className="page wrap"><View /></main>
       <footer className="foot">
         <div className="wrap">

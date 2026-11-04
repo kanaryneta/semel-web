@@ -55,11 +55,11 @@ export function Login() {
                 <input ref={codeRef} className="input big" id="login-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6}
                   placeholder="– – – – – –" value={code} onChange={(e) => setCode(e.target.value)} />
               </div>
-              <p className="small mashov-hint">באב-טיפוס הקוד הוא 123456</p>
+              <p className="small mashov-hint">בגרסת ההדגמה הקוד הוא 123456</p>
               {a.err && <p className="err">{a.err}</p>}
               <button className="btn primary" type="submit">כניסה למערכת</button>
               <div className="row">
-                <button className="btn link" type="button" onClick={() => s.toast('בגרסה האמיתית נשלח עכשיו קוד חדש ב-SMS. באב-טיפוס הקוד הוא 123456.')}>לא קיבלתי קוד, שלחו שוב</button>
+                <button className="btn link" type="button" onClick={() => s.toast('בגרסה האמיתית נשלח עכשיו קוד חדש ב-SMS. בגרסת ההדגמה הקוד הוא 123456.')}>לא קיבלתי קוד, שלחו שוב</button>
                 <button className="btn link" type="button" onClick={() => s.setUi({ auth: { step: 'id', id: '', err: '' } })}>חזרה</button>
               </div>
             </form>
@@ -81,7 +81,7 @@ export function Login() {
           <li>כניסה בשני שלבים: תעודת זהות וקוד חד-פעמי לטלפון</li>
           <li>רק מורים שהמזכירות רשמה יכולים להיכנס</li>
           <li>ניתוק אוטומטי אחרי 15 דקות בלי פעילות</li>
-          <li>אב-טיפוס: כל השמות, המספרים והנתונים מומצאים</li>
+          <li>גרסת הדגמה: כל השמות, המספרים והנתונים מומצאים</li>
         </ul>
       </div>
     </main>
