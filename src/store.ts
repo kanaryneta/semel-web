@@ -10,8 +10,8 @@ import { analyze, byPerson, draftLine, draftStrengths, inFileOrder, sectionState
 import { seed } from './lib/seed';
 import { todayISO } from './lib/util';
 
-// v2: classes from other grades and a new maths assignment; older saved data starts fresh
-const LS = 'semel-web-v2';
+// v4: ח׳4 maths moved to אבי רז; older saved data starts fresh
+const LS = 'semel-web-v4';
 
 interface Persisted {
   recs: StudentRecord[];

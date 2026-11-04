@@ -84,11 +84,12 @@ export function seed(): StudentRecord[] {
     }
     if (R() < 0.4 && inGrade(STUDENTS[si]) && !recs[si].opening.english) fillDomain(si, 'english', 'english', '2026-10-30');
   }
-  // רונית also teaches maths in ח׳2, ז׳3 and ט׳1, and has started in ח׳2 and ז׳3
-  [20, 21, 22, 23, 30, 31].forEach((si) => {
+  // רונית teaches maths in ח׳1–ח׳3 (and ז׳3, ט׳1): started in her own class, ח׳1, ח׳2 and ז׳3
+  [0, 2, 10, 11, 20, 21, 22, 30, 31].forEach((si) => {
     if (recs[si].opening.math) return;
     fillDomain(si, 'math', 'mechanech', '2026-11-03');
-    recs[si].by.math![0].as = 'מורה למתמטיקה';
+    // in her homeroom class she fills it as the homeroom teacher; elsewhere as the maths teacher
+    if (STUDENTS[si].cls !== 'ח׳3') recs[si].by.math![0].as = 'מורה למתמטיקה';
   });
   return recs;
 }

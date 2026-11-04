@@ -101,7 +101,7 @@ function UnitCard({ u, showSecs, home }: { u: Unit; showSecs: boolean; home?: bo
         {left ? <span className="chip partial">{left} טרם הושלמו</span> : <span className="chip done">הכול הושלם</span>}
       </div>
       <p className="small muted">{u.group ? <>תלמידים מ{per.map(([c, n], k) => <span key={c}>{k ? ', ' : ''}{c} (<span className="num">{n}</span>)</span>)}</> : u.sub} · <span className="num">{st.n}</span> תלמידים</p>
-      {showSecs && <p className="small"><span className="chip mashov">{u.as ?? 'מחנך/ת'}</span> {u.as ? <>הפרקים שלך כאן: {secList(s.unitSecs(u))}</> : <>כל פרקי המחנך/ת (<span className="num">{s.unitSecs(u).length}</span>)</>}</p>}
+      {showSecs && <p className="small"><span className="chip mashov">{u.as ?? 'מחנך/ת'}</span> {u.as ? <>הפרקים שלך כאן: {secList(s.unitSecs(u))}</> : <>כל פרקי המחנך/ת{u.also && <> ו{u.also}</>} (<span className="num">{s.unitSecs(u).length}</span>)</>}</p>}
       <Bar pct={pctOf(st.done, st.total)} />
       <p className="small muted num">{st.done} מתוך {st.total} פרקים מולאו</p>
       <button className="btn primary" onClick={() => s.openUnit(u.key)}>לרשימת התלמידים ←</button>
@@ -137,7 +137,7 @@ export function UnitView() {
         <h1>{multi ? u.label : `שלום, ${s.role.first}`}</h1>
         <p className="muted">
           {multi
-            ? <>{u.sub} · <span className="num">{st.n}</span> תלמידים{u.as && <> · כאן את/ה {u.as}, ובכל תיק מופיעים רק: <b>{secList(s.unitSecs(u))}</b></>}</>
+            ? <>{u.sub} · <span className="num">{st.n}</span> תלמידים{u.as && <> · כאן את/ה {u.as}, ובכל תיק מופיעים רק: <b>{secList(s.unitSecs(u))}</b></>}{u.also && <> · כאן את/ה גם המורה ל{u.also}</>}</>
             : `אלה התלמידים בכיתת החינוך שלך, ${u.label}. בכל תיק מופיעים רק הפרקים שבאחריותך.`}
         </p>
       </div>

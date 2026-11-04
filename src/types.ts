@@ -144,6 +144,8 @@ export interface Unit {
   group: boolean;
   /** the teacher's sections for this class, when they differ from the role's (e.g. a homeroom teacher who also teaches a subject here) */
   sections?: SectionKey[];
+  /** a subject the homeroom teacher also teaches in their own class (e.g. "מתמטיקה") */
+  also?: string;
   /** what the teacher is in this class, when it isn't their role (e.g. "מורה למתמטיקה") */
   as?: string;
 }

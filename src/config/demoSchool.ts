@@ -32,11 +32,11 @@ export const ROLE_ORDER: RoleKey[] = ['mechanech', 'english', 'matal', 'yoetzet'
 export const roleById = (id: string) => ROLE_ORDER.find((k) => ROLES[k].id === id);
 
 /** The grade this demo follows (the counsellor, the coordinator, the English groups). */
-export const CLASSES = ['ח׳1', 'ח׳2', 'ח׳3'];
+export const CLASSES = ['ח׳1', 'ח׳2', 'ח׳3', 'ח׳4'];
 /** "ח׳2" → "ח׳" */
 export const gradeOf = (cls: string) => cls.replace(/\d+$/, '');
 export const HOMEROOM: Record<string, string> = {
-  'ח׳1': 'יעל שושן', 'ח׳2': 'אורי בן דוד', 'ח׳3': 'רונית לוי', 'ז׳3': 'גלית אשכנזי', 'ט׳1': 'שי נחמיאס',
+  'ח׳1': 'יעל שושן', 'ח׳2': 'אורי בן דוד', 'ח׳3': 'רונית לוי', 'ח׳4': 'מורן אלקיים', 'ז׳3': 'גלית אשכנזי', 'ט׳1': 'שי נחמיאס',
 };
 
 const NAMES: [string, string][] = [
@@ -47,6 +47,8 @@ const NAMES: [string, string][] = [
   ['ליאור', 'אדרי'], ['טליה', 'בר'], ['עמית', 'שרעבי'], ['יהלי', 'גרינברג'], ['אופיר', 'מימון'], ['ענבר', 'חסון'], ['נעם', 'רבינוביץ'], ['לביא', 'אטיאס'],
   // ט׳1
   ['אלמה', 'קורן'], ['יובל', 'סלים'], ['רוני', 'אשר'], ['הלל', 'ברגר'], ['זוהר', 'יוסף'], ['מעיין', 'גל-און'], ['אילאי', 'שמש'], ['ספיר', 'דיין'],
+  // ח׳4
+  ['שחר', 'לוינסון'], ['אביב', 'מרקוביץ'], ['קורל', 'בוזגלו'], ['תומר', 'הרשקוביץ'], ['נטע', 'עזרא'], ['איתן', 'פולק'], ['גפן', 'שלום'], ['אורין', 'דרעי'], ['ירדן', 'צור'], ['אליה', 'ששון'],
 ];
 const P1 = ['מירב', 'רועי', 'ענבל', 'אבי', 'הילה', 'משה', 'קרן', 'יוסי', 'אורית', 'גיל'];
 const P2 = ['אלון', 'סיגל', 'עידו', 'רינה', 'ניר', 'אסתר', 'שגיא', 'דנה', 'מאיר', 'טל'];
@@ -67,7 +69,7 @@ const ATT: [number, number, number, number][] = [];
     ATT.push([pct, Math.round((100 - pct) / 1.4), Math.round(RG() * 6), Math.max(0, Math.round((5 - L) * 2.5))]);
   });
 }
-const classOf = (i: number) => (i < 10 ? 'ח׳3' : i < 20 ? 'ח׳1' : i < 30 ? 'ח׳2' : i < 38 ? 'ז׳3' : 'ט׳1');
+const classOf = (i: number) => (i < 10 ? 'ח׳3' : i < 20 ? 'ח׳1' : i < 30 ? 'ח׳2' : i < 38 ? 'ז׳3' : i < 46 ? 'ט׳1' : 'ח׳4');
 const BIRTH_YEAR: Record<string, number> = { 'ז׳': 2013, 'ח׳': 2012, 'ט׳': 2011 };
 
 export const STUDENTS: Student[] = NAMES.map(([first, last], i) => {
@@ -90,7 +92,7 @@ export const idsOf = (f: (s: Student) => boolean) => STUDENTS.filter(f).map((s) 
 export const inGrade = (s: Student) => CLASSES.includes(s.cls);
 export const GRADE_STUDENTS = STUDENTS.filter(inGrade);
 const classUnit = (c: string): Unit => ({ key: 'c' + c, label: `כיתה ${c}`, sub: `מחנך/ת: ${HOMEROOM[c]}`, ids: idsOf((s) => s.cls === c), grade: gradeOf(c), group: false });
-const MIXED = 'תלמידים מכיתות ח׳1, ח׳2, ח׳3';
+const MIXED = `תלמידים מכיתות ${CLASSES.join(', ')}`;
 
 /* ---- subject teachers: who teaches what in which class. The grade coordinator edits this. ---- */
 export type HatKey = 'math' | 'lashon';
@@ -102,12 +104,12 @@ export const HATS: Record<HatKey, { subject: string; as: string; sections: Secti
 export const HAT_ORDER: HatKey[] = ['math', 'lashon'];
 export interface Assignment { cls: string; hat: HatKey; who: string }
 /** Teachers who don't log in to the demo, but can be assigned. */
-export const STAFF = ['רונית לוי', 'יעל שושן', 'אורי בן דוד', 'אבי רז', 'נעמה פרידמן'];
+export const STAFF = ['רונית לוי', 'יעל שושן', 'אורי בן דוד', 'מורן אלקיים', 'אבי רז', 'נעמה פרידמן'];
 export const SEED_ASSIGN: Assignment[] = [
-  { cls: 'ח׳1', hat: 'math', who: 'אבי רז' }, { cls: 'ח׳2', hat: 'math', who: 'רונית לוי' }, { cls: 'ח׳3', hat: 'math', who: 'אבי רז' },
-  // רונית teaches maths in two classes outside the grade too
+  // רונית teaches maths in ח׳1–ח׳3, her own homeroom class included, and in two classes outside the grade
+  ...CLASSES.map((cls): Assignment => ({ cls, hat: 'math', who: cls === 'ח׳4' ? 'אבי רז' : 'רונית לוי' })),
   { cls: 'ז׳3', hat: 'math', who: 'רונית לוי' }, { cls: 'ט׳1', hat: 'math', who: 'רונית לוי' },
-  { cls: 'ח׳1', hat: 'lashon', who: 'נעמה פרידמן' }, { cls: 'ח׳2', hat: 'lashon', who: 'נעמה פרידמן' }, { cls: 'ח׳3', hat: 'lashon', who: 'נעמה פרידמן' },
+  ...CLASSES.map((cls): Assignment => ({ cls, hat: 'lashon', who: 'נעמה פרידמן' })),
 ];
 
 /** A class the teacher teaches a subject in, without being its homeroom teacher. */
@@ -121,9 +123,19 @@ export function unitsFor(rk: RoleKey, assign: Assignment[]): Unit[] {
   switch (rk) {
     case 'mechanech': {
       // the homeroom class comes first; in the other classes she is only a subject teacher
+      const HOME = 'ח׳3';
       const mine = assign.filter((a) => a.who === ROLES.mechanech.name)
         .sort((x, y) => x.cls.localeCompare(y.cls) || HAT_ORDER.indexOf(x.hat) - HAT_ORDER.indexOf(y.hat));
-      return [{ ...classUnit('ח׳3'), sub: 'כיתת החינוך שלך' }, ...mine.map(teachUnit)];
+      // a subject she teaches in her own homeroom class joins that class's card instead of a second one
+      const atHome = mine.filter((a) => a.cls === HOME).map((a) => HATS[a.hat]);
+      const home: Unit = {
+        ...classUnit(HOME), sub: 'כיתת החינוך שלך',
+        ...(atHome.length && {
+          sections: [...new Set([...ROLES.mechanech.sections, ...atHome.flatMap((h) => h.sections)])],
+          also: atHome.map((h) => h.subject).join(' ו'),
+        }),
+      };
+      return [home, ...mine.filter((a) => a.cls !== HOME).map(teachUnit)];
     }
     case 'english':
       return [
