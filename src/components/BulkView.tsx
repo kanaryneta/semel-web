@@ -9,7 +9,9 @@ import { Crumbs, MashovHint } from './common';
 export function BulkView() {
   const s = useStore();
   const u = s.curUnit();
-  const US = u.ids.map((i) => STUDENTS[i]);
+  // a class picked inside a mixed group carries over: fill only that class's students
+  const cls = u.group && s.ui.cls && u.ids.some((i) => STUDENTS[i].cls === s.ui.cls) ? s.ui.cls : null;
+  const US = u.ids.map((i) => STUDENTS[i]).filter((x) => !cls || x.cls === cls).sort((a, b) => a.cls.localeCompare(b.cls));
   const doms = s.unitSecs(u).filter(isDomain) as DomainKey[];
   const d = s.ui.bulk.dom && doms.includes(s.ui.bulk.dom) ? s.ui.bulk.dom : doms[0];
   const D = DOMAINS[d];
@@ -23,7 +25,7 @@ export function BulkView() {
     <div className="stack" style={{ gap: '1.25rem' }}>
       <Crumbs last="מילוי מהיר" />
       <div className="stack" style={{ gap: '.4rem' }}>
-        <h1>מילוי מהיר · {u.label}</h1>
+        <h1>מילוי מהיר · {u.label}{cls && ` · ${cls}`}</h1>
         <p className="muted">בוחרים פרק ועוברים היגד אחרי היגד. כל התלמידים מופיעים ברשימה אחת, כך שלא צריך לפתוח כל תיק בנפרד.</p>
       </div>
       <div className="domchips" role="group" aria-label="בחירת פרק">
@@ -48,7 +50,7 @@ export function BulkView() {
       <div>
         {US.map((st) => {
           const r = s.rec(st.i);
-          const name = <div className="nm">{st.first} {st.last}{u.group && <span className="small muted"> {st.cls}</span>}</div>;
+          const name = <div className="nm">{st.first} {st.last}{u.group && !cls && <span className="small muted"> {st.cls}</span>}</div>;
           if (isSkipped(r, d)) {
             return <div className="brow skipped" key={st.i}>{name}<span className="chip skipped">סומן כתקין בדף הפתיחה · אין צורך</span></div>;
           }

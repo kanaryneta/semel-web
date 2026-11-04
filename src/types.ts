@@ -138,6 +138,8 @@ export interface Unit {
   label: string;
   sub: string;
   ids: number[];
+  /** the grade (שכבה) the class or group belongs to, e.g. "ח׳" */
+  grade: string;
   /** an ability group that mixes classes */
   group: boolean;
   /** the teacher's sections for this class, when they differ from the role's (e.g. a homeroom teacher who also teaches a subject here) */

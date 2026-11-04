@@ -32,6 +32,8 @@ export const ROLE_ORDER: RoleKey[] = ['mechanech', 'english', 'matal', 'yoetzet'
 export const roleById = (id: string) => ROLE_ORDER.find((k) => ROLES[k].id === id);
 
 export const CLASSES = ['ח׳1', 'ח׳2', 'ח׳3'];
+/** "ח׳2" → "ח׳" */
+export const gradeOf = (cls: string) => cls.replace(/\d+$/, '');
 export const HOMEROOM: Record<string, string> = { 'ח׳1': 'יעל שושן', 'ח׳2': 'אורי בן דוד', 'ח׳3': 'רונית לוי' };
 
 const NAMES: [string, string][] = [
@@ -76,7 +78,7 @@ export const STUDENTS: Student[] = NAMES.map(([first, last], i) => {
 
 /* what each teacher works with: a homeroom class, ability groups, or the whole grade */
 export const idsOf = (f: (s: Student) => boolean) => STUDENTS.filter(f).map((s) => s.i);
-const classUnit = (c: string): Unit => ({ key: 'c' + c, label: `כיתה ${c}`, sub: `מחנך/ת: ${HOMEROOM[c]}`, ids: idsOf((s) => s.cls === c), group: false });
+const classUnit = (c: string): Unit => ({ key: 'c' + c, label: `כיתה ${c}`, sub: `מחנך/ת: ${HOMEROOM[c]}`, ids: idsOf((s) => s.cls === c), grade: gradeOf(c), group: false });
 const MIXED = 'תלמידים מכיתות ח׳1, ח׳2, ח׳3';
 
 /* ---- subject teachers: who teaches what in which class. The grade coordinator edits this. ---- */
@@ -112,8 +114,8 @@ export function unitsFor(rk: RoleKey, assign: Assignment[]): Unit[] {
     }
     case 'english':
       return [
-        { key: 'ga', label: 'אנגלית · הקבצה א׳', sub: MIXED, ids: idsOf((s) => s.eng === 'a'), group: true },
-        { key: 'gb', label: 'אנגלית · הקבצה ב׳', sub: MIXED, ids: idsOf((s) => s.eng === 'b'), group: true },
+        { key: 'ga', label: 'אנגלית · הקבצה א׳', sub: MIXED, ids: idsOf((s) => s.eng === 'a'), grade: 'ח׳', group: true },
+        { key: 'gb', label: 'אנגלית · הקבצה ב׳', sub: MIXED, ids: idsOf((s) => s.eng === 'b'), grade: 'ח׳', group: true },
       ];
     default:
       return CLASSES.map(classUnit);

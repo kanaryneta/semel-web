@@ -2,10 +2,17 @@ import { SECTIONS } from '../config/tik';
 import { STUDENTS } from '../config/demoSchool';
 import { pctOf } from '../lib/util';
 import { store, useStore } from '../store';
-import type { SectionKey } from '../types';
+import type { SectionKey, Student, Unit } from '../types';
 import { Bar, DeadlineCard, SearchBox, StudentRow } from './common';
 
 const secList = (secs: SectionKey[]) => secs.map((x) => SECTIONS[x].title).join(' · ');
+const byClass = (a: Student, b: Student) => a.cls.localeCompare(b.cls) || a.last.localeCompare(b.last) || a.first.localeCompare(b.first);
+/** Units by grade, in the order they first appear. */
+function byGrade(units: Unit[]) {
+  const m = new Map<string, Unit[]>();
+  units.forEach((u) => m.set(u.grade, [...(m.get(u.grade) ?? []), u]));
+  return [...m];
+}
 
 function unitStats(ids: number[]) {
   const ps = ids.map((i) => store.progress(i));
@@ -29,7 +36,7 @@ export function HomeView() {
   const all = unitStats(myIds);
   // a homeroom teacher who also teaches a subject fills different sections in each class
   const sameSecs = units.every((u) => secList(s.unitSecs(u)) === secList(s.unitSecs(units[0])));
-  const hits = s.ui.q ? myIds.map((i) => STUDENTS[i]).filter((st) => `${st.first} ${st.last}`.includes(s.ui.q)) : [];
+  const hits = s.ui.q ? myIds.map((i) => STUDENTS[i]).filter((st) => `${st.first} ${st.last}`.includes(s.ui.q)).sort(byClass) : [];
 
   return (
     <div className="stack" style={{ gap: '1.5rem' }}>
@@ -56,38 +63,51 @@ export function HomeView() {
           {hits.length ? hits.map((st) => <StudentRow key={st.i} st={st} showCls />) : <p className="muted">לא נמצאו תלמידים בשם הזה.</p>}
         </div>
       ) : (
-        <div className="units">
-          {units.map((u) => {
-            const st = unitStats(u.ids);
-            const left = st.n - st.complete;
-            return (
-              <div className="card unit" key={u.key}>
-                <div className="spread">
-                  <h3 className="unit-name">{u.label}</h3>
-                  {left ? <span className="chip partial">{left} טרם הושלמו</span> : <span className="chip done">הכול הושלם</span>}
-                </div>
-                <p className="small muted">{u.sub} · <span className="num">{st.n}</span> תלמידים</p>
-                {!sameSecs && <p className="small"><span className="chip mashov">{u.as ?? 'מחנך/ת'}</span> {u.as ? <>הפרקים שלך כאן: {secList(s.unitSecs(u))}</> : <>כל פרקי המחנך/ת (<span className="num">{s.unitSecs(u).length}</span>)</>}</p>}
-                <Bar pct={pctOf(st.done, st.total)} />
-                <p className="small muted num">{st.done} מתוך {st.total} פרקים מולאו</p>
-                <button className="btn primary" onClick={() => s.openUnit(u.key)}>לרשימת התלמידים ←</button>
-              </div>
-            );
-          })}
-        </div>
+        byGrade(units).map(([g, us]) => (
+          <section className="stack" key={g} aria-label={`שכבת ${g}`}>
+            <h3 className="grade-head">שכבת {g}</h3>
+            <div className="units">
+              {us.map((u) => <UnitCard key={u.key} u={u} showSecs={!sameSecs} />)}
+            </div>
+          </section>
+        ))
       )}
     </div>
   );
 }
 
-/** One class or group: the student list. */
+function UnitCard({ u, showSecs }: { u: Unit; showSecs: boolean }) {
+  const s = useStore();
+  const st = unitStats(u.ids);
+  const left = st.n - st.complete;
+  // a mixed group: how many of its students come from each class
+  const per = u.group ? [...new Set(u.ids.map((i) => STUDENTS[i].cls))].sort().map((c) => [c, u.ids.filter((i) => STUDENTS[i].cls === c).length] as const) : [];
+  return (
+    <div className="card unit">
+      <div className="spread">
+        <h3 className="unit-name">{u.label}</h3>
+        {left ? <span className="chip partial">{left} טרם הושלמו</span> : <span className="chip done">הכול הושלם</span>}
+      </div>
+      <p className="small muted">{u.group ? <>תלמידים מ{per.map(([c, n], k) => <span key={c}>{k ? ', ' : ''}{c} (<span className="num">{n}</span>)</span>)}</> : u.sub} · <span className="num">{st.n}</span> תלמידים</p>
+      {showSecs && <p className="small"><span className="chip mashov">{u.as ?? 'מחנך/ת'}</span> {u.as ? <>הפרקים שלך כאן: {secList(s.unitSecs(u))}</> : <>כל פרקי המחנך/ת (<span className="num">{s.unitSecs(u).length}</span>)</>}</p>}
+      <Bar pct={pctOf(st.done, st.total)} />
+      <p className="small muted num">{st.done} מתוך {st.total} פרקים מולאו</p>
+      <button className="btn primary" onClick={() => s.openUnit(u.key)}>לרשימת התלמידים ←</button>
+    </div>
+  );
+}
+
+/** One class or group: the student list. A mixed group is split by class, with a class filter. */
 export function UnitView() {
   const s = useStore();
   const u = s.curUnit();
   const multi = s.units().length > 1;
   const st = unitStats(u.ids);
 
-  let list = u.ids.map((i) => STUDENTS[i]);
+  const groupClasses = u.group ? [...new Set(u.ids.map((i) => STUDENTS[i].cls))].sort() : [];
+  const cls = s.ui.cls && groupClasses.includes(s.ui.cls) ? s.ui.cls : null;
+  let list = u.ids.map((i) => STUDENTS[i]).sort(byClass);
+  if (cls) list = list.filter((x) => x.cls === cls);
   if (s.ui.filter === 'todo') list = list.filter((x) => s.progress(x.i).status !== 'done');
   if (s.ui.filter === 'done') list = list.filter((x) => s.progress(x.i).status === 'done');
   if (s.ui.q) list = list.filter((x) => `${x.first} ${x.last}`.includes(s.ui.q));
@@ -115,21 +135,40 @@ export function UnitView() {
           <Bar pct={pctOf(st.done, st.total)} />
           <p className="small muted"><span className="num">{st.complete}</span> מתוך {st.n} תיקים הושלמו · רשימת התלמידים עודכנה ממשוב ב-02.11.2026</p>
           <div className="row">
-            <button className="btn primary" onClick={() => s.go('bulk')}>מילוי מהיר ל{u.group ? 'כל הקבוצה' : 'כל הכיתה'}</button>
+            <button className="btn primary" onClick={() => s.go('bulk')}>מילוי מהיר ל{cls ? `תלמידי ${cls} בקבוצה` : u.group ? 'כל הקבוצה' : 'כל הכיתה'}</button>
             <span className="small muted">היגד אחד, כל התלמידים בבת אחת</span>
           </div>
         </div>
         <DeadlineCard />
       </div>
+      {u.group && (
+        <div className="row">
+          <span className="small muted"><b>כיתה:</b></span>
+          <div className="tabs" role="group" aria-label="סינון לפי כיתה">
+            <button aria-pressed={!cls} onClick={() => s.setUi({ cls: null })}>כל הכיתות <span className="num">({u.ids.length})</span></button>
+            {groupClasses.map((c) => (
+              <button key={c} aria-pressed={cls === c} onClick={() => s.setUi({ cls: c })}>{c} <span className="num">({u.ids.filter((i) => STUDENTS[i].cls === c).length})</span></button>
+            ))}
+          </div>
+        </div>
+      )}
       <div className="spread">
         <div className="tabs" role="group" aria-label="סינון">
           {tabs.map(([k, l]) => <button key={k} aria-pressed={s.ui.filter === k} onClick={() => s.setUi({ filter: k })}>{l}</button>)}
         </div>
         <SearchBox placeholder="חיפוש לפי שם" />
       </div>
-      <div className="students">
-        {list.length ? list.map((x) => <StudentRow key={x.i} st={x} showCls={u.group} />) : <p className="muted">לא נמצאו תלמידים.</p>}
-      </div>
+      {!list.length ? <p className="muted">לא נמצאו תלמידים.</p> : u.group && !cls ? (
+        // the whole group: one block per class
+        groupClasses.filter((c) => list.some((x) => x.cls === c)).map((c) => (
+          <section className="stack" key={c} aria-label={`כיתה ${c}`}>
+            <h3 className="grade-head">כיתה {c} <span className="small muted num">· {list.filter((x) => x.cls === c).length} תלמידים</span></h3>
+            <div className="students">{list.filter((x) => x.cls === c).map((x) => <StudentRow key={x.i} st={x} showCls={false} />)}</div>
+          </section>
+        ))
+      ) : (
+        <div className="students">{list.map((x) => <StudentRow key={x.i} st={x} showCls={false} />)}</div>
+      )}
     </div>
   );
 }

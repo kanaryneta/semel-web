@@ -29,6 +29,8 @@ interface Ui {
   sec: SectionKey | null;
   bulk: { dom: DomainKey | null; idx: number };
   filter: 'all' | 'todo' | 'done';
+  /** inside a mixed ability group: show only this class */
+  cls: string | null;
   q: string;
   editTags: boolean;
   resetArm: boolean;
@@ -50,7 +52,7 @@ class Store {
   data: Persisted = load() ?? freshData();
   ui: Ui = {
     user: null, auth: { step: 'id', id: '', err: '' }, view: 'home', unit: null, sid: 0, sec: null,
-    bulk: { dom: null, idx: 0 }, filter: 'all', q: '', editTags: false, resetArm: false, toast: null,
+    bulk: { dom: null, idx: 0 }, filter: 'all', cls: null, q: '', editTags: false, resetArm: false, toast: null,
   };
   lastSave: Date | null = null;
   lastActive = Date.now();
@@ -110,7 +112,7 @@ class Store {
 
   /* ---- session ---- */
   login(user: RoleKey) {
-    this.ui = { ...this.ui, user, auth: { step: 'id', id: '', err: '' }, unit: null, q: '', filter: 'all' };
+    this.ui = { ...this.ui, user, auth: { step: 'id', id: '', err: '' }, unit: null, q: '', filter: 'all', cls: null };
     this.go(ROLES[user].dashboard ? 'dashboard' : 'home');
   }
   logout(msg?: string) {
@@ -126,7 +128,7 @@ class Store {
     if (!this.curUnit().ids.includes(sid)) this.ui.unit = (us.find((u) => u.ids.includes(sid)) ?? us[0]).key;
     this.go('student', { sid, sec: null, q: '', editTags: false });
   }
-  openUnit(key: string) { this.go('unit', { unit: key, q: '', filter: 'all' }); }
+  openUnit(key: string) { this.go('unit', { unit: key, q: '', filter: 'all', cls: null }); }
 
   /* ---- ratings ---- */
   private addBy(r: StudentRecord, d: DomainKey) {
