@@ -3,6 +3,8 @@ import { useStore } from '../store';
 import { BulkView } from './BulkView';
 import { Dashboard } from './Dashboard';
 import { HomeView, UnitView } from './Home';
+import { MeetingView } from './MeetingView';
+import { StaffView } from './StaffView';
 import { PrintView } from './PrintView';
 import { StudentView } from './StudentView';
 
@@ -12,10 +14,14 @@ const SCALE_OPTS: [number, string][] = [[1, 'א'], [1.12, 'א+'], [1.25, 'א++']
 export function Shell() {
   const s = useStore();
   const R = s.role;
-  const nav: ['home' | 'dashboard', string][] = [['home', s.homeLabel()]];
+  type Tab = 'home' | 'dashboard' | 'staff';
+  // the grade coordinator fills nothing: her screens are the overview and the staff assignments
+  const nav: [Tab, string][] = s.fills ? [['home', s.homeLabel()]] : [['staff', 'שיבוץ צוות']];
   if (R.dashboard) nav.unshift(['dashboard', 'תמונת מצב שכבתית']);
-  const cur = s.ui.view === 'dashboard' ? 'dashboard' : 'home';
-  const View = { home: HomeView, unit: UnitView, student: StudentView, bulk: BulkView, dashboard: Dashboard, print: PrintView }[s.ui.view];
+  const cur: Tab = s.ui.view === 'staff' ? 'staff' : s.ui.view === 'dashboard' || !s.fills ? 'dashboard' : 'home';
+  const View = {
+    home: HomeView, unit: UnitView, student: StudentView, bulk: BulkView, dashboard: Dashboard, print: PrintView, staff: StaffView, meeting: MeetingView,
+  }[s.ui.view];
 
   return (
     <>

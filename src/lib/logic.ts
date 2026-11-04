@@ -26,14 +26,14 @@ export const inFileOrder = (secs: SectionKey[]) =>
 
 /**
  * person: count a rating section as done only once this person signed it.
- * Without it, anyone in the role counts (the grade overview works that way).
+ * Without it, anyone in the role counts (the class percentages work that way).
  */
 export function sectionState(r: StudentRecord, sec: SectionKey, roleKey: RoleKey, person?: string): Status {
   if (isDomain(sec)) {
     if (isSkipped(r, sec)) return 'skipped';
     const n = DOMAINS[sec].items.length;
     const got = Object.keys(r.cur[sec] ?? {}).length;
-    const mine = (r.by[sec] ?? []).some((b) => b.role === roleKey && (!person || byPerson(b) === person));
+    const mine = (r.by[sec] ?? []).some((b) => (person ? byPerson(b) === person : b.role === roleKey));
     if (got === n && mine) return 'done';
     return got > 0 ? 'partial' : 'empty';
   }

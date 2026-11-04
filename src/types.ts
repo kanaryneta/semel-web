@@ -8,9 +8,9 @@ export type FormSectionKey = 'personal' | 'diagnoses' | 'tests';
 export type SectionKey = DomainKey | FormSectionKey | 'hobbies' | 'opening' | 'strengths';
 export type SectionKind = 'rating' | 'form' | 'hobbies' | 'opening' | 'strengths';
 
-export type RoleKey = 'mechanech' | 'english' | 'matal' | 'yoetzet';
+export type RoleKey = 'mechanech' | 'english' | 'matal' | 'yoetzet' | 'rakezet';
 export type Status = 'done' | 'partial' | 'empty' | 'skipped';
-export type View = 'home' | 'unit' | 'student' | 'bulk' | 'dashboard' | 'print';
+export type View = 'home' | 'unit' | 'student' | 'bulk' | 'dashboard' | 'print' | 'staff' | 'meeting';
 
 export interface Scale {
   note: string;

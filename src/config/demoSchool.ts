@@ -22,8 +22,13 @@ export const ROLES: Record<RoleKey, Role> = {
     name: 'שרה מזרחי', first: 'שרה', title: 'יועצת שכבת ח׳', short: 'יועצת', id: makeId('05567812'), phone: '3302',
     sections: ['diagnoses', 'emotional'], dashboard: true,
   },
+  // fills nothing herself: follows the grade's progress, assigns teachers, prepares the pedagogical meetings
+  rakezet: {
+    name: 'אורנה גל', first: 'אורנה', title: 'רכזת שכבת ח׳', short: 'רכזת', id: makeId('03345672'), phone: '5604',
+    sections: [], dashboard: true,
+  },
 };
-export const ROLE_ORDER: RoleKey[] = ['mechanech', 'english', 'matal', 'yoetzet'];
+export const ROLE_ORDER: RoleKey[] = ['mechanech', 'english', 'matal', 'yoetzet', 'rakezet'];
 export const roleById = (id: string) => ROLE_ORDER.find((k) => ROLES[k].id === id);
 
 export const CLASSES = ['ח׳1', 'ח׳2', 'ח׳3'];
@@ -74,25 +79,46 @@ export const idsOf = (f: (s: Student) => boolean) => STUDENTS.filter(f).map((s) 
 const classUnit = (c: string): Unit => ({ key: 'c' + c, label: `כיתה ${c}`, sub: `מחנך/ת: ${HOMEROOM[c]}`, ids: idsOf((s) => s.cls === c), group: false });
 const MIXED = 'תלמידים מכיתות ח׳1, ח׳2, ח׳3';
 
-/** A class the teacher teaches a subject in, without being its homeroom teacher. */
-const teachUnit = (c: string, subject: string, as: string, sections: SectionKey[]): Unit =>
-  ({ ...classUnit(c), key: `t${c}`, label: `${subject} · ${c}`, sections, as });
-const MATH_SECS: SectionKey[] = ['attention', 'motivation', 'math'];
-
-export const UNITS: Record<RoleKey, Unit[]> = {
-  // the homeroom class comes first; in the other classes she is only the maths teacher
-  mechanech: [
-    { ...classUnit('ח׳3'), sub: 'כיתת החינוך שלך' },
-    teachUnit('ח׳1', 'מתמטיקה', 'מורה למתמטיקה', MATH_SECS),
-    teachUnit('ח׳2', 'מתמטיקה', 'מורה למתמטיקה', MATH_SECS),
-  ],
-  english: [
-    { key: 'ga', label: 'אנגלית · הקבצה א׳', sub: MIXED, ids: idsOf((s) => s.eng === 'a'), group: true },
-    { key: 'gb', label: 'אנגלית · הקבצה ב׳', sub: MIXED, ids: idsOf((s) => s.eng === 'b'), group: true },
-  ],
-  matal: CLASSES.map(classUnit),
-  yoetzet: CLASSES.map(classUnit),
+/* ---- subject teachers: who teaches what in which class. The grade coordinator edits this. ---- */
+export type HatKey = 'math' | 'lashon';
+export const HATS: Record<HatKey, { subject: string; as: string; sections: SectionKey[] }> = {
+  math: { subject: 'מתמטיקה', as: 'מורה למתמטיקה', sections: ['attention', 'motivation', 'math'] },
+  // the file asks for a second teacher on the language pages: this is usually the one
+  lashon: { subject: 'לשון', as: 'מורה ללשון', sections: ['listen', 'oral', 'reading', 'writing'] },
 };
+export const HAT_ORDER: HatKey[] = ['math', 'lashon'];
+export interface Assignment { cls: string; hat: HatKey; who: string }
+/** Teachers who don't log in to the demo, but can be assigned. */
+export const STAFF = ['רונית לוי', 'יעל שושן', 'אורי בן דוד', 'אבי רז', 'נעמה פרידמן'];
+export const SEED_ASSIGN: Assignment[] = [
+  { cls: 'ח׳1', hat: 'math', who: 'רונית לוי' }, { cls: 'ח׳2', hat: 'math', who: 'רונית לוי' }, { cls: 'ח׳3', hat: 'math', who: 'אבי רז' },
+  { cls: 'ח׳1', hat: 'lashon', who: 'נעמה פרידמן' }, { cls: 'ח׳2', hat: 'lashon', who: 'נעמה פרידמן' }, { cls: 'ח׳3', hat: 'lashon', who: 'נעמה פרידמן' },
+];
+
+/** A class the teacher teaches a subject in, without being its homeroom teacher. */
+const teachUnit = (a: Assignment): Unit => {
+  const h = HATS[a.hat];
+  return { ...classUnit(a.cls), key: `t${a.cls}-${a.hat}`, label: `${h.subject} · ${a.cls}`, sections: h.sections, as: h.as };
+};
+
+/** What each teacher works with, given the current subject assignments. */
+export function unitsFor(rk: RoleKey, assign: Assignment[]): Unit[] {
+  switch (rk) {
+    case 'mechanech': {
+      // the homeroom class comes first; in the other classes she is only a subject teacher
+      const mine = assign.filter((a) => a.who === ROLES.mechanech.name)
+        .sort((x, y) => x.cls.localeCompare(y.cls) || HAT_ORDER.indexOf(x.hat) - HAT_ORDER.indexOf(y.hat));
+      return [{ ...classUnit('ח׳3'), sub: 'כיתת החינוך שלך' }, ...mine.map(teachUnit)];
+    }
+    case 'english':
+      return [
+        { key: 'ga', label: 'אנגלית · הקבצה א׳', sub: MIXED, ids: idsOf((s) => s.eng === 'a'), group: true },
+        { key: 'gb', label: 'אנגלית · הקבצה ב׳', sub: MIXED, ids: idsOf((s) => s.eng === 'b'), group: true },
+      ];
+    default:
+      return CLASSES.map(classUnit);
+  }
+}
 
 /** Each teacher's own page-5 options, seen only by that teacher. */
 export const SEED_MY_TAGS: Partial<Record<RoleKey, string[]>> = { mechanech: ['רובוטיקה', 'שחייה'] };

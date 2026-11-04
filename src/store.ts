@@ -5,7 +5,7 @@
 import { useSyncExternalStore } from 'react';
 import type { ByEntry, DomainKey, FormSectionKey, RoleKey, SectionKey, StudentRecord, Unit, View } from './types';
 import { BASE_TAGS, DOMAINS, DOMAIN_ORDER, PERIOD } from './config/tik';
-import { ROLES, SEED_MY_TAGS, UNITS } from './config/demoSchool';
+import { HATS, ROLES, SEED_ASSIGN, SEED_MY_TAGS, unitsFor, type Assignment, type HatKey } from './config/demoSchool';
 import { analyze, byPerson, draftLine, draftStrengths, inFileOrder, sectionState, studentProgress } from './lib/logic';
 import { seed } from './lib/seed';
 import { todayISO } from './lib/util';
@@ -16,6 +16,8 @@ interface Persisted {
   recs: StudentRecord[];
   scale: number;
   myTags: Partial<Record<RoleKey, string[]>>;
+  /** subject teachers per class, set by the grade coordinator */
+  assign: Assignment[];
 }
 
 interface Ui {
@@ -34,12 +36,12 @@ interface Ui {
 }
 
 const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
-const freshData = (): Persisted => ({ recs: seed(), scale: 1, myTags: clone(SEED_MY_TAGS) });
+const freshData = (): Persisted => ({ recs: seed(), scale: 1, myTags: clone(SEED_MY_TAGS), assign: clone(SEED_ASSIGN) });
 
 function load(): Persisted | null {
   try {
     const saved = JSON.parse(localStorage.getItem(LS) ?? 'null') as Persisted | null;
-    if (saved?.recs?.length) return { ...saved, scale: saved.scale ?? 1, myTags: saved.myTags ?? clone(SEED_MY_TAGS) };
+    if (saved?.recs?.length) return { ...saved, scale: saved.scale ?? 1, myTags: saved.myTags ?? clone(SEED_MY_TAGS), assign: saved.assign ?? clone(SEED_ASSIGN) };
   } catch { /* storage blocked or corrupt: start fresh */ }
   return null;
 }
@@ -71,7 +73,10 @@ class Store {
   rec(sid: number) { return this.data.recs[sid]; }
   get roleKey(): RoleKey { return this.ui.user!; }
   get role() { return ROLES[this.roleKey]; }
-  units(): Unit[] { return UNITS[this.roleKey]; }
+  units(): Unit[] { return this.unitsOf(this.roleKey); }
+  unitsOf(rk: RoleKey): Unit[] { return unitsFor(rk, this.data.assign); }
+  /** The grade coordinator follows the grade; she doesn't fill files. */
+  get fills() { return this.role.sections.length > 0; }
   curUnit(): Unit { const us = this.units(); return us.find((u) => u.key === this.ui.unit) ?? us[0]; }
   homeLabel() { const us = this.units(); return us.length === 1 ? 'הכיתה שלי' : us[0].group ? 'הקבוצות שלי' : 'הכיתות שלי'; }
 
@@ -85,7 +90,7 @@ class Store {
   /** "מורה למתמטיקה" when the teacher meets this student only as a subject teacher; empty in their own role. */
   hatFor(sid: number): string | undefined {
     const us = this.units().filter((u) => u.ids.includes(sid));
-    return us.some((u) => !u.as) ? undefined : us[0]?.as;
+    return us.some((u) => !u.as) || !us.length ? undefined : us.map((u) => u.as).join(' ו');
   }
   /** Homeroom teacher of this student (sees parents' details and the other private parts). */
   isHomeroomOf(sid: number) { return this.roleKey === 'mechanech' && this.hatFor(sid) === undefined && this.units().some((u) => u.ids.includes(sid)); }
@@ -257,6 +262,21 @@ class Store {
     this.toast(removing ? `״${title}״ הוצא מהטיוטה.` : `״${title}״ הוחזר לטיוטה.`);
   }
   approveStrengths(sid: number) { this.update(() => { this.rec(sid).strengths.ok = true; }); this.toast('העמוד אושר ונשמר.'); }
+
+  /* ---- grade coordinator: staff assignments ---- */
+  assigned(cls: string, hat: HatKey) { return this.data.assign.find((a) => a.cls === cls && a.hat === hat)?.who ?? ''; }
+  setAssign(cls: string, hat: HatKey, who: string) {
+    const was = this.assigned(cls, hat);
+    if (was === who) return;
+    this.update((d) => {
+      d.assign = d.assign.filter((a) => !(a.cls === cls && a.hat === hat));
+      if (who) d.assign.push({ cls, hat, who });
+    });
+    const what = `${HATS[hat].subject} ב${cls}`;
+    this.toast(who
+      ? `${who} שובץ/ה ל${what}. בגרסה האמיתית ${who} מקבל/ת הודעה, והפרקים מופיעים אצלו/ה מיד.${was ? ` ${was} כבר לא ממלא/ת אותם.` : ''}`
+      : `השיבוץ ל${what} בוטל. אף מורה לא ממלא/ת עכשיו את הפרקים האלה בכיתה.`);
+  }
 
   /* ---- demo ---- */
   reset() {

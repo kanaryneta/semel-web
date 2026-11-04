@@ -41,8 +41,17 @@ export function Crumbs({ last, mid }: { last: ReactNode; mid?: ReactNode }) {
   const sep = <span aria-hidden="true">‹</span>;
   return (
     <nav className="crumbs" aria-label="מיקום">
-      {s.units().length > 1 && <><button onClick={() => s.go('home', { q: '' })}>{s.homeLabel()}</button>{sep}</>}
-      <button onClick={() => s.openUnit(u.key)}>{u.label}</button>{sep}
+      {!s.fills ? (
+        <>
+          <button onClick={() => s.go('dashboard')}>תמונת מצב שכבתית</button>{sep}
+          {s.ui.view !== 'meeting' && <><button onClick={() => s.go('meeting')}>ישיבה פדגוגית · {u.label}</button>{sep}</>}
+        </>
+      ) : (
+        <>
+          {s.units().length > 1 && <><button onClick={() => s.go('home', { q: '' })}>{s.homeLabel()}</button>{sep}</>}
+          <button onClick={() => s.openUnit(u.key)}>{u.label}</button>{sep}
+        </>
+      )}
       {mid && <>{mid}{sep}</>}
       <span>{last}</span>
     </nav>

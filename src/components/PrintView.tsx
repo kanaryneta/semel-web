@@ -16,6 +16,8 @@ export function PrintView() {
 
   const domainTable = (d: DomainKey) => {
     const D = DOMAINS[d];
+    // notes on the emotional page stay with the homeroom teacher and the counsellor
+    const hideNotes = !seesPrivate && d === 'emotional';
     if (isSkipped(r, d)) return <p className="small">סומן בדף הפתיחה: ״{D.screen}״: כן. התחום נרשם כחוזק.</p>;
     return (
       <>
@@ -26,13 +28,13 @@ export function PrintView() {
               {D.items.map((it, ii) => (
                 <tr key={ii}>
                   <td>{it.t}</td><td className="c">—</td><td className="c">{r.prev[d]?.[ii] ?? ''}</td>
-                  <td className="c"><b>{r.cur[d]?.[ii] ?? ''}</b></td><td className="c" /><td className="small">{r.notes[d]?.[ii] ?? ''}</td>
+                  <td className="c"><b>{r.cur[d]?.[ii] ?? ''}</b></td><td className="c" /><td className="small">{hideNotes ? '' : r.notes[d]?.[ii] ?? ''}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-        <p className="small muted"><ByLine r={r} d={d} /></p>
+        <p className="small muted"><ByLine r={r} d={d} />{hideNotes && ' · ההערות בפרק הזה גלויות רק למחנך/ת וליועצת.'}</p>
       </>
     );
   };
@@ -41,7 +43,9 @@ export function PrintView() {
 
   return (
     <div className="stack" style={{ gap: '1.25rem' }}>
-      <Crumbs last="התיק המלא" mid={<button onClick={() => s.openStudent(sid)}>{st.first} {st.last}</button>} />
+      {s.fills
+        ? <Crumbs last="התיק המלא" mid={<button onClick={() => s.openStudent(sid)}>{st.first} {st.last}</button>} />
+        : <Crumbs last={`${st.first} ${st.last} · התיק המלא`} />}
       <div className="note info">
         <b>כך ייראה התיק בפורמט של משרד החינוך.</b>
         <p>בגרסה האמיתית יש כאן כפתור להורדת קובץ Word או PDF. חלקים שאין לך הרשאה לראות מוסתרים גם כאן.</p>
