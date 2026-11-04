@@ -115,7 +115,8 @@ export interface StudentRecord {
   convos: { student: Convo[]; parents: Convo[] };
   opening: Partial<Record<DomainKey, boolean>>;
   force: Partial<Record<DomainKey, boolean>>;
-  strengths: { s: string; w: string; ok: boolean };
+  /** exclude: domains the teacher took out of the draft */
+  strengths: { s: string; w: string; ok: boolean; exclude?: DomainKey[] };
   alerts: { d: DomainKey; date: string; by: RoleKey }[];
 }
 

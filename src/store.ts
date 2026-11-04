@@ -6,7 +6,7 @@ import { useSyncExternalStore } from 'react';
 import type { DomainKey, FormSectionKey, RoleKey, SectionKey, StudentRecord, Unit, View } from './types';
 import { BASE_TAGS, DOMAINS, DOMAIN_ORDER, PERIOD } from './config/tik';
 import { ROLES, SEED_MY_TAGS, UNITS } from './config/demoSchool';
-import { draftStrengths } from './lib/logic';
+import { analyze, draftLine, draftStrengths } from './lib/logic';
 import { seed } from './lib/seed';
 import { todayISO } from './lib/util';
 
@@ -203,7 +203,38 @@ class Store {
 
   /* ---- page 20: strengths ---- */
   setStrength(sid: number, k: 's' | 'w', v: string) { this.update(() => { this.rec(sid).strengths[k] = v; }); }
-  redraft(sid: number) { this.update(() => { const r = this.rec(sid); r.strengths = draftStrengths(r); }); }
+  redraft(sid: number) {
+    const r = this.rec(sid);
+    const next = draftStrengths(r);
+    const same = next.s === r.strengths.s && next.w === r.strengths.w;
+    this.update(() => { r.strengths = next; });
+    this.toast(same ? 'הטיוטה כבר מעודכנת: היא תואמת לדירוגים הנוכחיים של כל המורים.' : 'הטיוטה הוכנה מחדש מהדירוגים הנוכחיים.');
+  }
+  /** Take a domain out of the draft, or put it back, without touching the teacher's other edits. */
+  toggleStrengthDomain(sid: number, d: DomainKey, kind: 's' | 'w') {
+    const r = this.rec(sid);
+    const ex = r.strengths.exclude ?? [];
+    const removing = !ex.includes(d);
+    const title = DOMAINS[d].title;
+    this.update(() => {
+      r.strengths.exclude = removing ? [...ex, d] : ex.filter((x) => x !== d);
+      const lines = r.strengths[kind].split('\n').filter((l) => l.trim() !== '');
+      const isLine = (l: string) => l === `• ${title}` || l.startsWith(`• ${title}:`);
+      if (removing) {
+        r.strengths[kind] = lines.filter((l) => !isLine(l)).join('\n');
+      } else if (!lines.some(isLine)) {
+        // put it back in its usual place: before the first line of a domain that comes after it
+        const a = analyze(r);
+        const order = (kind === 's' ? a.strong : a.weak).map((x) => x.d);
+        const later = order.slice(order.indexOf(d) + 1).map((x) => DOMAINS[x].title);
+        const at = lines.findIndex((l) => later.some((t) => l === `• ${t}` || l.startsWith(`• ${t}:`)));
+        lines.splice(at === -1 ? lines.length : at, 0, draftLine(r, d, kind));
+        r.strengths[kind] = lines.join('\n');
+      }
+      r.strengths.ok = false;
+    });
+    this.toast(removing ? `״${title}״ הוצא מהטיוטה.` : `״${title}״ הוחזר לטיוטה.`);
+  }
   approveStrengths(sid: number) { this.update(() => { this.rec(sid).strengths.ok = true; }); this.toast('העמוד אושר ונשמר.'); }
 
   /* ---- demo ---- */

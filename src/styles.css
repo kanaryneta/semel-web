@@ -188,6 +188,10 @@ details.more[open] summary{margin-bottom:.4rem}
 .tag.editing{cursor:default;border-style:dashed;padding-inline-end:.35rem}
 .tag .x{border:none;background:var(--bad-soft);color:var(--bad);width:2rem;height:2rem;border-radius:50%;font-weight:800;cursor:pointer}
 .tag[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.tag.strong[aria-pressed="true"]{background:var(--ok-soft);border-color:var(--ok);color:var(--ok)}
+.tag.weak[aria-pressed="true"]{background:var(--bad-soft);border-color:var(--bad);color:var(--bad)}
+.tag.strong[aria-pressed="false"],.tag.weak[aria-pressed="false"]{color:var(--muted);text-decoration:line-through;border-style:dashed}
+
 
 .checkall{display:flex;align-items:center;gap:.9rem;padding:.9rem 1rem;border:2px solid var(--accent);border-radius:10px;background:var(--surface);cursor:pointer}
 .checkall input{width:1.6rem;height:1.6rem;accent-color:var(--accent);flex:none;cursor:pointer}

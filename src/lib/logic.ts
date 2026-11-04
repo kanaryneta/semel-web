@@ -76,12 +76,22 @@ export function analyze(r: StudentRecord) {
   return { strong, weak };
 }
 
+/** One line of the page-20 draft for a domain. */
+export function draftLine(r: StudentRecord, d: DomainKey, kind: 's' | 'w') {
+  if (kind === 's') return `• ${DOMAINS[d].title}`;
+  const w = analyze(r).weak.find((x) => x.d === d);
+  return `• ${DOMAINS[d].title}: ${(w?.low ?? []).map((l) => l.t).join('; ')}`;
+}
+
+/** The draft, without the domains the teacher took out. */
 export function draftStrengths(r: StudentRecord) {
   const a = analyze(r);
+  const ex = r.strengths?.exclude ?? [];
   return {
-    s: a.strong.map((x) => `• ${DOMAINS[x.d].title}`).join('\n'),
-    w: a.weak.map((x) => `• ${DOMAINS[x.d].title}: ${x.low.map((l) => l.t).join('; ')}`).join('\n'),
+    s: a.strong.filter((x) => !ex.includes(x.d)).map((x) => draftLine(r, x.d, 's')).join('\n'),
+    w: a.weak.filter((x) => !ex.includes(x.d)).map((x) => draftLine(r, x.d, 'w')).join('\n'),
     ok: false,
+    exclude: ex,
   };
 }
 
