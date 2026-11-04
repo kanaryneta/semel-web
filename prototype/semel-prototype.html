@@ -1,0 +1,1156 @@
+<title>מערכת סמ״ל</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&family=Frank+Ruhl+Libre:wght@500;700&display=swap">
+<style>
+/* Layout: a teacher's ledger. Calm ink-teal workspace, one student at a time,
+   sections listed like the pages of the paper file they already know. */
+:root{
+  --bg:#EDF2F3; --surface:#FFFFFF; --surface-2:#F5F8F9; --ink:#132A30; --muted:#52676D; --line:#CFDADD;
+  --accent:#1B5A68; --accent-ink:#FFFFFF; --accent-soft:#DCEBEE;
+  --mashov:#FFF2BF; --mashov-ink:#5F4B00;
+  --ok:#21704A; --ok-soft:#DCF0E4; --warn:#94600F; --warn-soft:#FAEED6; --bad:#A3372A; --bad-soft:#F8E0DB;
+  --skip:#5F7177; --skip-soft:#E6ECEE;
+  --display:'Frank Ruhl Libre','David','Times New Roman',serif;
+  --body:'Assistant','Arial Hebrew','Segoe UI',Arial,sans-serif;
+  --scale:1;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0E191C; --surface:#162428; --surface-2:#1B2C31; --ink:#E4EDEF; --muted:#9BB0B5; --line:#2C3E43;
+    --accent:#72BACA; --accent-ink:#0E191C; --accent-soft:#1D3A41;
+    --mashov:#3A3212; --mashov-ink:#F2DC85;
+    --ok:#74C795; --ok-soft:#173528; --warn:#E5B55A; --warn-soft:#3A2D14; --bad:#EE8A77; --bad-soft:#3D1E19;
+    --skip:#A3B3B8; --skip-soft:#22343A;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0E191C; --surface:#162428; --surface-2:#1B2C31; --ink:#E4EDEF; --muted:#9BB0B5; --line:#2C3E43;
+  --accent:#72BACA; --accent-ink:#0E191C; --accent-soft:#1D3A41;
+  --mashov:#3A3212; --mashov-ink:#F2DC85;
+  --ok:#74C795; --ok-soft:#173528; --warn:#E5B55A; --warn-soft:#3A2D14; --bad:#EE8A77; --bad-soft:#3D1E19;
+  --skip:#A3B3B8; --skip-soft:#22343A;
+  color-scheme:dark;
+}
+html{font-size:calc(18px * var(--scale))}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:1rem;line-height:1.55;direction:rtl}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--surface)}
+*{box-sizing:border-box}
+h1,h2,h3{font-family:var(--display);font-weight:700;line-height:1.2;text-wrap:balance;margin:0}
+h1{font-size:1.9rem} h2{font-size:1.45rem} h3{font-size:1.1rem;font-family:var(--body);font-weight:800}
+p{margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.wrap{max-width:1180px;margin-inline:auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.muted{color:var(--muted)}
+.small{font-size:.88rem}
+.num{font-variant-numeric:tabular-nums}
+
+/* Buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:.4rem;min-height:3rem;padding:.4rem 1.2rem;border-radius:8px;border:2px solid var(--accent);background:var(--surface);color:var(--accent);font-weight:700;cursor:pointer;text-align:center}
+.btn:hover{background:var(--accent-soft)}
+.btn.primary{background:var(--accent);color:var(--accent-ink)}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn.quiet{border-color:var(--line);color:var(--ink)}
+.btn.link{border:none;background:none;min-height:2.4rem;padding:.2rem .4rem;text-decoration:underline;text-underline-offset:3px}
+.btn.danger{border-color:var(--bad);color:var(--bad)}
+.btn.sm{min-height:2.4rem;padding:.2rem .8rem;font-size:.92rem}
+.row{display:flex;flex-wrap:wrap;gap:.75rem;align-items:center}
+.spread{display:flex;flex-wrap:wrap;gap:.75rem;align-items:center;justify-content:space-between}
+.stack{display:flex;flex-direction:column;gap:1rem}
+
+/* Top bar */
+.topbar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--surface);border-bottom:1px solid var(--line)}
+.topbar .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem 1.25rem;padding-block:.6rem}
+.brand{font-family:var(--display);font-weight:700;font-size:1.35rem;color:var(--accent);white-space:nowrap}
+.brand small{display:block;font-family:var(--body);font-size:.75rem;font-weight:600;color:var(--muted);letter-spacing:.02em}
+.mainnav{display:flex;flex-wrap:wrap;gap:.25rem;flex:1 1 auto}
+.mainnav button{min-height:2.6rem;padding:.2rem .9rem;border-radius:8px;border:none;background:none;font-weight:700;color:var(--muted);cursor:pointer}
+.mainnav button[aria-current="page"]{background:var(--accent-soft);color:var(--accent)}
+.userbox{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}
+.fontctl{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.fontctl button{border:none;background:var(--surface);min-width:2.6rem;min-height:2.4rem;cursor:pointer;font-weight:800;color:var(--ink)}
+.fontctl button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.ribbon{background:var(--mashov);color:var(--mashov-ink);font-size:.85rem;font-weight:600}
+.ribbon .wrap{padding-block:.35rem}
+main.page{padding-block:1.5rem 3rem}
+footer.foot{border-top:1px solid var(--line);color:var(--muted);font-size:.85rem}
+footer.foot .wrap{padding-block:1rem 2rem;display:flex;flex-wrap:wrap;gap:.5rem 1.5rem;justify-content:space-between}
+
+/* Cards & status */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:1.25rem}
+.chip{display:inline-flex;align-items:center;gap:.35rem;padding:.15rem .7rem;border-radius:999px;font-size:.85rem;font-weight:700;white-space:nowrap}
+.chip.done{background:var(--ok-soft);color:var(--ok)}
+.chip.partial{background:var(--warn-soft);color:var(--warn)}
+.chip.empty{background:var(--surface-2);color:var(--muted);border:1px solid var(--line)}
+.chip.skipped{background:var(--skip-soft);color:var(--skip)}
+.chip.bad{background:var(--bad-soft);color:var(--bad)}
+.chip.mashov{background:var(--mashov);color:var(--mashov-ink)}
+.bar{height:.6rem;border-radius:999px;background:var(--surface-2);border:1px solid var(--line);overflow:hidden}
+.bar>i{display:block;height:100%;background:var(--accent);border-radius:999px}
+.dot{width:1.5rem;height:1.5rem;border-radius:50%;display:inline-grid;place-items:center;font-size:.8rem;font-weight:800;flex:none}
+.dot.done{background:var(--ok);color:var(--surface)}
+.dot.partial{background:var(--warn-soft);color:var(--warn);border:2px solid var(--warn)}
+.dot.empty{border:2px solid var(--line)}
+.dot.skipped{background:var(--skip-soft);color:var(--skip)}
+
+/* Login */
+.login{min-height:100%;display:grid;place-items:center;padding-block:2.5rem}
+.login-card{width:min(32rem,100%);display:flex;flex-direction:column;gap:1.25rem}
+.login-card .brand{font-size:2.3rem}
+.field{display:flex;flex-direction:column;gap:.35rem;min-width:0}
+.field label,.field .lbl{font-weight:700}
+.input{width:100%;min-height:3.2rem;padding:.5rem .9rem;border:2px solid var(--line);border-radius:8px;background:var(--surface);font-size:1.05rem}
+.input:focus{border-color:var(--accent);outline:none;box-shadow:0 0 0 3px var(--accent-soft)}
+textarea.input{min-height:6.5rem;resize:vertical;line-height:1.5}
+.input.big{font-size:1.5rem;letter-spacing:.2em;text-align:center;font-variant-numeric:tabular-nums;direction:ltr}
+.err{color:var(--bad);font-weight:700}
+.demo{border:2px dashed var(--line);border-radius:12px;padding:1rem;display:flex;flex-direction:column;gap:.75rem}
+.demo-roles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
+.demo-roles .btn{flex-direction:column;gap:0;line-height:1.25;padding-block:.5rem}
+.demo-roles .btn small{font-weight:600;color:var(--muted)}
+.checks{display:flex;flex-direction:column;gap:.35rem;padding:0;margin:0;list-style:none;font-size:.92rem;color:var(--muted)}
+.checks li::before{content:"✓";color:var(--ok);font-weight:800;margin-left:.5rem}
+
+/* Home */
+.hero-row{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:1rem}
+.deadline{display:flex;flex-direction:column;gap:.75rem}
+.deadline .big{font-family:var(--display);font-size:2.6rem;line-height:1;color:var(--accent)}
+.tabs{display:inline-flex;flex-wrap:wrap;gap:.25rem;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:.25rem}
+.tabs button{min-height:2.4rem;padding:.1rem .9rem;border:none;border-radius:7px;background:none;font-weight:700;color:var(--muted);cursor:pointer}
+.tabs button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.students{display:flex;flex-direction:column;gap:.6rem}
+.srow{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) auto;gap:1rem;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:.8rem 1.1rem}
+.srow .name{font-size:1.15rem;font-weight:800}
+.srow .prog{display:flex;flex-direction:column;gap:.3rem}
+
+.units{display:grid;grid-template-columns:repeat(auto-fit,minmax(16rem,1fr));gap:1rem}
+.unit{display:flex;flex-direction:column;gap:.6rem}
+.unit .unit-name{font-family:var(--display);font-size:1.4rem;font-weight:700}
+
+/* Student file */
+.crumbs{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;color:var(--muted);font-weight:600}
+.crumbs button{border:none;background:none;color:var(--accent);font-weight:700;text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:.2rem}
+.sheader{display:flex;flex-wrap:wrap;gap:1rem 2rem;align-items:center;justify-content:space-between}
+.facts{display:flex;flex-wrap:wrap;gap:.25rem 1.5rem;color:var(--muted)}
+.facts b{color:var(--ink)}
+.sgrid{display:grid;grid-template-columns:17.5rem minmax(0,1fr);gap:1.5rem;align-items:start}
+.snav{position:sticky;top:calc(env(safe-area-inset-top,0px) + 5rem);display:flex;flex-direction:column;gap:.3rem}
+.snav button{display:flex;align-items:center;gap:.6rem;width:100%;text-align:start;min-height:3rem;padding:.4rem .7rem;border:1px solid transparent;border-radius:9px;background:none;cursor:pointer;color:var(--ink);font-weight:600}
+.snav button:hover{background:var(--surface)}
+.snav button[aria-current="true"]{background:var(--surface);border-color:var(--accent);box-shadow:inset -4px 0 0 var(--accent)}
+.snav .pg{margin-inline-start:auto;font-size:.75rem;color:var(--muted);white-space:nowrap}
+.snav-title{font-size:.8rem;font-weight:800;letter-spacing:.04em;color:var(--muted);padding:.2rem .7rem}
+.sec-head{display:flex;flex-direction:column;gap:.5rem;padding-bottom:1rem;border-bottom:1px solid var(--line)}
+.meta{display:flex;flex-wrap:wrap;gap:.4rem .8rem;align-items:center;font-size:.9rem;color:var(--muted)}
+.note{border-radius:10px;padding:.9rem 1rem;display:flex;flex-direction:column;gap:.5rem}
+.note.info{background:var(--accent-soft)}
+.note.skip{background:var(--skip-soft)}
+.note.alert{background:var(--bad-soft);color:var(--ink);border:2px solid var(--bad)}
+.note.ok{background:var(--ok-soft)}
+.items{display:flex;flex-direction:column}
+.item{display:flex;flex-direction:column;gap:.6rem;padding-block:1.1rem;border-bottom:1px solid var(--line)}
+.item:last-child{border-bottom:none}
+.item .stmt{font-size:1.12rem;font-weight:700}
+.item .sub{display:flex;flex-wrap:wrap;gap:.3rem 1rem;font-size:.88rem;color:var(--muted)}
+.mashov-hint{display:inline-flex;gap:.4rem;align-items:center;background:var(--mashov);color:var(--mashov-ink);padding:.1rem .6rem;border-radius:6px;font-weight:600}
+.opts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.45rem}
+.opt{min-height:3rem;padding:.3rem .4rem;border:2px solid var(--line);border-radius:8px;background:var(--surface);font-weight:700;cursor:pointer;line-height:1.2;color:var(--ink)}
+.opt:hover{border-color:var(--accent)}
+.opt[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.opt.was{border-style:dashed;border-color:var(--muted)}
+details.more summary{cursor:pointer;color:var(--accent);font-weight:700;font-size:.9rem;width:max-content;max-width:100%}
+details.more[open] summary{margin-bottom:.4rem}
+.sec-foot{display:flex;flex-wrap:wrap;gap:.75rem;justify-content:space-between;align-items:center;padding-top:1.25rem;border-top:1px solid var(--line)}
+.fgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem 1.25rem}
+.fgrid .wide{grid-column:1/-1}
+.fgroup{grid-column:1/-1;font-family:var(--display);font-size:1.15rem;font-weight:700;padding-top:.8rem;border-top:1px solid var(--line)}
+.fgroup:first-child{border-top:none;padding-top:0}
+.ro{min-height:3.2rem;padding:.55rem .9rem;border-radius:8px;background:var(--mashov);color:var(--mashov-ink);font-weight:700;display:flex;align-items:center;justify-content:space-between;gap:.5rem}
+.ro small{font-weight:700;font-size:.72rem;letter-spacing:.03em;opacity:.85;white-space:nowrap}
+.choices{display:flex;flex-wrap:wrap;gap:.45rem}
+.choices .opt{min-width:7rem;padding-inline:1rem}
+.yn{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.75rem 1rem;align-items:center;padding-block:.9rem;border-bottom:1px solid var(--line)}
+.yn .opts{grid-template-columns:repeat(2,6rem)}
+.yn .stmt{font-weight:700;font-size:1.08rem}
+.convo{display:flex;flex-direction:column;gap:.5rem}
+.convo-entry{display:grid;grid-template-columns:7rem minmax(0,1fr) auto;gap:.75rem;align-items:start;padding:.6rem .8rem;background:var(--surface-2);border-radius:8px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
+.saved{font-size:.85rem;color:var(--ok);font-weight:700;white-space:nowrap}
+
+.tag-group{font-size:.82rem;font-weight:800;letter-spacing:.04em;color:var(--muted)}
+.tags{display:flex;flex-wrap:wrap;gap:.45rem}
+.tag{display:inline-flex;align-items:center;gap:.35rem;min-height:2.75rem;padding:.25rem 1rem;border-radius:999px;border:2px solid var(--line);background:var(--surface);color:var(--ink);font-weight:700;cursor:pointer}
+.tag:hover{border-color:var(--accent)}
+.tag.editing{cursor:default;border-style:dashed;padding-inline-end:.35rem}
+.tag .x{border:none;background:var(--bad-soft);color:var(--bad);width:2rem;height:2rem;border-radius:50%;font-weight:800;cursor:pointer}
+.tag[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+
+.checkall{display:flex;align-items:center;gap:.9rem;padding:.9rem 1rem;border:2px solid var(--accent);border-radius:10px;background:var(--surface);cursor:pointer}
+.checkall input{width:1.6rem;height:1.6rem;accent-color:var(--accent);flex:none;cursor:pointer}
+.checkall>span{display:flex;flex-direction:column;gap:.1rem}
+
+/* Bulk */
+.domchips{display:flex;flex-wrap:wrap;gap:.45rem}
+.domchips button{min-height:2.8rem;padding:.2rem 1rem;border-radius:999px;border:2px solid var(--line);background:var(--surface);font-weight:700;cursor:pointer;color:var(--ink)}
+.domchips button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+.bulk-stmt{display:flex;flex-direction:column;gap:.5rem;background:var(--accent-soft);border-radius:12px;padding:1.1rem 1.25rem}
+.bulk-stmt .stmt{font-family:var(--display);font-size:1.5rem;font-weight:700;line-height:1.3}
+.brow{display:grid;grid-template-columns:11rem minmax(0,1fr);gap:1rem;align-items:center;padding-block:.75rem;border-bottom:1px solid var(--line)}
+.brow .nm{font-weight:800}
+.brow.skipped{opacity:.75}
+
+/* Dashboard */
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem}
+.kpi{display:flex;flex-direction:column;gap:.5rem}
+.kpi .v{font-family:var(--display);font-size:2.2rem;line-height:1}
+.tbl-wrap{overflow-x:auto}
+table.tbl{width:100%;border-collapse:collapse;min-width:34rem}
+.tbl th,.tbl td{text-align:start;padding:.65rem .7rem;border-bottom:1px solid var(--line);vertical-align:middle}
+.tbl th{font-size:.85rem;color:var(--muted);font-weight:800}
+
+/* Official-file preview */
+.sheet{background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:2rem clamp(1rem,4vw,3rem);display:flex;flex-direction:column;gap:1.5rem;box-shadow:0 1px 0 var(--line),0 12px 30px -20px rgba(0,0,0,.35)}
+.sheet h2{text-align:center}
+.sheet table{width:100%;border-collapse:collapse;min-width:36rem;font-size:.92rem}
+.sheet th,.sheet td{border:1px solid var(--line);padding:.4rem .55rem;text-align:start;vertical-align:top}
+.sheet th{background:var(--surface-2)}
+.sheet td.c{text-align:center;font-variant-numeric:tabular-nums;width:4.5rem}
+.locked{background:var(--surface-2);border:1px dashed var(--line);border-radius:8px;padding:.8rem 1rem;color:var(--muted)}
+
+#toast{position:fixed;bottom:calc(1.25rem + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);z-index:20;background:var(--ink);color:var(--bg);padding:.8rem 1.25rem;border-radius:10px;font-weight:700;max-width:min(36rem,calc(100% - 32px));box-shadow:0 10px 30px -10px rgba(0,0,0,.4)}
+
+@media (max-width:900px){
+  .sgrid{grid-template-columns:minmax(0,1fr)}
+  .snav{position:static;flex-direction:row;overflow-x:auto;padding-bottom:.4rem;gap:.4rem}
+  .snav button{width:auto;flex:none;border-color:var(--line);background:var(--surface)}
+  .snav .pg,.snav-title{display:none}
+  .hero-row{grid-template-columns:minmax(0,1fr)}
+  .kpis{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:640px){
+  h1{font-size:1.55rem}
+  .opts{grid-template-columns:minmax(0,1fr)}
+  .yn{grid-template-columns:minmax(0,1fr)}
+  .yn .opts{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .fgrid,.two{grid-template-columns:minmax(0,1fr)}
+  .srow{grid-template-columns:minmax(0,1fr)}
+  .brow{grid-template-columns:minmax(0,1fr)}
+  .convo-entry{grid-template-columns:minmax(0,1fr)}
+  .demo-roles{grid-template-columns:minmax(0,1fr)}
+  .mainnav{order:3;flex-basis:100%}
+  .topbar{position:static}
+  .userbox .small{display:none}
+  .snav{top:auto}
+}
+@media (prefers-reduced-motion:no-preference){
+  .bar>i{transition:width .3s ease}
+}
+</style>
+
+<div id="app"></div>
+<div id="toast" role="status" aria-live="polite" hidden></div>
+
+<script>
+document.documentElement.setAttribute('dir','rtl');
+document.documentElement.setAttribute('lang','he');
+
+/* ---------- helpers ---------- */
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const filled = v => v !== undefined && v !== null && String(v).trim() !== '';
+const fmtDate = d => { const x = (d instanceof Date) ? d : (/^\d{4}-\d{2}-\d{2}$/.test(d) ? new Date(+d.slice(0,4), +d.slice(5,7)-1, +d.slice(8,10)) : new Date(d)); return `${String(x.getDate()).padStart(2,'0')}.${String(x.getMonth()+1).padStart(2,'0')}.${x.getFullYear()}`; };
+const todayISO = () => { const t = new Date(); return `${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`; };
+function makeId(b8){ let s=0; for(let i=0;i<8;i++){ let d=+b8[i]*((i%2)+1); if(d>9) d-=9; s+=d; } return b8 + ((10 - s%10) % 10); }
+function validId(id){ if(!/^\d{5,9}$/.test(id)) return false; id=id.padStart(9,'0'); let s=0; for(let i=0;i<9;i++){ let d=+id[i]*((i%2)+1); if(d>9) d-=9; s+=d; } return s%10===0; }
+function rng(a){ return function(){ a|=0; a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
+const clamp = v => Math.max(1, Math.min(5, Math.round(v)));
+
+/* ---------- the file's structure (from תיק סמ"ל תשפ"ו) ---------- */
+const SCALES = {
+  extent:  { note:'באיזו מידה ההיגד מאפיין את התלמיד/ה', opts:[[1,'כלל לא'],[2,'במידה מועטה'],[3,'במידה מסוימת'],[4,'במידה רבה'],[5,'במידה רבה מאוד']] },
+  freqRev: { note:'באיזו תדירות. בתיק המקורי הסולם כאן הפוך (1 = תמיד). פשוט בוחרים במילה, והמערכת שומרת את המספר הנכון.', opts:[[1,'תמיד'],[2,'לעיתים קרובות'],[3,'מידי פעם'],[4,'לעיתים רחוקות'],[5,'אף פעם']] },
+  freq:    { note:'באיזו תדירות', opts:[[1,'אף פעם'],[2,'לעיתים רחוקות'],[3,'מידי פעם'],[4,'לעיתים קרובות'],[5,'תמיד']] }
+};
+const word = (scale, v) => (SCALES[scale].opts.find(o => o[0]===v) || [,''])[1];
+
+const DOMAINS = {
+  listen:{title:'הבנת הנשמע', page:'10', scale:'extent', screen:'התלמיד/ה מבין/ה את הנשמע', multi:true,
+    who:'שני מורים: מחנך/ת, מורה ללשון או מורה למקצוע רב מלל',
+    items:[{t:'משתתף מיוזמתו בדיונים כיתתיים ומשיב לשאלות המורה'},{t:'מבין הוראות הניתנות בעל פה בכיתה',h:'הוראות לביצוע מטלה לימודית, להתארגנות יום-יומית וכו׳'}]},
+  oral:{title:'הבעה בעל פה', page:'10', scale:'extent', screen:'התלמיד/ה שולט/ת בהבעה בעל פה', multi:true,
+    who:'שני מורים: מחנך/ת, מורה ללשון או מורה למקצוע רב מלל',
+    items:[{t:'מנסח את רעיונותיו בעל פה בצורה בהירה ותקינה'}]},
+  reading:{title:'קריאה והבנת הנקרא', page:'11', scale:'extent', screen:'התלמיד/ה שולט/ת במיומנות קריאה והבנת הנקרא', multi:true,
+    who:'שני מורים: מת״לית, מורת שילוב, מורה ללשון או מורה למקצוע רב מלל',
+    items:[{t:'קורא קריאה קולית מדויקת תוך שימת לב גם לסימני הפיסוק'},{t:'קורא בקצב המתאים לגילו'},{t:'מבין הוראות כתובות'},
+      {t:'כאשר קורא בעצמו, מבין טקסטים מתחומי תוכן שונים',h:'ספרות, מדעים, היסטוריה וכו׳'},{t:'כאשר מקריאים לו, מבין טקסטים מתחומי תוכן שונים',h:'ספרות, מדעים, היסטוריה וכו׳'},
+      {t:'משיב על שאלות הדורשות איתור מידע בטקסט'},{t:'משיב על שאלות הדורשות פרשנות והיסק של הטקסט'},
+      {t:'מבין משמעות מילים וביטויים לא מוכרים בטקסט',h:'לפי ההקשר או לפי מבנה המילה'}]},
+  writing:{title:'כתיבה והבעה בכתב', page:'12', scale:'extent', screen:'התלמיד/ה שולט/ת במיומנות כתיבה והבעה בכתב', multi:true,
+    who:'שני מורים: מת״לית, מורת שילוב, מורה ללשון או מורה למקצוע רב מלל',
+    help:'במטלות הבעה בכתב התייחסו גם לארגון וקישור, עושר לשוני, פיתוח רעיונות, משלב ופיסוק.',
+    items:[{t:'מספיק להעתיק מהלוח את הנדרש בשיעור'},{t:'כותב בכתב יד קריא',h:'ארגון הדף, גודל ועיצוב אותיות, רווחים'},{t:'כותב בכתיב נכון (ללא שגיאות כתיב)'},
+      {t:'משיב על שאלות בכתב בצורה מובנת, מנומקת ורהוטה'},{t:'מביע נכונות להתמודד עם מטלות כתיבה',h:'מטלת כתיבה: כתיבה בהיקף של כ-50 מילים ומעלה'},
+      {t:'במטלות כתיבה מנסח רעיונות בבהירות ובאופן תקין',h:'מטלת כתיבה: כתיבה בהיקף של כ-50 מילים ומעלה'}]},
+  attention:{title:'תפקודי קשב', page:'13', scale:'freqRev', screen:'התלמיד/ה קשוב/ה ומרוכז/ת', multi:true,
+    who:'מחנך/ת, מת״לית, מורת שילוב או מורה מקצועי. רצוי כמה בעלי תפקיד.',
+    items:[{t:'דעתו מוסחת בידי גורמים חיצוניים',h:'רעשים, חפצים, תנועה בכיתה וכו׳'},{t:'מתקשה ללמוד ולבצע משימות ברציפות והתמדה'},{t:'חולמני ומתקשה לשמור על קשב מתמשך'},
+      {t:'מחמיץ פרטים מהותיים הנאמרים במהלך שיעור'},{t:'אינו מבקר את תוצריו הלימודיים'},{t:'מתפרץ לדברי אחרים ואינו יודע לחכות לתורו'},
+      {t:'מאופיין בתנועתיות יתר'},{t:'אינו מתכנן מראש סדר פעולות במטלות לימוד שונות'}]},
+  motivation:{title:'מוטיבציה והרגלי למידה', page:'14', scale:'extent', screen:'התלמיד/ה מאופיין/ת במוטיבציה והרגלי למידה', multi:true,
+    who:'מחנך/ת, מת״לית, מורת שילוב או מורה מקצועי. רצוי כמה בעלי תפקיד.',
+    items:[{t:'ביקורו בבית הספר סדיר ועקבי',m:'attendance'},{t:'נוכחותו בשיעורים רציפה',m:'lessons'},{t:'מגיע מאורגן ומסודר עם הציוד הנדרש'},
+      {t:'מגלה מוטיבציה ללמידה'},{t:'מבצע ומגיש מטלות לימודיות בזמן',m:'homework'},{t:'מבצע משימות של למידה באופן עצמאי בכיתה'}]},
+  emotional:{title:'היבטים רגשיים', page:'15', scale:'freqRev', screen:'מצבו הרגשי של התלמיד/ה טוב', multi:true,
+    who:'מחנך/ת בשיתוף יועץ/ת או פסיכולוג/ית',
+    items:[{t:'מראה שינויים פתאומיים וקיצוניים במצב הרוח',h:'שמחה-עצב, רוגע-עצבנות, אדישות-כעס'},{t:'מתקשה להסתגל לשינויים ומעברים בשגרה הבית ספרית',h:'בין מטלות, בין פעילויות'},
+      {t:'מגיב יתר על המידה לגירויים שונים',h:'רעש, מגע, תאורה, אמירות, מבטים, הערות וכו׳'},{t:'מתקשה לחזור לתפקוד לאחר שנתקל בקושי'},
+      {t:'מגיב בכעס קיצוני ופתאומי במצבים יום-יומיים',h:'עוצמת התגובה אינה תואמת לאירוע'},{t:'מסתגר בתוך עצמו'},{t:'מביע פחדים וחרדות המשפיעים על תפקודו'},
+      {t:'מתבטא באמירות המבטאות ערך עצמי נמוך'},{t:'מביע מחשבות או אמירות אובדניות',alert:true},{t:'נראה בודד ומסוגר'},{t:'נראה עייף, מדווח על עייפות או מתעייף בקלות'}]},
+  social:{title:'היבטים חברתיים', page:'16', scale:'freq', screen:'כישוריו החברתיים של התלמיד/ה טובים', multi:true,
+    who:'מחנך/ת בשיתוף יועץ/ת או פסיכולוג/ית',
+    items:[{t:'מקיים קשרים חברתיים קבועים עם חבר אחד או יותר'},{t:'פועל בדרכים מקובלות כדי להשתלב במצבים חברתיים'},{t:'משתתף באופן פעיל בפעילויות חברתיות בבית הספר'},
+      {t:'משתף פעולה עם תלמידים שונים בעבודות קבוצתיות'},{t:'מבין מצבים חברתיים'}]},
+  behavior:{title:'היבטים התנהגותיים', page:'17', scale:'freq', screen:'התנהגותו של התלמיד/ה טובה', multi:true,
+    who:'מחנך/ת בשיתוף יועץ/ת או פסיכולוג/ית ומורה מקצועי',
+    items:[{t:'שומר על כללי ההתנהגות המקובלים'},{t:'נשמע להוראות המורה והצוות החינוכי'},{t:'הופעתו הולמת את כללי בית הספר'}]},
+  english:{title:'אנגלית', page:'18', scale:'extent', screen:'התלמיד/ה שולט/ת באנגלית בהתאם למצופה בגילו', multi:false,
+    who:'המורה לאנגלית',
+    items:[{t:'מבין אוצר מילים בסיסי'},{t:'משתמש באוצר מילים בסיסי'},{t:'קורא באופן עצמאי ומבין את הטקסט'},{t:'הקריאה באנגלית שוטפת'},{t:'הקריאה באנגלית מדויקת'},
+      {t:'מבין הוראות כתובות באנגלית'},{t:'משיב בעל פה לשאלה באנגלית בהתאם לתוכן הנשאל'},{t:'משיב בכתב לשאלה באנגלית בהתאם לתוכן הנשאל'},
+      {t:'שיבושי האיות מתאימים ללומד שפה זרה',h:'לדוגמה: realy במקום really, dres במקום dress'},{t:'כותב משפטים באנגלית בתחביר ודקדוק בסיסיים'},{t:'מתפקד בצורה משביעת רצון בשיעורי אנגלית'}]},
+  math:{title:'מתמטיקה', page:'19', scale:'extent', screen:'התלמיד/ה שולט/ת במתמטיקה בהתאם לגילו', multi:false,
+    who:'המורה למתמטיקה',
+    items:[{t:'מגלה עניין ומשתף פעולה בשיעורי המתמטיקה'},{t:'שולט בארבע הפעולות במספרים שלמים'},{t:'מראה ידע במושגים הקשורים לצורות וגופים גאומטריים'},
+      {t:'אומד בצורה נכונה את התשובה שאמורה להתקבל',h:'למשל: לא יקבל תשובה של שבר כשמדובר במספר אנשים'},{t:'פותר שאלות מילוליות מתמטיות בהתאם לרמת הכיתה'},
+      {t:'פותר תרגילים שבהם נדרש שימוש בסדר פעולות החשבון'},{t:'מתרגם בין ייצוג מילולי, מספרי, אלגברי וגרפי',h:'למשל: כותב תרגיל או משוואה מתאימים לפתרון שאלה'},
+      {t:'מיישם ללא קושי נוסחאות מתמטיות פשוטות',h:'למשל: נוסחה לחישוב שטח והיקף של מלבן'},{t:'מצליח לפתור משוואות פשוטות',h:'למילוי מאמצע כיתה ז׳'}]}
+};
+const DOMAIN_ORDER = ['listen','oral','reading','writing','attention','motivation','emotional','social','behavior','english','math'];
+
+const SECTIONS = {
+  personal:{title:'פרטים אישיים ומשפחה', page:'3–4', kind:'form'},
+  hobbies:{title:'כישורים, תחביבים ושיחות', page:'5', kind:'hobbies'},
+  diagnoses:{title:'אבחונים קודמים', page:'6', kind:'form'},
+  tests:{title:'מבדקים ומיפויים', page:'7', kind:'form'},
+  opening:{title:'דף פתיחה: פרופיל תלמיד', page:'9', kind:'opening'},
+  strengths:{title:'חוזקות ותחומים לחיזוק', page:'20', kind:'strengths'}
+};
+DOMAIN_ORDER.forEach(d => SECTIONS[d] = {title:DOMAINS[d].title, page:DOMAINS[d].page, kind:'rating'});
+const SECTION_ORDER = ['personal','hobbies','diagnoses','tests','opening',...DOMAIN_ORDER,'strengths'];
+
+const PERIOD = { cur:'ח׳ · 31.12', prev:'ז׳ · 31.5', deadline:new Date(2026,11,31), cls:'ח׳3' };
+
+const ROLES = {
+  mechanech:{name:'רונית לוי', first:'רונית', title:'מחנכת ח׳3', short:'מחנכת', id:makeId('31278454'), phone:'4521',
+    sections:['personal','hobbies','opening','listen','oral','attention','motivation','emotional','social','behavior','strengths']},
+  english:{name:'דוד כהן', first:'דוד', title:'מורה לאנגלית', short:'מורה לאנגלית', id:makeId('02233445'), phone:'7730',
+    sections:['attention','motivation','english']},
+  matal:{name:'מיכל אברהם', first:'מיכל', title:'מת״לית השכבה', short:'מת״לית', id:makeId('20456781'), phone:'1189',
+    sections:['tests','listen','oral','reading','writing']},
+  yoetzet:{name:'שרה מזרחי', first:'שרה', title:'יועצת שכבת ח׳', short:'יועצת', id:makeId('05567812'), phone:'3302',
+    sections:['diagnoses','emotional'], dashboard:true}
+};
+const ROLE_ORDER = ['mechanech','english','matal','yoetzet'];
+
+/* ---------- invented students (as if imported from Mashov) ---------- */
+const NAMES = [['נועה','ברק'],['איתי','גולן'],['מאיה','שפירא'],['יונתן','אזולאי'],['תמר','רוזן'],['עומר','חדד'],['ליה','פרץ'],['דניאל','קליין'],['שירה','אוחיון'],['אדם','נחום'],
+  ['אורי','מלכה'],['הדר','ביטון'],['נדב','שטרן'],['רומי','אלמוג'],['גיא','סעדה'],['עלמה','דהן'],['איתמר','וקנין'],['אביגיל','פרידמן'],['יואב','טל'],['נגה','חזן'],
+  ['אריאל','בן חיים'],['מיכאלה','אורן'],['עידן','ממן'],['יעלי','גבאי'],['רועי','זילברמן'],['אגם','סויסה'],['ניב','לנדאו'],['אלה','עמר'],['בן','כהנא'],['שקד','ארביב']];
+const P1 = ['מירב','רועי','ענבל','אבי','הילה','משה','קרן','יוסי','אורית','גיל'];
+const P2 = ['אלון','סיגל','עידו','רינה','ניר','אסתר','שגיא','דנה','מאיר','טל'];
+const STREETS = ['הרצל 12','ויצמן 4','הנביאים 27','רוטשילד 9','הגפן 3','בן גוריון 41','הדקל 15','סוקולוב 8','האלה 22','ז׳בוטינסקי 60'];
+const LEVEL0 = [4.4,3.3,4.6,2.3,3.9,2.9,4.1,3.5,2.2,4.0];
+const ATT0 = [[97,2,1,0],[92,6,3,2],[98,1,0,0],[85,12,7,6],[95,3,2,1],[88,9,5,4],[96,2,1,1],[91,6,4,2],[79,17,9,8],[94,4,2,1]];
+const LEVEL = [], ATT = [];
+{ const RG = rng(77);
+  NAMES.forEach((n,i) => {
+    if(i < 10){ LEVEL.push(LEVEL0[i]); ATT.push(ATT0[i]); return; }
+    const L = +(2.2 + RG()*2.5).toFixed(1); LEVEL.push(L);
+    const pct = Math.min(99, Math.round(76 + (L-2)*8 + RG()*3));
+    ATT.push([pct, Math.round((100-pct)/1.4), Math.round(RG()*6), Math.max(0, Math.round((5-L)*2.5))]);
+  }); }
+const CLASSES = ['ח׳1','ח׳2','ח׳3'];
+const HOMEROOM = {'ח׳1':'יעל שושן','ח׳2':'אורי בן דוד','ח׳3':'רונית לוי'};
+const CLASS_OF = i => i < 10 ? 'ח׳3' : i < 20 ? 'ח׳1' : 'ח׳2';
+const STUDENTS = NAMES.map(([first,last],i) => {
+  const pad = String(100 + i*7).padStart(4,'0');
+  return {
+    i, first, last, cls:CLASS_OF(i), level:LEVEL[i], eng:LEVEL[i] >= 3.4 ? 'a' : 'b', id:makeId('3' + String(4410210 + i*1371).padStart(7,'0')),
+    birth:`${String(3 + (i*3)%25).padStart(2,'0')}.${String(1 + (i*5)%12).padStart(2,'0')}.2012`,
+    country: i===4 ? 'צרפת' : 'ישראל', aliya: i===4 ? '08.2019' : '',
+    city: i%3===0 ? 'נס ציונה' : 'רחובות', street: STREETS[i%10],
+    p1:{name:`${P1[i%10]} ${last}`, id:makeId('2' + String(5520110 + i*913).padStart(7,'0')), phone:`050-000${pad}`, mail:`parent${i+1}a@example.com`},
+    p2:{name:`${P2[i%10]} ${last}`, id:makeId('0' + String(6630220 + i*577).padStart(7,'0')), phone:`052-000${pad}`, mail:`parent${i+1}b@example.com`},
+    att:{pct:ATT[i][0], days:ATT[i][1], lates:ATT[i][2], hw:ATT[i][3]}
+  };
+});
+
+/* what each teacher works with: a homeroom class, ability groups, or the whole grade */
+const idsOf = f => STUDENTS.filter(f).map(s => s.i);
+const classUnit = c => ({key:'c' + c, label:`כיתה ${c}`, sub:`מחנך/ת: ${HOMEROOM[c]}`, ids:idsOf(s => s.cls === c), group:false});
+const UNITS = {
+  mechanech:[{...classUnit('ח׳3'), sub:'כיתת החינוך שלך'}],
+  english:[{key:'ga', label:'אנגלית · הקבצה א׳', sub:'תלמידים מכיתות ח׳1, ח׳2, ח׳3', ids:idsOf(s => s.eng === 'a'), group:true},
+           {key:'gb', label:'אנגלית · הקבצה ב׳', sub:'תלמידים מכיתות ח׳1, ח׳2, ח׳3', ids:idsOf(s => s.eng === 'b'), group:true}],
+  matal:CLASSES.map(classUnit),
+  yoetzet:CLASSES.map(classUnit)
+};
+
+const FORM = {
+  personal:[
+    {g:'פרטי התלמיד/ה'},
+    {k:'first',l:'שם פרטי',src:s=>s.first},{k:'last',l:'שם משפחה',src:s=>s.last},
+    {k:'id',l:'תעודת זהות',src:s=>s.id},{k:'birth',l:'תאריך לידה',src:s=>s.birth},
+    {k:'country',l:'ארץ לידה',src:s=>s.country},{k:'aliya',l:'תאריך עלייה',src:s=>s.aliya||'—'},
+    {k:'addr',l:'כתובת מגורים',src:s=>`${s.street}, ${s.city}`,wide:true},
+    {k:'languages',l:'השפות המדוברות בבית (עם הילד/ה)',req:true},
+    {k:'sector',l:'מגזר',type:'choice',opts:['יהודי','ערבי','דרוזי','אחר'],req:true},
+    {g:'הורה / אפוטרופוס 1'},
+    {k:'p1n',l:'שם',src:s=>s.p1.name},{k:'p1i',l:'תעודת זהות',src:s=>s.p1.id},
+    {k:'p1p',l:'טלפון נייד',src:s=>s.p1.phone},{k:'p1m',l:'דוא״ל',src:s=>s.p1.mail},
+    {k:'p1edu',l:'השכלה',req:true},{k:'p1work',l:'תעסוקה',type:'choice',opts:['עובד/ת','לא עובד/ת'],req:true},
+    {g:'הורה / אפוטרופוס 2'},
+    {k:'p2n',l:'שם',src:s=>s.p2.name},{k:'p2i',l:'תעודת זהות',src:s=>s.p2.id},
+    {k:'p2p',l:'טלפון נייד',src:s=>s.p2.phone},{k:'p2m',l:'דוא״ל',src:s=>s.p2.mail},
+    {k:'p2edu',l:'השכלה',req:true},{k:'p2work',l:'תעסוקה',type:'choice',opts:['עובד/ת','לא עובד/ת'],req:true},
+    {g:'מצב משפחתי'},
+    {k:'marital',l:'מצב משפחתי של ההורים',type:'choice',opts:['נשואים','גרושים','פרודים','אחר'],req:true,wide:true},
+    {k:'livesWith',l:'ההורים לא גרים יחד: אצל מי מתגורר/ת התלמיד/ה?',req:true,wide:true,show:f=>filled(f.marital)&&f.marital!=='נשואים'},
+    {k:'health',l:'מצב בריאותי של ההורים (מחלה, נכות). לא חובה.',type:'textarea',wide:true}
+  ],
+  diagnoses:[
+    {k:'has',l:'האם ידוע על אבחון קודם?',type:'choice',opts:['לא ידוע על אבחון','יש אבחון קודם'],req:true,wide:true},
+    {k:'date',l:'תאריך האבחון',type:'date',req:true,show:f=>f.has==='יש אבחון קודם'},
+    {k:'by',l:'שם המאבחן/ת',req:true,show:f=>f.has==='יש אבחון קודם'},
+    {k:'type',l:'סוג האבחון',type:'choice',opts:['דידקטי','פסיכולוגי','פסיכודידקטי','קשב','אחר'],req:true,wide:true,show:f=>f.has==='יש אבחון קודם'},
+    {k:'init',l:'יוזמי האבחון',type:'choice',opts:['ההורים','הצוות החינוכי'],req:true,wide:true,show:f=>f.has==='יש אבחון קודם'},
+    {k:'reason',l:'הסיבה להפניה לאבחון',type:'textarea',req:true,wide:true,show:f=>f.has==='יש אבחון קודם'},
+    {k:'summary',l:'סיכום תחומי חוזק וקושי',type:'textarea',req:true,wide:true,show:f=>f.has==='יש אבחון קודם'},
+    {k:'recs',l:'המלצות',type:'textarea',req:true,wide:true,show:f=>f.has==='יש אבחון קודם'}
+  ],
+  tests:[
+    {g:'מבדק עמי״ת, כיתה ז׳'},
+    {k:'a7r',l:'הבנת הנקרא: ציון מספרי',type:'number',req:true},
+    {k:'a7w',l:'הבעה בכתב: ציון מספרי',type:'number',req:true},
+    {k:'a7rl',l:'הבנת הנקרא: רמת ביצוע',type:'choice',opts:['מתקדמת','תקינה','בסיסית','נמוכה מבסיסית'],req:true,wide:true},
+    {k:'a7wl',l:'הבעה בכתב: רמת ביצוע',type:'choice',opts:['טובה מאוד','טובה','בסיסית','נמוכה','נמוכה מאוד'],req:true,wide:true},
+    {g:'מבדקי מיפוי בתחומי הדעת'},
+    {k:'mm',l:'מיפוי במתמטיקה: ציון',type:'number'},{k:'me',l:'מיפוי באנגלית: ציון',type:'number'},
+    {k:'mmn',l:'מתמטיקה: קשיים וכוחות',type:'textarea'},{k:'men',l:'אנגלית: קשיים וכוחות',type:'textarea'}
+  ]
+};
+
+/* page 5: a short shared list, plus each teacher's own additions (seen only by that teacher) */
+const BASE_TAGS = ['כדורסל','כדורגל','כדורעף','ריקוד','שירה','תנועת נוער'];
+const SEED_MY_TAGS = {mechanech:['רובוטיקה','שחייה']};
+
+/* ---------- seed the demo data ---------- */
+function emptyRec(){ return {cur:{},prev:{},notes:{},by:{},form:{personal:{},hobbies:{},diagnoses:{},tests:{}},convos:{student:[],parents:[]},opening:{},force:{},strengths:{s:'',w:'',ok:false},alerts:[]}; }
+function seed(){
+  const R = rng(20261104);
+  const recs = STUDENTS.map(() => emptyRec());
+  recs.forEach((r,si) => {
+    DOMAIN_ORDER.forEach(d => {
+      r.prev[d] = {};
+      DOMAINS[d].items.forEach((it,ii) => { r.prev[d][ii] = it.alert ? 5 : clamp(LEVEL[si] + (R()*2-1)*0.9); });
+    });
+  });
+  const fillDomain = (si, d, role, date, name) => {
+    const r = recs[si]; r.cur[d] = {};
+    DOMAINS[d].items.forEach((it,ii) => { r.cur[d][ii] = it.alert ? 5 : clamp(r.prev[d][ii] + (R()*2-1)*0.7); });
+    r.by[d] = [name ? {role, date, name} : {role, date}];
+  };
+  const fillPersonal = si => {
+    Object.assign(recs[si].form.personal, {languages: si===4 ? 'עברית, צרפתית' : 'עברית', sector:'יהודי', p1edu:'תואר ראשון', p1work:'עובד/ת', p2edu:'תיכונית', p2work:'עובד/ת', marital: si===1 ? 'גרושים' : 'נשואים', livesWith: si===1 ? 'משמורת משותפת, שבוע אצל כל הורה' : ''});
+  };
+  const fillOpening = si => {
+    DOMAIN_ORDER.forEach(d => {
+      const vals = Object.values(recs[si].prev[d]); const avg = vals.reduce((a,b)=>a+b,0)/vals.length;
+      recs[si].opening[d] = avg >= 4.2;
+    });
+  };
+  // נועה: the homeroom teacher finished her file
+  fillPersonal(0); fillOpening(0);
+  recs[0].form.hobbies.tags = ['שירה','תנועת נוער','רובוטיקה'];
+  recs[0].form.hobbies.text = 'מנגנת בפסנתר כבר חמש שנים ומופיעה בטקסים של בית הספר.';
+  recs[0].convos.student.push({date:'2026-10-14', text:'שיחת היכרות לתחילת השנה. מרגישה טוב בכיתה, רוצה להצטרף למועצת התלמידים.'});
+  recs[0].convos.parents.push({date:'2026-10-21', text:'שיחה טלפונית עם האם. אין דאגות מיוחדות, ביקשה עדכון על מגמות בכיתה ט׳.'});
+  ROLES.mechanech.sections.forEach(d => { if(DOMAINS[d] && !recs[0].opening[d]) fillDomain(0, d, 'mechanech', '2026-10-28'); });
+  // איתי: in progress
+  fillPersonal(1); fillOpening(1);
+  recs[1].form.hobbies.tags = ['כדורגל'];
+  recs[1].form.hobbies.text = 'משחק בקבוצת הנוער של העיר.';
+  ['listen','oral','attention'].forEach(d => { if(!recs[1].opening[d]) fillDomain(1, d, 'mechanech', '2026-11-01'); });
+  // מאיה, תמר: only the personal page
+  fillPersonal(2); fillPersonal(4); fillOpening(4);
+  // English teacher has filled the first five
+  [0,1,2,3,4].forEach(si => { if(!recs[si].opening.english) fillDomain(si, 'english', 'english', '2026-10-30'); });
+  // the learning-disabilities coordinator
+  Object.assign(recs[3].form.tests, {a7r:'52', a7w:'48', a7rl:'נמוכה מבסיסית', a7wl:'נמוכה', mm:'61', mmn:'קושי בשאלות מילוליות. שולט בארבע פעולות החשבון.'});
+  Object.assign(recs[8].form.tests, {a7r:'55', a7w:'50', a7rl:'בסיסית', a7wl:'נמוכה'});
+  fillDomain(3, 'reading', 'matal', '2026-11-02');
+  recs[0].strengths = Object.assign(draftStrengths(recs[0]), {ok:true});
+  // the two other classes, filled by their own homeroom teachers
+  for(let si = 10; si < STUDENTS.length; si++){
+    const hr = HOMEROOM[STUDENTS[si].cls], x = R();
+    if(x < 0.75){ fillPersonal(si); recs[si].form.hobbies.tags = [0,1].map(() => BASE_TAGS[Math.floor(R() * BASE_TAGS.length)]).filter((t,k,a) => a.indexOf(t) === k); }
+    if(x < 0.55){ fillOpening(si); ['listen','oral','attention','motivation'].forEach(d => { if(!recs[si].opening[d]) fillDomain(si, d, 'mechanech', '2026-10-29', hr); }); }
+    if(x < 0.3){
+      ['emotional','social','behavior'].forEach(d => { if(!recs[si].opening[d]) fillDomain(si, d, 'mechanech', '2026-10-31', hr); });
+      recs[si].convos.student.push({date:'2026-10-12', text:'שיחת היכרות לתחילת השנה.'});
+      recs[si].convos.parents.push({date:'2026-10-19', text:'שיחה עם ההורים לקראת המחצית.'});
+      recs[si].strengths = Object.assign(draftStrengths(recs[si]), {ok:true});
+    }
+    if(R() < 0.4 && !recs[si].opening.english) fillDomain(si, 'english', 'english', '2026-10-30');
+  }
+  return recs;
+}
+
+/* ---------- state ---------- */
+const LS = 'semel-prototype-v4';
+let state = { myTags:null, editTags:false, user:null, auth:{step:'id', id:'', err:''}, view:'home', unit:null, sid:0, sec:null, bulk:{dom:null, idx:0}, filter:'all', q:'', scale:1, recs:null, lastSave:null, resetArm:false, lastActive:Date.now() };
+try { const saved = JSON.parse(localStorage.getItem(LS) || 'null'); if(saved && saved.recs && saved.recs.length === STUDENTS.length){ state.recs = saved.recs; state.scale = saved.scale || 1; state.myTags = saved.myTags || null; } } catch(e) {}
+if(!state.recs) state.recs = seed();
+if(!state.myTags) state.myTags = JSON.parse(JSON.stringify(SEED_MY_TAGS));
+function save(){
+  state.lastSave = new Date();
+  try { localStorage.setItem(LS, JSON.stringify({recs:state.recs, scale:state.scale, myTags:state.myTags})); } catch(e) {}
+  const el = document.getElementById('saved-ind'); if(el) el.textContent = savedText();
+}
+const savedText = () => state.lastSave ? `נשמר אוטומטית ✓ ${String(state.lastSave.getHours()).padStart(2,'0')}:${String(state.lastSave.getMinutes()).padStart(2,'0')}` : 'כל שינוי נשמר אוטומטית';
+function applyScale(){ document.documentElement.style.setProperty('--scale', state.scale); }
+applyScale();
+
+let toastTimer;
+function toast(msg){ const t = document.getElementById('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => t.hidden = true, 4200); }
+
+/* ---------- logic ---------- */
+const role = () => ROLES[state.user];
+const rec = sid => state.recs[sid];
+const isSkipped = (r, d) => r.opening[d] === true && !r.force[d];
+function addBy(r, d){ r.by[d] = r.by[d] || []; if(!r.by[d].some(b => b.role === state.user)) r.by[d].push({role:state.user, date:todayISO()}); }
+
+function sectionState(sid, sec, roleKey){
+  const r = rec(sid), st = STUDENTS[sid], kind = SECTIONS[sec].kind;
+  if(kind === 'rating'){
+    if(isSkipped(r, sec)) return 'skipped';
+    const n = DOMAINS[sec].items.length, got = Object.keys(r.cur[sec] || {}).length;
+    const mine = (r.by[sec] || []).some(b => b.role === roleKey);
+    if(got === n && mine) return 'done';
+    return got > 0 ? 'partial' : 'empty';
+  }
+  if(kind === 'form'){
+    const f = r.form[sec], req = FORM[sec].filter(x => x.req && (!x.show || x.show(f)));
+    const got = req.filter(x => filled(f[x.k])).length;
+    return got === req.length ? 'done' : got > 0 ? 'partial' : 'empty';
+  }
+  if(kind === 'hobbies'){
+    const a = filled(r.form.hobbies.text) || (r.form.hobbies.tags || []).length > 0, b = r.convos.student.length + r.convos.parents.length > 0;
+    return a && b ? 'done' : (a || b) ? 'partial' : 'empty';
+  }
+  if(kind === 'opening'){
+    const got = DOMAIN_ORDER.filter(d => r.opening[d] !== undefined).length;
+    return got === DOMAIN_ORDER.length ? 'done' : got ? 'partial' : 'empty';
+  }
+  if(kind === 'strengths') return r.strengths.ok ? 'done' : (filled(r.strengths.s) || filled(r.strengths.w)) ? 'partial' : 'empty';
+}
+function studentProgress(sid, roleKey){
+  const secs = ROLES[roleKey].sections;
+  const states = secs.map(s => sectionState(sid, s, roleKey));
+  const done = states.filter(s => s === 'done' || s === 'skipped').length;
+  const status = done === secs.length ? 'done' : states.some(s => s !== 'empty') ? 'partial' : 'empty';
+  return {done, total:secs.length, status};
+}
+const STATUS_LABEL = {done:'הושלם', partial:'בתהליך', empty:'טרם התחיל', skipped:'לא נדרש'};
+const DOT = {done:'✓', partial:'…', empty:'', skipped:'—'};
+
+function analyze(r){
+  const strong = [], weak = [];
+  DOMAIN_ORDER.forEach(d => {
+    if(r.opening[d] === true){ strong.push({d, why:'סומן בדף הפתיחה'}); return; }
+    const cur = r.cur[d] || {}, vals = Object.values(cur);
+    if(!vals.length) return;
+    const avg = vals.reduce((a,b)=>a+b,0)/vals.length;
+    const low = DOMAINS[d].items.map((it,ii) => ({t:it.t, v:cur[ii]})).filter(x => x.v !== undefined && x.v <= 2);
+    if(low.length) weak.push({d, low});
+    else if(vals.length === DOMAINS[d].items.length && avg >= 4) strong.push({d, why:'דירוגים גבוהים'});
+  });
+  return {strong, weak};
+}
+function draftStrengths(r){
+  const a = analyze(r);
+  const s = a.strong.length ? a.strong.map(x => `• ${DOMAINS[x.d].title}`).join('\n') : '';
+  const w = a.weak.length ? a.weak.map(x => `• ${DOMAINS[x.d].title}: ${x.low.map(l => l.t).join('; ')}`).join('\n') : '';
+  return {s, w, ok:false};
+}
+function lowCount(r){
+  let n = 0; const doms = new Set();
+  DOMAIN_ORDER.forEach(d => { const src = Object.keys(r.cur[d]||{}).length ? r.cur[d] : r.prev[d]; Object.values(src||{}).forEach(v => { if(v <= 2){ n++; doms.add(DOMAINS[d].title); } }); });
+  return {n, doms:[...doms]};
+}
+const daysLeft = () => Math.ceil((PERIOD.deadline - new Date(new Date().toDateString())) / 86400000);
+
+/* ---------- views ---------- */
+function render(){
+  const fid = document.activeElement && document.activeElement.id;
+  document.getElementById('app').innerHTML = state.user ? shell() : loginView();
+  if(fid){ const el = document.getElementById(fid); if(el){ el.focus({preventScroll:true}); if(el.tagName === 'INPUT' && el.type === 'text') { try { el.setSelectionRange(el.value.length, el.value.length); } catch(e) {} } } }
+}
+
+function loginView(){
+  const a = state.auth;
+  const demo = `<div class="demo">
+      <div><b>כניסה מהירה להדגמה</b><p class="small muted">בוחרים מורה מומצא/ת. מספר הת״ז ימולא, ואז מקלידים את הקוד.</p></div>
+      <div class="demo-roles">${ROLE_ORDER.map(k => `<button class="btn quiet" data-act="demo" data-role="${k}" id="demo-${k}">${esc(ROLES[k].name)}<small>${esc(ROLES[k].title)}</small></button>`).join('')}</div>
+    </div>`;
+  const body = a.step === 'id' ? `
+    <form class="stack" data-form="id">
+      <div class="field"><label for="login-id">מספר תעודת זהות</label>
+        <input class="input big" id="login-id" inputmode="numeric" autocomplete="off" maxlength="9" value="${esc(a.id)}" aria-describedby="login-err" placeholder="9 ספרות"></div>
+      ${a.err ? `<p class="err" id="login-err">${esc(a.err)}</p>` : ''}
+      <button class="btn primary" type="submit" id="send-code">שלחו לי קוד ב-SMS</button>
+    </form>` : `
+    <form class="stack" data-form="code">
+      <p>שלחנו קוד בן 6 ספרות בהודעת SMS לטלפון שמסתיים ב-<b class="num">${esc(Object.values(ROLES).find(r => r.id === a.id)?.phone || '')}</b>.</p>
+      <div class="field"><label for="login-code">הקוד שקיבלת</label>
+        <input class="input big" id="login-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="– – – – – –"></div>
+      <p class="small mashov-hint">באב-טיפוס הקוד הוא 123456</p>
+      ${a.err ? `<p class="err">${esc(a.err)}</p>` : ''}
+      <button class="btn primary" type="submit" id="enter">כניסה למערכת</button>
+      <div class="row"><button class="btn link" type="button" data-act="resend">לא קיבלתי קוד, שלחו שוב</button>
+      <button class="btn link" type="button" data-act="back-id">חזרה</button></div>
+    </form>`;
+  return `<main class="login wrap"><div class="login-card">
+      <div><div class="brand">מערכת סמ״ל</div><p class="muted">תיק סמ״ל: סיכום, מעקב, למידה · חטיבת הביניים</p></div>
+      <div class="card stack">${body}</div>
+      ${a.step === 'id' ? demo : ''}
+      <ul class="checks">
+        <li>כניסה בשני שלבים: תעודת זהות וקוד חד-פעמי לטלפון</li>
+        <li>רק מורים שהמזכירות רשמה יכולים להיכנס</li>
+        <li>ניתוק אוטומטי אחרי 15 דקות בלי פעילות</li>
+        <li>אב-טיפוס: כל השמות, המספרים והנתונים מומצאים</li>
+      </ul>
+    </div></main>`;
+}
+
+function shell(){
+  const R = role();
+  const nav = [['home', homeLabel()]];
+  if(R.dashboard) nav.unshift(['dashboard','תמונת מצב שכבתית']);
+  const cur = state.view === 'dashboard' ? 'dashboard' : 'home';
+  return `<header class="topbar"><div class="wrap">
+      <div class="brand">מערכת סמ״ל<small>חטיבת הביניים · שכבת ח׳ · תשפ״ז</small></div>
+      <nav class="mainnav" aria-label="ניווט ראשי">${nav.map(([v,l]) => `<button data-act="nav" data-view="${v}" ${cur===v?'aria-current="page"':''}>${l}</button>`).join('')}</nav>
+      <div class="userbox">
+        <span class="fontctl" role="group" aria-label="גודל הטקסט">${[[1,'א'],[1.12,'א+'],[1.25,'א++']].map(([s,l]) => `<button data-act="scale" data-s="${s}" aria-pressed="${state.scale==s}" title="גודל טקסט">${l}</button>`).join('')}</span>
+        <span><b>${esc(R.name)}</b> <span class="muted small">${esc(R.title)}</span></span>
+        <button class="btn sm quiet" data-act="logout">יציאה</button>
+      </div>
+    </div></header>
+    <div class="ribbon"><div class="wrap">אב-טיפוס להדגמה · כל התלמידים, המורים והנתונים מומצאים · הנתונים נשמרים רק בדפדפן הזה</div></div>
+    <main class="page wrap">${({home:homeView, unit:unitView, student:studentView, bulk:bulkView, dashboard:dashView, print:printView}[state.view] || homeView)()}</main>
+    <footer class="foot"><div class="wrap">
+      <span id="saved-ind">${savedText()}</span>
+      <span>ניתוק אוטומטי אחרי 15 דקות בלי פעילות · כל צפייה בתיק נרשמת ביומן הגישה</span>
+      <button class="btn link ${state.resetArm?'danger':''}" data-act="reset">${state.resetArm ? 'לחצו שוב כדי לאפס את נתוני ההדגמה' : 'איפוס נתוני ההדגמה'}</button>
+    </div></footer>`;
+}
+
+function deadlineCard(){
+  const d = daysLeft();
+  return `<div class="card deadline">
+    <span class="muted small"><b>מועד המילוי הבא</b> · ${PERIOD.cur}</span>
+    <div class="row"><span class="big num">${d > 0 ? d : 0}</span><span>${d > 0 ? 'ימים נשארו<br>עד ' + fmtDate(PERIOD.deadline) : 'המועד עבר'}</span></div>
+  </div>`;
+}
+
+const unitsOf = () => UNITS[state.user];
+function curUnit(){ const us = unitsOf(); return us.find(u => u.key === state.unit) || us[0]; }
+function homeLabel(){ const us = unitsOf(); return us.length === 1 ? 'הכיתה שלי' : us[0].group ? 'הקבוצות שלי' : 'הכיתות שלי'; }
+function unitStats(ids, rk){
+  const ps = ids.map(i => studentProgress(i, rk));
+  return {done:ps.reduce((a,p) => a + p.done, 0), total:ps.reduce((a,p) => a + p.total, 0), complete:ps.filter(p => p.status === 'done').length, n:ids.length};
+}
+const pctOf = (a,b) => b ? Math.round(a/b*100) : 0;
+function srowHtml(s, rk, showCls){
+  const p = studentProgress(s.i, rk);
+  return `<div class="srow">
+      <div><div class="name">${esc(s.first)} ${esc(s.last)}</div><div class="small muted num">${showCls ? `כיתה ${esc(s.cls)} · ` : ''}ת״ז ${esc(s.id)}</div></div>
+      <div class="prog"><div class="spread"><span class="chip ${p.status}">${STATUS_LABEL[p.status]}</span><span class="small muted num">${p.done} / ${p.total} פרקים</span></div>
+        <div class="bar" aria-hidden="true"><i style="width:${pctOf(p.done, p.total)}%"></i></div></div>
+      <button class="btn ${p.status==='done'?'quiet':'primary'}" data-act="open" data-sid="${s.i}" id="open-${s.i}">${p.status==='done'?'צפייה בתיק':p.status==='empty'?'התחלת מילוי':'המשך מילוי'}</button>
+    </div>`;
+}
+const searchBox = ph => `<div class="field" style="flex:0 1 20rem"><input class="input" id="q" data-search placeholder="${ph}" value="${esc(state.q)}" aria-label="${ph}"></div>`;
+
+function homeView(){
+  const R = role(), rk = state.user, units = unitsOf();
+  if(units.length === 1){ state.unit = units[0].key; return unitView(); }
+  const grp = units[0].group, noun = grp ? 'קבוצה' : 'כיתה';
+  const myIds = [...new Set(units.flatMap(u => u.ids))];
+  const all = unitStats(myIds, rk);
+  const hits = state.q ? myIds.map(i => STUDENTS[i]).filter(s => (s.first + ' ' + s.last).includes(state.q)) : [];
+  return `<div class="stack" style="gap:1.5rem">
+    <div class="stack" style="gap:.4rem"><h1>שלום, ${esc(R.first)}</h1>
+      <p class="muted">יש לך <b class="num">${myIds.length}</b> תלמידים ב-${units.length} ${grp ? 'קבוצות' : 'כיתות'}. בוחרים ${noun} ומתחילים למלא. בכל תיק מופיעים רק הפרקים שלך: <b>${esc(R.sections.map(x => SECTIONS[x].title).join(' · '))}</b>.</p></div>
+    <div class="hero-row">
+      <div class="card stack">
+        <div class="spread"><b>ההתקדמות שלך בכל ה${grp ? 'קבוצות' : 'כיתות'}</b><span class="num muted">${all.done} מתוך ${all.total} פרקים</span></div>
+        <div class="bar" aria-hidden="true"><i style="width:${pctOf(all.done, all.total)}%"></i></div>
+        <p class="small muted"><span class="num">${all.complete}</span> מתוך ${all.n} תיקים הושלמו · רשימות התלמידים עודכנו ממשוב ב-02.11.2026</p>
+      </div>
+      ${deadlineCard()}
+    </div>
+    <div class="spread"><h2>${grp ? 'הקבוצות שלי' : 'הכיתות שלי'}</h2>${searchBox('חיפוש תלמיד בכל ה' + (grp ? 'קבוצות' : 'כיתות'))}</div>
+    ${state.q ? `<div class="students">${hits.map(s => srowHtml(s, rk, true)).join('') || '<p class="muted">לא נמצאו תלמידים בשם הזה.</p>'}</div>` : `
+    <div class="units">${units.map(u => { const st = unitStats(u.ids, rk), left = st.n - st.complete; return `<div class="card unit">
+        <div class="spread"><h3 class="unit-name">${esc(u.label)}</h3>${left ? `<span class="chip partial">${left} טרם הושלמו</span>` : '<span class="chip done">הכול הושלם</span>'}</div>
+        <p class="small muted">${esc(u.sub)} · <span class="num">${st.n}</span> תלמידים</p>
+        <div class="bar" aria-hidden="true"><i style="width:${pctOf(st.done, st.total)}%"></i></div>
+        <p class="small muted num">${st.done} מתוך ${st.total} פרקים מולאו</p>
+        <button class="btn primary" data-act="unit" data-unit="${esc(u.key)}" id="unit-${esc(u.key)}">לרשימת התלמידים ←</button>
+      </div>`; }).join('')}</div>`}
+  </div>`;
+}
+
+function unitView(){
+  const R = role(), rk = state.user, u = curUnit(), multi = unitsOf().length > 1;
+  const st = unitStats(u.ids, rk);
+  let list = u.ids.map(i => STUDENTS[i]);
+  if(state.filter === 'todo') list = list.filter(s => studentProgress(s.i, rk).status !== 'done');
+  if(state.filter === 'done') list = list.filter(s => studentProgress(s.i, rk).status === 'done');
+  if(state.q) list = list.filter(s => (s.first + ' ' + s.last).includes(state.q));
+  return `<div class="stack" style="gap:1.5rem">
+    ${multi ? `<nav class="crumbs" aria-label="מיקום"><button data-act="nav" data-view="home">${homeLabel()}</button><span aria-hidden="true">‹</span><span>${esc(u.label)}</span></nav>` : ''}
+    <div class="stack" style="gap:.4rem"><h1>${multi ? esc(u.label) : `שלום, ${esc(R.first)}`}</h1>
+      <p class="muted">${multi ? `${esc(u.sub)} · <span class="num">${st.n}</span> תלמידים` : `אלה התלמידים בכיתת החינוך שלך, ${esc(u.label)}. בכל תיק מופיעים רק הפרקים שבאחריותך.`}</p></div>
+    <div class="hero-row">
+      <div class="card stack">
+        <div class="spread"><b>${multi ? 'ההתקדמות ב' + esc(u.label) : 'ההתקדמות שלך'}</b><span class="num muted">${st.done} מתוך ${st.total} פרקים</span></div>
+        <div class="bar" aria-hidden="true"><i style="width:${pctOf(st.done, st.total)}%"></i></div>
+        <p class="small muted"><span class="num">${st.complete}</span> מתוך ${st.n} תיקים הושלמו · רשימת התלמידים עודכנה ממשוב ב-02.11.2026</p>
+        <div class="row"><button class="btn primary" data-act="nav" data-view="bulk">מילוי מהיר ל${u.group ? 'כל הקבוצה' : 'כל הכיתה'}</button>
+        <span class="small muted">היגד אחד, כל התלמידים בבת אחת</span></div>
+      </div>
+      ${deadlineCard()}
+    </div>
+    <div class="spread">
+      <div class="tabs" role="group" aria-label="סינון">${[['all','כל התלמידים'],['todo','טרם הושלמו'],['done','הושלמו']].map(([k,l]) => `<button data-act="filter" data-f="${k}" aria-pressed="${state.filter===k}">${l}</button>`).join('')}</div>
+      ${searchBox('חיפוש לפי שם')}
+    </div>
+    <div class="students">${list.map(s => srowHtml(s, rk, u.group)).join('') || '<p class="muted">לא נמצאו תלמידים.</p>'}</div>
+  </div>`;
+}
+
+function studentView(){
+  const R = role(), rk = state.user, sid = state.sid, st = STUDENTS[sid];
+  if(!state.sec || !R.sections.includes(state.sec)) state.sec = R.sections.find(s => !['done','skipped'].includes(sectionState(sid, s, rk))) || R.sections[0];
+  const p = studentProgress(sid, rk);
+  return `<div class="stack" style="gap:1.25rem">
+    ${crumbs(esc(st.first) + ' ' + esc(st.last))}
+    <div class="card sheader">
+      <div class="stack" style="gap:.35rem"><h1>${esc(st.first)} ${esc(st.last)}</h1>
+        <div class="facts small"><span>כיתה <b>${esc(st.cls)}</b></span><span>ת״ז <b class="num">${esc(st.id)}</b></span><span>תאריך לידה <b class="num">${esc(st.birth)}</b></span><span class="chip mashov">פרטים ממשוב</span></div></div>
+      <div class="stack" style="gap:.5rem;min-width:14rem">
+        <div class="spread"><span class="chip ${p.status}">${STATUS_LABEL[p.status]}</span><span class="small muted num">${p.done} / ${p.total} פרקים שלך</span></div>
+        <div class="bar" aria-hidden="true"><i style="width:${Math.round(p.done/p.total*100)}%"></i></div>
+        <button class="btn sm quiet" data-act="print">תצוגת התיק המלא</button>
+      </div>
+    </div>
+    <div class="sgrid">
+      <nav class="snav" aria-label="פרקי התיק">
+        <div class="snav-title">הפרקים שלך</div>
+        ${R.sections.map(s => { const ss = sectionState(sid, s, rk); return `<button data-act="sec" data-sec="${s}" id="nav-${s}" ${state.sec===s?'aria-current="true"':''}><span class="dot ${ss}" aria-label="${STATUS_LABEL[ss]}">${DOT[ss]}</span><span>${esc(SECTIONS[s].title)}</span><span class="pg">עמ׳ ${SECTIONS[s].page}</span></button>`; }).join('')}
+      </nav>
+      <section class="card stack" style="gap:1.25rem" aria-label="${esc(SECTIONS[state.sec].title)}">${sectionBody(sid, state.sec)}${sectionFoot(sid)}</section>
+    </div></div>`;
+}
+
+function crumbs(last, mid){
+  const u = curUnit(), multi = unitsOf().length > 1;
+  return `<nav class="crumbs" aria-label="מיקום">${multi ? `<button data-act="nav" data-view="home">${homeLabel()}</button><span aria-hidden="true">‹</span>` : ''}<button data-act="unit" data-unit="${esc(u.key)}">${esc(u.label)}</button><span aria-hidden="true">‹</span>${mid ? mid + '<span aria-hidden="true">‹</span>' : ''}<span>${last}</span></nav>`;
+}
+function secHead(sec, extra=''){
+  const s = SECTIONS[sec];
+  return `<div class="sec-head"><div class="spread"><h2>${esc(s.title)}</h2><span class="chip empty">עמ׳ ${s.page} בתיק המקורי</span></div>${extra}</div>`;
+}
+
+function sectionBody(sid, sec){
+  const kind = SECTIONS[sec].kind;
+  if(kind === 'rating') return ratingSection(sid, sec);
+  if(kind === 'form') return formSection(sid, sec);
+  if(kind === 'hobbies') return hobbiesSection(sid);
+  if(kind === 'opening') return openingSection(sid);
+  if(kind === 'strengths') return strengthsSection(sid);
+}
+
+function sectionFoot(sid){
+  const R = role(), i = R.sections.indexOf(state.sec), next = R.sections[i+1];
+  const ids = curUnit().ids, nextSid = ids[(ids.indexOf(sid) + 1) % ids.length];
+  return `<div class="sec-foot">
+    <span class="saved" id="saved-ind2">✓ נשמר אוטומטית</span>
+    <div class="row">
+      ${next ? `<button class="btn primary" data-act="sec" data-sec="${next}">לפרק הבא: ${esc(SECTIONS[next].title)} ←</button>` : ''}
+      <button class="btn ${next?'quiet':'primary'}" data-act="open" data-sid="${nextSid}">לתלמיד/ה הבא/ה: ${esc(STUDENTS[nextSid].first)} ←</button>
+    </div></div>`;
+}
+
+function byLine(r, d){
+  const by = r.by[d] || [];
+  if(!by.length) return '<span>עדיין לא מולא</span>';
+  return `<span>מילאו: ${by.map(b => `<b>${esc(b.name || ROLES[b.role].name)}</b> (${esc(b.name ? 'מחנך/ת' : ROLES[b.role].short)}, ${fmtDate(b.date)})`).join(' · ')}</span>`;
+}
+
+function mashovHint(st, m){
+  if(m === 'attendance') return `<span class="mashov-hint">ממשוב: נוכחות ${st.att.pct}% · ${st.att.days} ימי חיסור</span>`;
+  if(m === 'lessons') return `<span class="mashov-hint">ממשוב: ${st.att.lates} איחורים לשיעורים מתחילת השנה</span>`;
+  if(m === 'homework') return `<span class="mashov-hint">ממשוב: ${st.att.hw} פעמים ״לא הכין שיעורי בית״</span>`;
+  return '';
+}
+
+function ratingSection(sid, d){
+  const D = DOMAINS[d], r = rec(sid), st = STUDENTS[sid], sc = SCALES[D.scale];
+  const n = D.items.length, got = Object.keys(r.cur[d] || {}).length;
+  const mine = (r.by[d] || []).some(b => b.role === state.user);
+  const meta = `<div class="meta"><span>תקופת מילוי: <b>${PERIOD.cur}</b></span><span>·</span><span>ממלאים: ${esc(D.who)}</span></div>
+    <div class="meta">${byLine(r, d)}${D.multi ? `<span class="chip empty">רצוי כמה בעלי תפקיד</span>` : ''}</div>`;
+  if(isSkipped(r, d)) {
+    return secHead(d, meta) + `<div class="note skip"><b>אין צורך למלא את הפרק הזה.</b>
+      <p>בדף הפתיחה סומן: ״${esc(D.screen)}״: <b>כן</b>. לפי הנחיות התיק, התחום נרשם כחוזק בעמוד 20 ואין צורך בשאלות ההרחבה.</p>
+      <div><button class="btn sm quiet" data-act="force" data-d="${d}">בכל זאת למלא את הפרק</button></div></div>`;
+  }
+  const alertOn = D.items.some((it,ii) => it.alert && r.cur[d] && r.cur[d][ii] !== undefined && r.cur[d][ii] <= 4);
+  const hasPrev = r.prev[d] && Object.keys(r.prev[d]).length;
+  return secHead(d, meta) + `
+    <div class="note info"><b>איך ממלאים</b><p>${esc(sc.note.replace(/\.$/, ''))}. לוחצים על המילה המתאימה. אפשר לשנות בכל רגע.${D.help ? ' ' + esc(D.help) : ''}</p>
+      ${hasPrev && got < n ? `<div><button class="btn sm" data-act="copy-prev" data-d="${d}">העתקת הדירוגים מהתקופה הקודמת (${PERIOD.prev}) כנקודת התחלה</button></div>` : ''}</div>
+    ${alertOn ? `<div class="note alert" role="alert"><b>סימנת דירוג בהיגד רגיש.</b><p>בגרסה האמיתית נשלחת מיד התראה ליועצת השכבה (${esc(ROLES.yoetzet.name)}), לפי נוהל בית הספר. ההתראה לא מחליפה פנייה ישירה אליה.</p></div>` : ''}
+    <div class="items">${D.items.map((it,ii) => {
+      const v = r.cur[d] && r.cur[d][ii], pv = r.prev[d] && r.prev[d][ii];
+      const note = (r.notes[d] || {})[ii] || '';
+      return `<div class="item">
+        <div class="stmt">${esc(it.t)}</div>
+        <div class="sub">${it.h ? `<span>${esc(it.h)}</span>` : ''}${it.m ? mashovHint(st, it.m) : ''}${pv ? `<span>בתקופה הקודמת (${PERIOD.prev}): <b>${esc(word(D.scale, pv))}</b></span>` : ''}</div>
+        <div class="opts" role="group" aria-label="${esc(it.t)}">${sc.opts.map(([val,lab]) => `<button class="opt ${pv===val && v===undefined ? 'was' : ''}" id="r-${d}-${ii}-${val}" data-act="rate" data-d="${d}" data-i="${ii}" data-v="${val}" aria-pressed="${v===val}">${lab}</button>`).join('')}</div>
+        <details class="more" ${note ? 'open' : ''}><summary>${note ? 'הערה' : 'הוספת הערה'}</summary><textarea class="input" id="note-${d}-${ii}" data-note="${d}" data-i="${ii}" rows="2" placeholder="הערה קצרה (לא חובה)">${esc(note)}</textarea></details>
+      </div>`; }).join('')}</div>
+    ${got === n && !mine ? `<div class="note info"><b>כל ההיגדים כבר דורגו.</b><p>אפשר לשנות דירוג, או לאשר שהדירוגים מתאימים גם לפי ההיכרות שלך עם התלמיד/ה.</p><div><button class="btn primary" data-act="confirm" data-d="${d}">הדירוגים מתאימים, אני מאשר/ת</button></div></div>` : ''}
+    <p class="small muted num">דורגו ${got} מתוך ${n} היגדים</p>`;
+}
+
+function fieldHtml(sec, f, vals, st){
+  const id = `f-${sec}-${f.k}`, cls = f.wide || f.type === 'textarea' ? 'field wide' : 'field';
+  if(f.src) return `<div class="${cls}"><span class="lbl">${esc(f.l)}</span><div class="ro"><span class="num">${esc(f.src(st))}</span><small>ממשוב</small></div></div>`;
+  const v = vals[f.k] ?? '';
+  const req = f.req ? '' : ' <span class="muted small">(לא חובה)</span>';
+  if(f.type === 'choice') return `<div class="${cls}"><span class="lbl" id="${id}-l">${esc(f.l)}${req}</span><div class="choices" role="group" aria-labelledby="${id}-l">${f.opts.map((o,oi) => `<button class="opt" id="${id}-${oi}" data-act="choice" data-sec="${sec}" data-k="${f.k}" data-v="${esc(o)}" aria-pressed="${v===o}">${esc(o)}</button>`).join('')}</div></div>`;
+  if(f.type === 'textarea') return `<div class="${cls}"><label for="${id}">${esc(f.l)}</label><textarea class="input" id="${id}" data-field="${sec}" data-k="${f.k}">${esc(v)}</textarea></div>`;
+  return `<div class="${cls}"><label for="${id}">${esc(f.l)}${req}</label><input class="input" id="${id}" data-field="${sec}" data-k="${f.k}" type="${f.type === 'number' ? 'text' : (f.type || 'text')}" ${f.type==='number'?'inputmode="numeric"':''} value="${esc(v)}"></div>`;
+}
+
+function formSection(sid, sec){
+  const st = STUDENTS[sid], vals = rec(sid).form[sec];
+  const fields = FORM[sec].filter(f => !f.show || f.show(vals));
+  const intro = {
+    personal:`<div class="note info"><b>רוב הפרטים כבר כאן.</b><p>השדות הצהובים הגיעו ממשוב ואי אפשר לערוך אותם כאן. נשאר להשלים רק את השדות הלבנים.</p><div><button class="btn sm quiet" data-act="report">פרט ממשוב לא נכון? דיווח למזכירות</button></div></div>`,
+    diagnoses:`<div class="note info"><b>להשלמה ע״י יועצת או פסיכולוג/ית.</b><p>הפרק הזה גלוי רק ליועצת, לפסיכולוג/ית ולמחנכת. מורים מקצועיים לא רואים אותו.</p></div>`,
+    tests:`<div class="note info"><b>להשלמה ע״י מת״לית, מורת שילוב או מורה אל״ה.</b><p>בגרסה המלאה אפשר לייבא את ציוני עמי״ת לכל השכבה מקובץ אקסל אחד.</p></div>`
+  }[sec] || '';
+  return secHead(sec) + intro + `<div class="fgrid">${fields.map(f => f.g ? `<div class="fgroup">${esc(f.g)}</div>` : fieldHtml(sec, f, vals, st)).join('')}</div>`;
+}
+
+function hobbiesSection(sid){
+  const r = rec(sid), h = r.form.hobbies, tags = h.tags || [];
+  const mine = state.myTags[state.user] || [];
+  const others = tags.filter(t => !BASE_TAGS.includes(t) && !mine.includes(t));
+  const chip = (t, k) => `<button class="tag" id="tag-${k}" data-act="tag" data-t="${esc(t)}" aria-pressed="${tags.includes(t)}">${tags.includes(t) ? '<span aria-hidden="true">✓</span>' : ''}${esc(t)}</button>`;
+  const myChip = (t, k) => state.editTags
+    ? `<span class="tag editing">${esc(t)}<button class="x" id="del-${k}" data-act="del-mytag" data-t="${esc(t)}" aria-label="הסרת ${esc(t)} מהרשימה שלי">✕</button></span>`
+    : chip(t, k);
+  const list = (kind, title) => `<div class="stack" style="gap:.6rem"><h3>${title}</h3>
+    <div class="convo">${r.convos[kind].length ? r.convos[kind].map((c,ci) => `<div class="convo-entry"><b class="num">${fmtDate(c.date)}</b><span>${esc(c.text)}</span><button class="btn link sm" data-act="del-convo" data-kind="${kind}" data-ci="${ci}">מחיקה</button></div>`).join('') : '<p class="muted small">עדיין לא נרשמו שיחות.</p>'}</div>
+    <div class="two"><div class="field"><label for="cd-${kind}">תאריך השיחה</label><input class="input" type="date" id="cd-${kind}" value="${todayISO()}"></div>
+    <div class="field"><label for="ct-${kind}">תמצית השיחה</label><input class="input" id="ct-${kind}" placeholder="משפט או שניים"></div></div>
+    <div><button class="btn sm" data-act="add-convo" data-kind="${kind}">הוספת שיחה</button></div></div>`;
+  return secHead('hobbies', '<div class="meta">ימולא ע״י המחנך/ת</div>') + `
+    <div class="stack" style="gap:1rem">
+      <div class="stack" style="gap:.3rem"><h3>כישורים ייחודיים, תחביבים ותכונות</h3>
+        <p class="small muted">מסמנים את מה שמתאים לתלמיד/ה. מה שלא מופיע, מוסיפים לרשימה שלך.</p></div>
+      <div class="tags" role="group" aria-label="אפשרויות כלליות">${BASE_TAGS.map((t, ti) => chip(t, 'b' + ti)).join('')}</div>
+      <div class="stack" style="gap:.5rem">
+        <div class="spread"><span class="tag-group">הרשימה שלך · רק את/ה רואה אותה, בכל התלמידים שלך</span>
+          ${mine.length ? `<button class="btn link sm" data-act="edit-tags">${state.editTags ? 'סיום עריכה' : 'עריכת הרשימה שלי'}</button>` : ''}</div>
+        ${mine.length ? `<div class="tags" role="group" aria-label="הרשימה שלך">${mine.map((t, ti) => myChip(t, 'm' + ti)).join('')}</div>` : '<p class="small muted">עדיין לא הוספת אפשרויות משלך.</p>'}
+        <div class="row"><input class="input" id="hob-custom" placeholder="למשל: טיפוס קירות" style="flex:1 1 14rem;width:auto" aria-label="תחביב או כישור להוספה לרשימה שלך">
+        <button class="btn sm" data-act="add-tag">הוספה לרשימה שלי</button></div>
+      </div>
+      ${others.length ? `<div class="stack" style="gap:.5rem"><span class="tag-group">סומנו קודם עבור התלמיד/ה</span><div class="tags">${others.map((t, ti) => chip(t, 'o' + ti)).join('')}</div></div>` : ''}
+      <div class="field"><label for="hob">כישור ייחודי או פירוט נוסף <span class="muted small">(לא חובה)</span></label>
+        <p class="small muted">למשהו שמתאים רק לתלמיד/ה הזה/ו, למשל הישג מיוחד או פרט שחשוב לצוות לדעת.</p>
+        <textarea class="input" id="hob" data-field="hobbies" data-k="text" rows="3">${esc(h.text || '')}</textarea></div>
+    </div>
+    ${list('student','תמצית שיחות אישיות עם התלמיד/ה')}
+    ${list('parents','תמצית שיחות עם ההורים')}`;
+}
+
+function openingSection(sid){
+  const r = rec(sid);
+  return secHead('opening', '<div class="meta">מילוי באחריות המחנך/ת</div>') + `
+    <div class="note info"><b>הדף הזה חוסך הכי הרבה עבודה.</b><p>על כל תחום עונים כן או לא. ״כן״ פירושו שהתחום תקין: הפרק שלו לא יידרש מאף מורה, והוא יירשם אוטומטית כחוזק בעמוד 20. ״לא״ פותח את הפרק למילוי.</p></div>
+    <label class="checkall" for="open-all">
+      <input type="checkbox" id="open-all" data-act="open-all" ${DOMAIN_ORDER.every(d => r.opening[d] === true) ? 'checked' : ''}>
+      <span><b>סמן הכל ״כן״</b><span class="small muted">כל התחומים יסומנו כתקינים. אחר כך אפשר לשנות כל סעיף בנפרד ל״לא״.</span></span>
+    </label>
+    <div>${DOMAIN_ORDER.map(d => { const v = r.opening[d]; return `<div class="yn">
+      <div><div class="stmt">${esc(DOMAINS[d].screen)}</div><div class="small muted">${v===true ? 'הפרק לא יידרש · יירשם כחוזק' : v===false ? `הפרק ״${esc(DOMAINS[d].title)}״ פתוח למילוי (עמ׳ ${DOMAINS[d].page})` : 'טרם נענה'}</div></div>
+      <div class="opts" role="group" aria-label="${esc(DOMAINS[d].screen)}">
+        <button class="opt" id="o-${d}-y" data-act="open-yn" data-d="${d}" data-v="1" aria-pressed="${v===true}">כן</button>
+        <button class="opt" id="o-${d}-n" data-act="open-yn" data-d="${d}" data-v="0" aria-pressed="${v===false}">לא</button>
+      </div></div>`; }).join('')}</div>`;
+}
+
+function strengthsSection(sid){
+  const r = rec(sid), a = analyze(r);
+  const s = r.strengths;
+  return secHead('strengths', '<div class="meta">חוזקות ותחומים לחיזוק העולים מהפרופיל, מהדיווחים ומהנתונים</div>') + `
+    <div class="note info"><b>המערכת הכינה טיוטה מתוך הדירוגים של כל המורים.</b><p>עוברים עליה, מתקנים מה שצריך ומאשרים. היגד שדורג 1 או 2 מופיע בתחומים לחיזוק.</p>
+      <div class="row">${a.strong.map(x => `<span class="chip done">${esc(DOMAINS[x.d].title)}</span>`).join('')}${a.weak.map(x => `<span class="chip bad">${esc(DOMAINS[x.d].title)}</span>`).join('')}</div>
+      <div><button class="btn sm" data-act="draft">${filled(s.s)||filled(s.w) ? 'הכנת טיוטה מחדש' : 'הכנת טיוטה אוטומטית'}</button></div></div>
+    <div class="two">
+      <div class="field"><label for="st-s">חוזקות ותחומים שבהם לא נמצא קושי</label><textarea class="input" id="st-s" data-str="s" rows="7">${esc(s.s)}</textarea></div>
+      <div class="field"><label for="st-w">תחומים לחיזוק</label><textarea class="input" id="st-w" data-str="w" rows="7">${esc(s.w)}</textarea></div>
+    </div>
+    ${s.ok ? `<div class="note ok"><b>העמוד אושר.</b><p>אפשר עדיין לערוך. כל שינוי יישמר.</p></div>` : `<div><button class="btn primary" data-act="str-ok">אישור העמוד</button></div>`}`;
+}
+
+/* bulk: one statement, the whole class */
+function bulkView(){
+  const R = role(), doms = R.sections.filter(s => DOMAINS[s]);
+  if(!state.bulk.dom || !doms.includes(state.bulk.dom)) { state.bulk.dom = doms[0]; state.bulk.idx = 0; }
+  const d = state.bulk.dom, D = DOMAINS[d], idx = Math.min(state.bulk.idx, D.items.length - 1), it = D.items[idx], sc = SCALES[D.scale];
+  const u = curUnit(), US = u.ids.map(i => STUDENTS[i]);
+  const ratedHere = US.filter(s => isSkipped(rec(s.i), d) || (rec(s.i).cur[d] || {})[idx] !== undefined).length;
+  return `<div class="stack" style="gap:1.25rem">
+    ${crumbs('מילוי מהיר')}
+    <div class="stack" style="gap:.4rem"><h1>מילוי מהיר · ${esc(u.label)}</h1><p class="muted">בוחרים פרק ועוברים היגד אחרי היגד. כל התלמידים מופיעים ברשימה אחת, כך שלא צריך לפתוח כל תיק בנפרד.</p></div>
+    <div class="domchips" role="group" aria-label="בחירת פרק">${doms.map(x => { const c = US.filter(s => ['done','skipped'].includes(sectionState(s.i, x, state.user))).length; return `<button data-act="bulk-dom" data-d="${x}" aria-pressed="${x===d}">${esc(DOMAINS[x].title)} <span class="num muted small">${c}/${US.length}</span></button>`; }).join('')}</div>
+    <div class="bulk-stmt">
+      <div class="spread"><span class="small"><b>היגד ${idx+1} מתוך ${D.items.length}</b> · ${esc(D.title)} · ${PERIOD.cur}</span><span class="small num">דורגו ${ratedHere} מתוך ${US.length} תלמידים</span></div>
+      <div class="stmt">${esc(it.t)}</div>
+      ${it.h ? `<p class="small">${esc(it.h)}</p>` : ''}
+      <p class="small muted">${esc(sc.note)}</p>
+    </div>
+    <div>${US.map(s => { const r = rec(s.i);
+      if(isSkipped(r, d)) return `<div class="brow skipped"><div class="nm">${esc(s.first)} ${esc(s.last)}${u.group ? ` <span class="small muted">${esc(s.cls)}</span>` : ''}</div><span class="chip skipped">סומן כתקין בדף הפתיחה · אין צורך</span></div>`;
+      const v = (r.cur[d] || {})[idx], pv = (r.prev[d] || {})[idx];
+      return `<div class="brow"><div><div class="nm">${esc(s.first)} ${esc(s.last)}${u.group ? ` <span class="small muted">${esc(s.cls)}</span>` : ''}</div>${pv ? `<div class="small muted">קודם: ${esc(word(D.scale, pv))}</div>` : ''}${it.m ? `<div class="small">${mashovHint(s, it.m)}</div>` : ''}</div>
+        <div class="opts" role="group" aria-label="${esc(s.first)} ${esc(s.last)}">${sc.opts.map(([val,lab]) => `<button class="opt" id="b-${s.i}-${val}" data-act="bulk-rate" data-sid="${s.i}" data-v="${val}" aria-pressed="${v===val}">${lab}</button>`).join('')}</div></div>`; }).join('')}</div>
+    <div class="sec-foot">
+      <button class="btn quiet" data-act="bulk-step" data-step="-1" ${idx===0?'disabled':''}>→ ההיגד הקודם</button>
+      <span class="saved">✓ נשמר אוטומטית</span>
+      ${idx < D.items.length - 1 ? `<button class="btn primary" data-act="bulk-step" data-step="1">ההיגד הבא ←</button>` : `<button class="btn primary" data-act="unit" data-unit="${esc(u.key)}">סיום הפרק, חזרה לרשימה</button>`}
+    </div></div>`;
+}
+
+/* dashboard for the counsellor / coordinator */
+function dashView(){
+  const classes = CLASSES.map(c => { const ids = idsOf(s => s.cls === c); let d = 0, t = 0; ROLE_ORDER.forEach(rk => ids.forEach(i => { const p = studentProgress(i, rk); d += p.done; t += p.total; })); return {c, pct:pctOf(d, t), n:ids.length}; });
+  const attnAll = STUDENTS.map(s => ({s, r:rec(s.i), l:lowCount(rec(s.i))})).filter(x => x.l.n >= 3 || x.r.alerts.length).sort((a,b) => b.r.alerts.length - a.r.alerts.length || b.l.n - a.l.n);
+  const attn = attnAll.slice(0, 8);
+  const people = [...CLASSES.map(c => ({name:HOMEROOM[c], title:`מחנך/ת ${c}`, rk:'mechanech', ids:idsOf(s => s.cls === c)})),
+    ...['english','matal'].map(rk => ({name:ROLES[rk].name, title:ROLES[rk].title, rk, ids:[...new Set(UNITS[rk].flatMap(u => u.ids))]}))];
+  return `<div class="stack" style="gap:1.5rem">
+    <div class="stack" style="gap:.4rem"><h1>תמונת מצב: שכבת ח׳</h1><p class="muted">${STUDENTS.length} תלמידים ב-${CLASSES.length} כיתות. המסך הזה גלוי רק ליועצת ולרכזת השכבה, וכל צפייה נרשמת ביומן הגישה.</p></div>
+    <div class="kpis">${classes.map(x => `<div class="card kpi"><span class="muted small"><b>כיתה ${x.c}</b> · ${x.n} תלמידים · מחנך/ת: ${esc(HOMEROOM[x.c])}</span><span class="v num">${x.pct}%</span><div class="bar"><i style="width:${x.pct}%"></i></div><span class="small muted">מהפרקים מולאו לקראת ${fmtDate(PERIOD.deadline)}</span><div><button class="btn sm quiet" data-act="unit" data-unit="${esc('c' + x.c)}">לרשימת הכיתה</button></div></div>`).join('')}</div>
+    <div class="card stack">
+      <div class="spread"><h2>תלמידים שדורשים תשומת לב</h2><span class="small muted">3 היגדים ומעלה בדירוג 1–2, או התראה מהיגד רגיש</span></div>
+      <div class="tbl-wrap"><table class="tbl"><thead><tr><th>תלמיד/ה</th><th>כיתה</th><th>היגדים בדירוג נמוך</th><th>תחומים</th><th></th></tr></thead><tbody>
+      ${attn.map(x => `<tr><td><b>${esc(x.s.first)} ${esc(x.s.last)}</b>${x.r.alerts.length ? ` <span class="chip bad">התראה מהיגד רגיש</span>` : ''}</td><td>${esc(x.s.cls)}</td><td class="num">${x.l.n}</td><td class="small">${esc(x.l.doms.join(' · '))}</td><td><button class="btn sm quiet" data-act="open" data-sid="${x.s.i}">פתיחת התיק</button></td></tr>`).join('') || '<tr><td colspan="5" class="muted">אין כרגע תלמידים ברשימה.</td></tr>'}
+      </tbody></table></div>
+      ${attnAll.length > attn.length ? `<p class="small muted">ועוד ${attnAll.length - attn.length} תלמידים. בגרסה המלאה אפשר לסנן לפי כיתה ולפי תחום.</p>` : ''}
+    </div>
+    <div class="card stack">
+      <h2>מי עוד צריך למלא</h2>
+      <div class="tbl-wrap"><table class="tbl"><thead><tr><th>בעל/ת תפקיד</th><th>תיקים שהושלמו</th><th>התקדמות</th><th></th></tr></thead><tbody>
+      ${people.map(pp => { const c = pp.ids.filter(i => studentProgress(i, pp.rk).status === 'done').length; return `<tr><td><b>${esc(pp.name)}</b><div class="small muted">${esc(pp.title)}</div></td><td class="num">${c} / ${pp.ids.length}</td><td style="min-width:8rem"><div class="bar"><i style="width:${pctOf(c, pp.ids.length)}%"></i></div></td><td>${c < pp.ids.length ? `<button class="btn sm" data-act="remind" data-name="${esc(pp.name)}">שליחת תזכורת</button>` : '<span class="chip done">הושלם</span>'}</td></tr>`; }).join('')}
+      </tbody></table></div>
+    </div></div>`;
+}
+
+/* preview of the official file, with per-role visibility */
+function printView(){
+  const sid = state.sid, st = STUDENTS[sid], r = rec(sid), R = role();
+  const hidden = s => ['personal','diagnoses','hobbies'].includes(s) && !['mechanech','yoetzet'].includes(state.user);
+  const dTable = d => {
+    const D = DOMAINS[d];
+    if(isSkipped(r, d)) return `<p class="small">סומן בדף הפתיחה: ״${esc(D.screen)}״: כן. התחום נרשם כחוזק.</p>`;
+    return `<div class="tbl-wrap"><table><thead><tr><th>ההיגד</th><th>ז׳ · 31.12</th><th>ז׳ · 31.5</th><th>ח׳ · 31.12</th><th>ח׳ · 31.5</th><th>הערות</th></tr></thead><tbody>
+      ${D.items.map((it,ii) => `<tr><td>${esc(it.t)}</td><td class="c">—</td><td class="c">${r.prev[d]?.[ii] ?? ''}</td><td class="c"><b>${r.cur[d]?.[ii] ?? ''}</b></td><td class="c"></td><td class="small">${esc((r.notes[d]||{})[ii] || '')}</td></tr>`).join('')}
+    </tbody></table></div><p class="small muted">${byLine(r, d)}</p>`;
+  };
+  return `<div class="stack" style="gap:1.25rem">
+    ${crumbs('התיק המלא', `<button data-act="open" data-sid="${sid}">${esc(st.first)} ${esc(st.last)}</button>`)}
+    <div class="note info"><b>כך ייראה התיק בפורמט של משרד החינוך.</b><p>בגרסה האמיתית יש כאן כפתור להורדת קובץ Word או PDF. חלקים שאין לך הרשאה לראות מוסתרים גם כאן.</p></div>
+    <article class="sheet">
+      <h2>תיק סמ״ל: סיכום, מעקב, למידה</h2>
+      <div class="tbl-wrap"><table><tbody>
+        <tr><th>שם התלמיד/ה</th><td>${esc(st.first)} ${esc(st.last)}</td><th>ת״ז</th><td class="num">${esc(st.id)}</td></tr>
+        <tr><th>כיתה</th><td>${esc(st.cls)}</td><th>מחנך/ת</th><td>${esc(HOMEROOM[st.cls])}</td></tr>
+        <tr><th>תאריך לידה</th><td class="num">${esc(st.birth)}</td><th>ארץ לידה</th><td>${esc(st.country)}</td></tr>
+      </tbody></table></div>
+      ${hidden('personal') ? `<div class="locked">פרטי המשפחה, השיחות והאבחונים מוסתרים. אין לך הרשאה לצפות בהם.</div>` : `
+        <h3>הורים / אפוטרופוסים</h3>
+        <div class="tbl-wrap"><table><tbody>
+          <tr><th>שם</th><th>טלפון</th><th>השכלה</th><th>תעסוקה</th></tr>
+          <tr><td>${esc(st.p1.name)}</td><td class="num">${esc(st.p1.phone)}</td><td>${esc(r.form.personal.p1edu||'')}</td><td>${esc(r.form.personal.p1work||'')}</td></tr>
+          <tr><td>${esc(st.p2.name)}</td><td class="num">${esc(st.p2.phone)}</td><td>${esc(r.form.personal.p2edu||'')}</td><td>${esc(r.form.personal.p2work||'')}</td></tr>
+        </tbody></table></div>
+        <h3>כישורים ייחודיים, תחביבים ותכונות</h3><p>${esc([(r.form.hobbies.tags || []).join(' · '), r.form.hobbies.text].filter(Boolean).join('. ') || '—')}</p>`}
+      <h3>דף פתיחה: פרופיל תלמיד</h3>
+      <div class="tbl-wrap"><table><tbody>${DOMAIN_ORDER.map(d => `<tr><td>${esc(DOMAINS[d].screen)}</td><td class="c">${r.opening[d]===true?'כן':r.opening[d]===false?'לא':''}</td><td class="small muted">עמ׳ ${DOMAINS[d].page}</td></tr>`).join('')}</tbody></table></div>
+      ${DOMAIN_ORDER.map(d => `<h3>${esc(DOMAINS[d].title)} <span class="small muted">· עמ׳ ${DOMAINS[d].page}</span></h3>${dTable(d)}`).join('')}
+      <h3>חוזקות ותחומים לחיזוק</h3>
+      <div class="tbl-wrap"><table><thead><tr><th>חוזקות</th><th>תחומים לחיזוק</th></tr></thead><tbody><tr><td style="white-space:pre-line">${esc(r.strengths.s || '—')}</td><td style="white-space:pre-line">${esc(r.strengths.w || '—')}</td></tr></tbody></table></div>
+    </article></div>`;
+}
+
+/* ---------- events ---------- */
+function go(view, extra = {}){ Object.assign(state, {view, resetArm:false}, extra); render(); window.scrollTo({top:0}); }
+
+document.addEventListener('submit', e => {
+  e.preventDefault();
+  const f = e.target.dataset.form;
+  if(f === 'id'){
+    const id = document.getElementById('login-id').value.replace(/\D/g,'');
+    state.auth.id = id;
+    if(!validId(id)) state.auth.err = 'מספר תעודת הזהות לא תקין. בדקו שהקלדתם את כל 9 הספרות, כולל ספרת הביקורת.';
+    else if(!Object.values(ROLES).some(r => r.id === id.padStart(9,'0'))) state.auth.err = 'תעודת הזהות הזו לא רשומה במערכת. פנו למזכירות בית הספר.';
+    else { state.auth = {step:'code', id:id.padStart(9,'0'), err:''}; }
+    render(); const c = document.getElementById('login-code'); if(c) c.focus();
+  }
+  if(f === 'code'){
+    const code = document.getElementById('login-code').value.trim();
+    if(code !== '123456'){ state.auth.err = 'הקוד לא נכון. בדקו את ההודעה האחרונה שקיבלתם, או בקשו קוד חדש.'; render(); return; }
+    state.user = Object.keys(ROLES).find(k => ROLES[k].id === state.auth.id);
+    state.auth = {step:'id', id:'', err:''};
+    go(ROLES[state.user].dashboard ? 'dashboard' : 'home', {unit:null, q:'', filter:'all'});
+  }
+});
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if(!b || b.disabled) return;
+  const a = b.dataset.act, sid = state.sid;
+  state.lastActive = Date.now();
+  if(a !== 'reset') state.resetArm = false;
+  switch(a){
+    case 'demo': state.auth = {step:'code', id:ROLES[b.dataset.role].id, err:''}; render(); document.getElementById('login-code')?.focus(); break;
+    case 'back-id': state.auth = {step:'id', id:'', err:''}; render(); break;
+    case 'resend': toast('בגרסה האמיתית נשלח עכשיו קוד חדש ב-SMS. באב-טיפוס הקוד הוא 123456.'); break;
+    case 'logout': state.user = null; state.view = 'home'; state.unit = null; render(); window.scrollTo({top:0}); break;
+    case 'scale': state.scale = +b.dataset.s; applyScale(); save(); render(); break;
+    case 'nav': go(b.dataset.view, {q:''}); break;
+    case 'unit': go('unit', {unit:b.dataset.unit, q:'', filter:'all'}); break;
+    case 'filter': state.filter = b.dataset.f; render(); break;
+    case 'open': { state.editTags = false;
+      const s = +b.dataset.sid, us = unitsOf();
+      if(!curUnit().ids.includes(s)) state.unit = (us.find(u => u.ids.includes(s)) || us[0]).key;
+      go('student', {sid:s, sec:null, q:''}); break;
+    }
+    case 'sec': go('student', {sec:b.dataset.sec}); break;
+    case 'print': go('print'); break;
+    case 'rate': {
+      const d = b.dataset.d, i = +b.dataset.i, v = +b.dataset.v, r = rec(sid);
+      r.cur[d] = r.cur[d] || {};
+      if(r.cur[d][i] === v) delete r.cur[d][i]; else r.cur[d][i] = v;
+      addBy(r, d);
+      const it = DOMAINS[d].items[i];
+      if(it.alert && r.cur[d][i] !== undefined && r.cur[d][i] <= 4 && !r.alerts.some(x => x.d === d)) { r.alerts.push({d, date:todayISO(), by:state.user}); toast('בגרסה האמיתית נשלחה עכשיו התראה ליועצת השכבה.'); }
+      if(it.alert && (r.cur[d][i] === undefined || r.cur[d][i] === 5)) r.alerts = r.alerts.filter(x => x.d !== d);
+      save(); render(); break;
+    }
+    case 'copy-prev': {
+      const d = b.dataset.d, r = rec(sid); r.cur[d] = r.cur[d] || {};
+      let n = 0; Object.entries(r.prev[d] || {}).forEach(([i,v]) => { if(r.cur[d][i] === undefined){ r.cur[d][i] = v; n++; } });
+      addBy(r, d); save(); render(); toast(`הועתקו ${n} דירוגים מ-${PERIOD.prev}. עברו עליהם ושנו מה שהשתנה.`); break;
+    }
+    case 'confirm': addBy(rec(sid), b.dataset.d); save(); render(); toast('אושר. שמך נוסף לרשימת הממלאים.'); break;
+    case 'force': rec(sid).force[b.dataset.d] = true; save(); render(); break;
+    case 'choice': { const f = rec(sid).form[b.dataset.sec]; f[b.dataset.k] = f[b.dataset.k] === b.dataset.v ? '' : b.dataset.v; save(); render(); break; }
+    case 'open-all': {
+      const r = rec(sid);
+      if(b.checked){ DOMAIN_ORDER.forEach(d => r.opening[d] = true); toast('כל התחומים סומנו ״כן״. אפשר לשנות כל סעיף בנפרד.'); }
+      else DOMAIN_ORDER.forEach(d => delete r.opening[d]);
+      save(); render(); break;
+    }
+    case 'open-yn': { const r = rec(sid), d = b.dataset.d, v = b.dataset.v === '1'; r.opening[d] = r.opening[d] === v ? undefined : v; if(r.opening[d] === undefined) delete r.opening[d]; save(); render(); break; }
+    case 'add-convo': {
+      const k = b.dataset.kind, t = document.getElementById('ct-' + k).value.trim(), dt = document.getElementById('cd-' + k).value || todayISO();
+      if(!t){ toast('כתבו תמצית קצרה של השיחה ואז לחצו ״הוספת שיחה״.'); document.getElementById('ct-' + k).focus(); break; }
+      rec(sid).convos[k].push({date:dt, text:t}); rec(sid).convos[k].sort((x,y) => x.date.localeCompare(y.date)); save(); render(); break;
+    }
+    case 'tag': {
+      const h = rec(sid).form.hobbies, t = b.dataset.t; h.tags = h.tags || [];
+      h.tags = h.tags.includes(t) ? h.tags.filter(x => x !== t) : [...h.tags, t];
+      save(); render(); break;
+    }
+    case 'add-tag': addCustomTag(); break;
+    case 'edit-tags': state.editTags = !state.editTags; render(); break;
+    case 'del-mytag': {
+      const t = b.dataset.t; state.myTags[state.user] = (state.myTags[state.user] || []).filter(x => x !== t);
+      if(!state.myTags[state.user].length) state.editTags = false;
+      save(); render(); toast(`״${t}״ הוסר מהרשימה שלך. תלמידים שכבר סומן אצלם לא השתנו.`); break;
+    }
+    case 'del-convo': rec(sid).convos[b.dataset.kind].splice(+b.dataset.ci, 1); save(); render(); break;
+    case 'draft': { const r = rec(sid); const dft = draftStrengths(r); r.strengths.s = dft.s; r.strengths.w = dft.w; r.strengths.ok = false; save(); render(); break; }
+    case 'str-ok': rec(sid).strengths.ok = true; save(); render(); toast('העמוד אושר ונשמר.'); break;
+    case 'report': toast('בגרסה האמיתית נפתח טופס קצר, והמזכירות מתקנת את הפרט במשוב.'); break;
+    case 'bulk-dom': state.bulk = {dom:b.dataset.d, idx:0}; render(); break;
+    case 'bulk-step': state.bulk.idx = Math.max(0, state.bulk.idx + +b.dataset.step); render(); window.scrollTo({top:0}); break;
+    case 'bulk-rate': {
+      const s = +b.dataset.sid, v = +b.dataset.v, d = state.bulk.dom, i = state.bulk.idx, r = rec(s);
+      r.cur[d] = r.cur[d] || {};
+      if(r.cur[d][i] === v) delete r.cur[d][i]; else r.cur[d][i] = v;
+      addBy(r, d);
+      const it = DOMAINS[d].items[i];
+      if(it.alert && r.cur[d][i] !== undefined && r.cur[d][i] <= 4 && !r.alerts.some(x => x.d === d)) { r.alerts.push({d, date:todayISO(), by:state.user}); toast('בגרסה האמיתית נשלחה עכשיו התראה ליועצת השכבה.'); }
+      if(it.alert && (r.cur[d][i] === undefined || r.cur[d][i] === 5)) r.alerts = r.alerts.filter(x => x.d !== d);
+      save(); render(); break;
+    }
+    case 'remind': toast(`בגרסה האמיתית נשלחת ל${b.dataset.name} תזכורת ב-SMS עם קישור למערכת.`); break;
+    case 'reset':
+      if(!state.resetArm){ state.resetArm = true; render(); break; }
+      state.recs = seed(); state.myTags = JSON.parse(JSON.stringify(SEED_MY_TAGS)); state.resetArm = false; save(); render(); toast('נתוני ההדגמה אופסו.'); break;
+  }
+});
+
+document.addEventListener('input', e => {
+  const t = e.target; state.lastActive = Date.now();
+  if(t.dataset.search !== undefined){ state.q = t.value.trim(); render(); return; }
+  if(t.dataset.field){ rec(state.sid).form[t.dataset.field][t.dataset.k] = t.value; save(); return; }
+  if(t.dataset.note){ const r = rec(state.sid); r.notes[t.dataset.note] = r.notes[t.dataset.note] || {}; r.notes[t.dataset.note][t.dataset.i] = t.value; save(); return; }
+  if(t.dataset.str){ rec(state.sid).strengths[t.dataset.str] = t.value; save(); return; }
+});
+
+function addCustomTag(){
+  const inp = document.getElementById('hob-custom'), t = (inp?.value || '').trim();
+  if(!t){ toast('כתבו את התחביב או הכישור, ואז לחצו ״הוספה לרשימה״.'); inp?.focus(); return; }
+  const h = rec(state.sid).form.hobbies; h.tags = h.tags || [];
+  const mine = state.myTags[state.user] = state.myTags[state.user] || [];
+  if(!BASE_TAGS.includes(t) && !mine.includes(t)) mine.push(t);
+  if(!h.tags.includes(t)) h.tags.push(t);
+  save(); render(); document.getElementById('hob-custom')?.focus();
+  toast(`״${t}״ סומן ונוסף לרשימה שלך. מעכשיו הוא יופיע לך בכל התלמידים.`);
+}
+document.addEventListener('keydown', e => { if(e.key === 'Enter' && e.target.id === 'hob-custom'){ e.preventDefault(); addCustomTag(); } });
+
+/* idle logout after 15 minutes */
+setInterval(() => {
+  if(state.user && Date.now() - state.lastActive > 15*60*1000){ state.user = null; state.view = 'home'; render(); toast('נותקת אוטומטית אחרי 15 דקות בלי פעילות. היכנסו שוב כדי להמשיך.'); }
+}, 30000);
+document.addEventListener('keydown', () => state.lastActive = Date.now());
+
+render();
+</script>
