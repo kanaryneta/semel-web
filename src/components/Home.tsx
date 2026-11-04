@@ -7,11 +7,11 @@ import { Bar, DeadlineCard, SearchBox, StudentRow } from './common';
 
 const secList = (secs: SectionKey[]) => secs.map((x) => SECTIONS[x].title).join(' · ');
 const byClass = (a: Student, b: Student) => a.cls.localeCompare(b.cls) || a.last.localeCompare(b.last) || a.first.localeCompare(b.first);
-/** Units by grade, in the order they first appear. */
+/** Units by grade, grades in order (ז׳, ח׳, ט׳). */
 function byGrade(units: Unit[]) {
   const m = new Map<string, Unit[]>();
   units.forEach((u) => m.set(u.grade, [...(m.get(u.grade) ?? []), u]));
-  return [...m];
+  return [...m].sort(([a], [b]) => a.localeCompare(b, 'he'));
 }
 
 function unitStats(ids: number[]) {
@@ -36,6 +36,9 @@ export function HomeView() {
   const all = unitStats(myIds);
   // a homeroom teacher who also teaches a subject fills different sections in each class
   const sameSecs = units.every((u) => secList(s.unitSecs(u)) === secList(s.unitSecs(units[0])));
+  // a homeroom teacher who also teaches a subject elsewhere: the homeroom class gets its own place at the top
+  const home = units.some((u) => u.as) ? units.find((u) => !u.group && !u.as) : undefined;
+  const rest = units.filter((u) => u !== home);
   const hits = s.ui.q ? myIds.map((i) => STUDENTS[i]).filter((st) => `${st.first} ${st.last}`.includes(s.ui.q)).sort(byClass) : [];
 
   return (
@@ -63,27 +66,36 @@ export function HomeView() {
           {hits.length ? hits.map((st) => <StudentRow key={st.i} st={st} showCls />) : <p className="muted">לא נמצאו תלמידים בשם הזה.</p>}
         </div>
       ) : (
-        byGrade(units).map(([g, us]) => (
-          <section className="stack" key={g} aria-label={`שכבת ${g}`}>
-            <h3 className="grade-head">שכבת {g}</h3>
-            <div className="units">
-              {us.map((u) => <UnitCard key={u.key} u={u} showSecs={!sameSecs} />)}
-            </div>
-          </section>
-        ))
+        <>
+          {home && (
+            <section className="stack" aria-label="כיתת החינוך שלי">
+              <h3 className="part-head">כיתת החינוך שלי</h3>
+              <UnitCard u={home} showSecs={!sameSecs} home />
+            </section>
+          )}
+          {home && <h3 className="part-head">כיתות שבהן את/ה מלמד/ת</h3>}
+          {byGrade(rest).map(([g, us]) => (
+            <section className="stack" key={g} aria-label={`שכבת ${g}`}>
+              <h4 className="grade-head">שכבת {g}</h4>
+              <div className="units">
+                {us.map((u) => <UnitCard key={u.key} u={u} showSecs={!sameSecs} />)}
+              </div>
+            </section>
+          ))}
+        </>
       )}
     </div>
   );
 }
 
-function UnitCard({ u, showSecs }: { u: Unit; showSecs: boolean }) {
+function UnitCard({ u, showSecs, home }: { u: Unit; showSecs: boolean; home?: boolean }) {
   const s = useStore();
   const st = unitStats(u.ids);
   const left = st.n - st.complete;
   // a mixed group: how many of its students come from each class
   const per = u.group ? [...new Set(u.ids.map((i) => STUDENTS[i].cls))].sort().map((c) => [c, u.ids.filter((i) => STUDENTS[i].cls === c).length] as const) : [];
   return (
-    <div className="card unit">
+    <div className={`card unit${home ? ' home' : ''}`}>
       <div className="spread">
         <h3 className="unit-name">{u.label}</h3>
         {left ? <span className="chip partial">{left} טרם הושלמו</span> : <span className="chip done">הכול הושלם</span>}

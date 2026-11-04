@@ -31,15 +31,22 @@ export const ROLES: Record<RoleKey, Role> = {
 export const ROLE_ORDER: RoleKey[] = ['mechanech', 'english', 'matal', 'yoetzet', 'rakezet'];
 export const roleById = (id: string) => ROLE_ORDER.find((k) => ROLES[k].id === id);
 
+/** The grade this demo follows (the counsellor, the coordinator, the English groups). */
 export const CLASSES = ['ח׳1', 'ח׳2', 'ח׳3'];
 /** "ח׳2" → "ח׳" */
 export const gradeOf = (cls: string) => cls.replace(/\d+$/, '');
-export const HOMEROOM: Record<string, string> = { 'ח׳1': 'יעל שושן', 'ח׳2': 'אורי בן דוד', 'ח׳3': 'רונית לוי' };
+export const HOMEROOM: Record<string, string> = {
+  'ח׳1': 'יעל שושן', 'ח׳2': 'אורי בן דוד', 'ח׳3': 'רונית לוי', 'ז׳3': 'גלית אשכנזי', 'ט׳1': 'שי נחמיאס',
+};
 
 const NAMES: [string, string][] = [
   ['נועה', 'ברק'], ['איתי', 'גולן'], ['מאיה', 'שפירא'], ['יונתן', 'אזולאי'], ['תמר', 'רוזן'], ['עומר', 'חדד'], ['ליה', 'פרץ'], ['דניאל', 'קליין'], ['שירה', 'אוחיון'], ['אדם', 'נחום'],
   ['אורי', 'מלכה'], ['הדר', 'ביטון'], ['נדב', 'שטרן'], ['רומי', 'אלמוג'], ['גיא', 'סעדה'], ['עלמה', 'דהן'], ['איתמר', 'וקנין'], ['אביגיל', 'פרידמן'], ['יואב', 'טל'], ['נגה', 'חזן'],
   ['אריאל', 'בן חיים'], ['מיכאלה', 'אורן'], ['עידן', 'ממן'], ['יעלי', 'גבאי'], ['רועי', 'זילברמן'], ['אגם', 'סויסה'], ['ניב', 'לנדאו'], ['אלה', 'עמר'], ['בן', 'כהנא'], ['שקד', 'ארביב'],
+  // ז׳3
+  ['ליאור', 'אדרי'], ['טליה', 'בר'], ['עמית', 'שרעבי'], ['יהלי', 'גרינברג'], ['אופיר', 'מימון'], ['ענבר', 'חסון'], ['נעם', 'רבינוביץ'], ['לביא', 'אטיאס'],
+  // ט׳1
+  ['אלמה', 'קורן'], ['יובל', 'סלים'], ['רוני', 'אשר'], ['הלל', 'ברגר'], ['זוהר', 'יוסף'], ['מעיין', 'גל-און'], ['אילאי', 'שמש'], ['ספיר', 'דיין'],
 ];
 const P1 = ['מירב', 'רועי', 'ענבל', 'אבי', 'הילה', 'משה', 'קרן', 'יוסי', 'אורית', 'גיל'];
 const P2 = ['אלון', 'סיגל', 'עידו', 'רינה', 'ניר', 'אסתר', 'שגיא', 'דנה', 'מאיר', 'טל'];
@@ -60,14 +67,16 @@ const ATT: [number, number, number, number][] = [];
     ATT.push([pct, Math.round((100 - pct) / 1.4), Math.round(RG() * 6), Math.max(0, Math.round((5 - L) * 2.5))]);
   });
 }
-const classOf = (i: number) => (i < 10 ? 'ח׳3' : i < 20 ? 'ח׳1' : 'ח׳2');
+const classOf = (i: number) => (i < 10 ? 'ח׳3' : i < 20 ? 'ח׳1' : i < 30 ? 'ח׳2' : i < 38 ? 'ז׳3' : 'ט׳1');
+const BIRTH_YEAR: Record<string, number> = { 'ז׳': 2013, 'ח׳': 2012, 'ט׳': 2011 };
 
 export const STUDENTS: Student[] = NAMES.map(([first, last], i) => {
   const pad = String(100 + i * 7).padStart(4, '0');
+  const cls = classOf(i);
   return {
-    i, first, last, cls: classOf(i), level: LEVEL[i], eng: LEVEL[i] >= 3.4 ? 'a' : 'b',
+    i, first, last, cls, level: LEVEL[i], eng: LEVEL[i] >= 3.4 ? 'a' : 'b',
     id: makeId('3' + String(4410210 + i * 1371).padStart(7, '0')),
-    birth: `${String(3 + ((i * 3) % 25)).padStart(2, '0')}.${String(1 + ((i * 5) % 12)).padStart(2, '0')}.2012`,
+    birth: `${String(3 + ((i * 3) % 25)).padStart(2, '0')}.${String(1 + ((i * 5) % 12)).padStart(2, '0')}.${BIRTH_YEAR[gradeOf(cls)]}`,
     country: i === 4 ? 'צרפת' : 'ישראל', aliya: i === 4 ? '08.2019' : '',
     city: i % 3 === 0 ? 'נס ציונה' : 'רחובות', street: STREETS[i % 10],
     p1: { name: `${P1[i % 10]} ${last}`, id: makeId('2' + String(5520110 + i * 913).padStart(7, '0')), phone: `050-000${pad}`, mail: `parent${i + 1}a@example.com` },
@@ -78,6 +87,8 @@ export const STUDENTS: Student[] = NAMES.map(([first, last], i) => {
 
 /* what each teacher works with: a homeroom class, ability groups, or the whole grade */
 export const idsOf = (f: (s: Student) => boolean) => STUDENTS.filter(f).map((s) => s.i);
+export const inGrade = (s: Student) => CLASSES.includes(s.cls);
+export const GRADE_STUDENTS = STUDENTS.filter(inGrade);
 const classUnit = (c: string): Unit => ({ key: 'c' + c, label: `כיתה ${c}`, sub: `מחנך/ת: ${HOMEROOM[c]}`, ids: idsOf((s) => s.cls === c), grade: gradeOf(c), group: false });
 const MIXED = 'תלמידים מכיתות ח׳1, ח׳2, ח׳3';
 
@@ -93,7 +104,9 @@ export interface Assignment { cls: string; hat: HatKey; who: string }
 /** Teachers who don't log in to the demo, but can be assigned. */
 export const STAFF = ['רונית לוי', 'יעל שושן', 'אורי בן דוד', 'אבי רז', 'נעמה פרידמן'];
 export const SEED_ASSIGN: Assignment[] = [
-  { cls: 'ח׳1', hat: 'math', who: 'רונית לוי' }, { cls: 'ח׳2', hat: 'math', who: 'רונית לוי' }, { cls: 'ח׳3', hat: 'math', who: 'אבי רז' },
+  { cls: 'ח׳1', hat: 'math', who: 'אבי רז' }, { cls: 'ח׳2', hat: 'math', who: 'רונית לוי' }, { cls: 'ח׳3', hat: 'math', who: 'אבי רז' },
+  // רונית teaches maths in two classes outside the grade too
+  { cls: 'ז׳3', hat: 'math', who: 'רונית לוי' }, { cls: 'ט׳1', hat: 'math', who: 'רונית לוי' },
   { cls: 'ח׳1', hat: 'lashon', who: 'נעמה פרידמן' }, { cls: 'ח׳2', hat: 'lashon', who: 'נעמה פרידמן' }, { cls: 'ח׳3', hat: 'lashon', who: 'נעמה פרידמן' },
 ];
 
@@ -114,8 +127,8 @@ export function unitsFor(rk: RoleKey, assign: Assignment[]): Unit[] {
     }
     case 'english':
       return [
-        { key: 'ga', label: 'אנגלית · הקבצה א׳', sub: MIXED, ids: idsOf((s) => s.eng === 'a'), grade: 'ח׳', group: true },
-        { key: 'gb', label: 'אנגלית · הקבצה ב׳', sub: MIXED, ids: idsOf((s) => s.eng === 'b'), grade: 'ח׳', group: true },
+        { key: 'ga', label: 'אנגלית · הקבצה א׳', sub: MIXED, ids: idsOf((s) => inGrade(s) && s.eng === 'a'), grade: 'ח׳', group: true },
+        { key: 'gb', label: 'אנגלית · הקבצה ב׳', sub: MIXED, ids: idsOf((s) => inGrade(s) && s.eng === 'b'), grade: 'ח׳', group: true },
       ];
     default:
       return CLASSES.map(classUnit);

@@ -1,5 +1,5 @@
 import { DOMAINS, DOMAIN_ORDER, PERIOD, SECTIONS } from '../config/tik';
-import { CLASSES, HATS, HAT_ORDER, HOMEROOM, ROLES, ROLE_ORDER, STUDENTS, idsOf, type HatKey } from '../config/demoSchool';
+import { CLASSES, GRADE_STUDENTS, HATS, HAT_ORDER, HOMEROOM, ROLES, ROLE_ORDER, idsOf, type Assignment, type HatKey } from '../config/demoSchool';
 import { byPerson, isSkipped, lowCount, studentProgress } from '../lib/logic';
 import { fmtDate, pctOf } from '../lib/util';
 import { useStore } from '../store';
@@ -7,13 +7,15 @@ import type { DomainKey, RoleKey, SectionKey } from '../types';
 import { Bar } from './common';
 
 /** The pages the file asks two teachers to fill. */
+/** Only this grade's classes: a teacher may also teach in other grades. */
+const gradeAssign = (a: Assignment[]) => a.filter((x) => CLASSES.includes(x.cls));
 const NEED_TWO = DOMAIN_ORDER.filter((d) => DOMAINS[d].who.startsWith('שני')) as DomainKey[];
 
 /** Grade overview. The counsellor sees students who need attention; the coordinator sees staff and gaps. */
 export function Dashboard() {
   const s = useStore();
   const coord = !s.fills;
-  const assign = s.data.assign;
+  const assign = gradeAssign(s.data.assign);
 
   const classes = CLASSES.map((c) => {
     const ids = idsOf((x) => x.cls === c);
@@ -30,7 +32,7 @@ export function Dashboard() {
       <div className="stack" style={{ gap: '.4rem' }}>
         <h1>תמונת מצב: שכבת ח׳</h1>
         <p className="muted">
-          {STUDENTS.length} תלמידים ב-{CLASSES.length} כיתות.{' '}
+          {GRADE_STUDENTS.length} תלמידים ב-{CLASSES.length} כיתות.{' '}
           {coord
             ? 'כאן רואים מי ממלא את התיקים ומה עוד חסר. את תוכן התיקים אפשר לקרוא, אבל לא לשנות. כל צפייה נרשמת ביומן הגישה.'
             : 'המסך הזה גלוי רק ליועצת ולרכזת השכבה, וכל צפייה נרשמת ביומן הגישה.'}
@@ -59,7 +61,7 @@ export function Dashboard() {
 /** Counsellor: students with many low ratings or an alert from a sensitive statement. */
 function AttentionList() {
   const s = useStore();
-  const attnAll = STUDENTS
+  const attnAll = GRADE_STUDENTS
     .map((st) => ({ st, r: s.rec(st.i), l: lowCount(s.rec(st.i)) }))
     .filter((x) => x.l.n >= 3 || x.r.alerts.length)
     .sort((a, b) => b.r.alerts.length - a.r.alerts.length || b.l.n - a.l.n);
@@ -93,7 +95,7 @@ type Person = { key: string; name: string; title: string; rk: RoleKey; ids: numb
 /** Coordinator: every teacher who fills files in the grade, and how far they got. */
 function StaffProgress() {
   const s = useStore();
-  const assign = s.data.assign;
+  const assign = gradeAssign(s.data.assign);
   // one row per teacher and subject, e.g. "רונית לוי · מורה למתמטיקה ח׳1, ח׳2"
   const teaching: Person[] = [];
   HAT_ORDER.forEach((hat) => {

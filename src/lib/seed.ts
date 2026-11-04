@@ -1,7 +1,7 @@
 /** Builds the demo's starting data: previous-period ratings for everyone, and some current work. */
 import type { DomainKey, RoleKey, StudentRecord } from '../types';
 import { BASE_TAGS, DOMAINS, DOMAIN_ORDER, isDomain } from '../config/tik';
-import { HOMEROOM, LEVEL, ROLES, STUDENTS } from '../config/demoSchool';
+import { HOMEROOM, LEVEL, ROLES, STUDENTS, inGrade } from '../config/demoSchool';
 import { draftStrengths, emptyRec } from './logic';
 import { clamp15, rng } from './util';
 
@@ -82,10 +82,10 @@ export function seed(): StudentRecord[] {
       recs[si].convos.parents.push({ date: '2026-10-19', text: 'שיחה עם ההורים לקראת המחצית.' });
       recs[si].strengths = { ...draftStrengths(recs[si]), ok: true };
     }
-    if (R() < 0.4 && !recs[si].opening.english) fillDomain(si, 'english', 'english', '2026-10-30');
+    if (R() < 0.4 && inGrade(STUDENTS[si]) && !recs[si].opening.english) fillDomain(si, 'english', 'english', '2026-10-30');
   }
-  // רונית also teaches maths in ח׳1 and has started there
-  [10, 11, 12, 13].forEach((si) => {
+  // רונית also teaches maths in ח׳2, ז׳3 and ט׳1, and has started in ח׳2 and ז׳3
+  [20, 21, 22, 23, 30, 31].forEach((si) => {
     if (recs[si].opening.math) return;
     fillDomain(si, 'math', 'mechanech', '2026-11-03');
     recs[si].by.math![0].as = 'מורה למתמטיקה';

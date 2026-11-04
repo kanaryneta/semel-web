@@ -129,7 +129,10 @@ textarea.input{min-height:6.5rem;resize:vertical;line-height:1.5}
 
 .units{display:grid;grid-template-columns:repeat(auto-fit,minmax(16rem,1fr));gap:1rem}
 .unit{display:flex;flex-direction:column;gap:.6rem}
-.grade-head{font-family:var(--display);font-size:1.15rem;color:var(--muted);border-bottom:1px solid var(--line);padding-bottom:.35rem}
+.part-head{font-family:var(--display);font-size:1.3rem;margin-top:.5rem}
+.unit.home{border-inline-start:5px solid var(--accent)}
+.unit.home .btn{align-self:flex-start}
+.grade-head{margin:0;font-weight:700;font-family:var(--display);font-size:1.15rem;color:var(--muted);border-bottom:1px solid var(--line);padding-bottom:.35rem}
 .unit .unit-name{font-family:var(--display);font-size:1.4rem;font-weight:700}
 
 /* Student file */
