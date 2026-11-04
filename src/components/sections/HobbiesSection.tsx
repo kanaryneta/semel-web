@@ -1,0 +1,102 @@
+import { useState } from 'react';
+import { BASE_TAGS } from '../../config/tik';
+import { fmtDate, todayISO } from '../../lib/util';
+import { useStore } from '../../store';
+import { SecHead } from './SecHead';
+
+function Conversations({ sid, kind, title }: { sid: number; kind: 'student' | 'parents'; title: string }) {
+  const s = useStore();
+  const list = s.rec(sid).convos[kind];
+  const [date, setDate] = useState(todayISO());
+  const [text, setText] = useState('');
+  const add = () => { if (s.addConvo(sid, kind, date, text)) setText(''); };
+  return (
+    <div className="stack" style={{ gap: '.6rem' }}>
+      <h3>{title}</h3>
+      <div className="convo">
+        {list.length ? list.map((c, ci) => (
+          <div className="convo-entry" key={ci}>
+            <b className="num">{fmtDate(c.date)}</b><span>{c.text}</span>
+            <button className="btn link sm" onClick={() => s.delConvo(sid, kind, ci)}>מחיקה</button>
+          </div>
+        )) : <p className="muted small">עדיין לא נרשמו שיחות.</p>}
+      </div>
+      <div className="two">
+        <div className="field"><label htmlFor={`cd-${kind}`}>תאריך השיחה</label>
+          <input className="input" type="date" id={`cd-${kind}`} value={date} onChange={(e) => setDate(e.target.value)} /></div>
+        <div className="field"><label htmlFor={`ct-${kind}`}>תמצית השיחה</label>
+          <input className="input" id={`ct-${kind}`} placeholder="משפט או שניים" value={text} onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} /></div>
+      </div>
+      <div><button className="btn sm" onClick={add}>הוספת שיחה</button></div>
+    </div>
+  );
+}
+
+export function HobbiesSection({ sid }: { sid: number }) {
+  const s = useStore();
+  const h = s.rec(sid).form.hobbies;
+  const tags = h.tags ?? [];
+  const mine = s.myTags();
+  const others = tags.filter((t) => !BASE_TAGS.includes(t) && !mine.includes(t));
+  const [custom, setCustom] = useState('');
+  const add = () => { if (s.addCustomTag(sid, custom)) setCustom(''); };
+
+  const chip = (t: string) => (
+    <button key={t} className="tag" aria-pressed={tags.includes(t)} onClick={() => s.toggleTag(sid, t)}>
+      {tags.includes(t) && <span aria-hidden="true">✓</span>}{t}
+    </button>
+  );
+
+  return (
+    <>
+      <SecHead sec="hobbies"><div className="meta">ימולא ע״י המחנך/ת</div></SecHead>
+      <div className="stack" style={{ gap: '1rem' }}>
+        <div className="stack" style={{ gap: '.3rem' }}>
+          <h3>כישורים ייחודיים, תחביבים ותכונות</h3>
+          <p className="small muted">מסמנים את מה שמתאים לתלמיד/ה. מה שלא מופיע, מוסיפים לרשימה שלך.</p>
+        </div>
+        <div className="tags" role="group" aria-label="אפשרויות כלליות">{BASE_TAGS.map(chip)}</div>
+
+        <div className="stack" style={{ gap: '.5rem' }}>
+          <div className="spread">
+            <span className="tag-group">הרשימה שלך · רק את/ה רואה אותה, בכל התלמידים שלך</span>
+            {mine.length > 0 && (
+              <button className="btn link sm" onClick={() => s.setUi({ editTags: !s.ui.editTags })}>{s.ui.editTags ? 'סיום עריכה' : 'עריכת הרשימה שלי'}</button>
+            )}
+          </div>
+          {mine.length ? (
+            <div className="tags" role="group" aria-label="הרשימה שלך">
+              {mine.map((t) => s.ui.editTags ? (
+                <span className="tag editing" key={t}>{t}
+                  <button className="x" aria-label={`הסרת ${t} מהרשימה שלי`} onClick={() => s.removeMyTag(t)}>✕</button>
+                </span>
+              ) : chip(t))}
+            </div>
+          ) : <p className="small muted">עדיין לא הוספת אפשרויות משלך.</p>}
+          <div className="row">
+            <input className="input" id="hob-custom" placeholder="למשל: טיפוס קירות" style={{ flex: '1 1 14rem', width: 'auto' }}
+              aria-label="תחביב או כישור להוספה לרשימה שלך" value={custom} onChange={(e) => setCustom(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} />
+            <button className="btn sm" onClick={add}>הוספה לרשימה שלי</button>
+          </div>
+        </div>
+
+        {others.length > 0 && (
+          <div className="stack" style={{ gap: '.5rem' }}>
+            <span className="tag-group">סומנו קודם עבור התלמיד/ה</span>
+            <div className="tags">{others.map(chip)}</div>
+          </div>
+        )}
+
+        <div className="field">
+          <label htmlFor="hob">כישור ייחודי או פירוט נוסף <span className="muted small">(לא חובה)</span></label>
+          <p className="small muted">למשהו שמתאים רק לתלמיד/ה הזה/ו, למשל הישג מיוחד או פרט שחשוב לצוות לדעת.</p>
+          <textarea className="input" id="hob" rows={3} value={h.text ?? ''} onChange={(e) => s.setHobbyText(sid, e.target.value)} />
+        </div>
+      </div>
+      <Conversations sid={sid} kind="student" title="תמצית שיחות אישיות עם התלמיד/ה" />
+      <Conversations sid={sid} kind="parents" title="תמצית שיחות עם ההורים" />
+    </>
+  );
+}

@@ -1,0 +1,88 @@
+/**
+ * Invented school data for the demo: teachers, classes, groups and students.
+ * In the real system this comes from Mashov and the school's admin screen.
+ */
+import type { Role, RoleKey, Student, Unit } from '../types';
+import { makeId, rng } from '../lib/util';
+
+export const ROLES: Record<RoleKey, Role> = {
+  mechanech: {
+    name: 'רונית לוי', first: 'רונית', title: 'מחנכת ח׳3', short: 'מחנכת', id: makeId('31278454'), phone: '4521',
+    sections: ['personal', 'hobbies', 'opening', 'listen', 'oral', 'attention', 'motivation', 'emotional', 'social', 'behavior', 'strengths'],
+  },
+  english: {
+    name: 'דוד כהן', first: 'דוד', title: 'מורה לאנגלית', short: 'מורה לאנגלית', id: makeId('02233445'), phone: '7730',
+    sections: ['attention', 'motivation', 'english'],
+  },
+  matal: {
+    name: 'מיכל אברהם', first: 'מיכל', title: 'מת״לית השכבה', short: 'מת״לית', id: makeId('20456781'), phone: '1189',
+    sections: ['tests', 'listen', 'oral', 'reading', 'writing'],
+  },
+  yoetzet: {
+    name: 'שרה מזרחי', first: 'שרה', title: 'יועצת שכבת ח׳', short: 'יועצת', id: makeId('05567812'), phone: '3302',
+    sections: ['diagnoses', 'emotional'], dashboard: true,
+  },
+};
+export const ROLE_ORDER: RoleKey[] = ['mechanech', 'english', 'matal', 'yoetzet'];
+export const roleById = (id: string) => ROLE_ORDER.find((k) => ROLES[k].id === id);
+
+export const CLASSES = ['ח׳1', 'ח׳2', 'ח׳3'];
+export const HOMEROOM: Record<string, string> = { 'ח׳1': 'יעל שושן', 'ח׳2': 'אורי בן דוד', 'ח׳3': 'רונית לוי' };
+
+const NAMES: [string, string][] = [
+  ['נועה', 'ברק'], ['איתי', 'גולן'], ['מאיה', 'שפירא'], ['יונתן', 'אזולאי'], ['תמר', 'רוזן'], ['עומר', 'חדד'], ['ליה', 'פרץ'], ['דניאל', 'קליין'], ['שירה', 'אוחיון'], ['אדם', 'נחום'],
+  ['אורי', 'מלכה'], ['הדר', 'ביטון'], ['נדב', 'שטרן'], ['רומי', 'אלמוג'], ['גיא', 'סעדה'], ['עלמה', 'דהן'], ['איתמר', 'וקנין'], ['אביגיל', 'פרידמן'], ['יואב', 'טל'], ['נגה', 'חזן'],
+  ['אריאל', 'בן חיים'], ['מיכאלה', 'אורן'], ['עידן', 'ממן'], ['יעלי', 'גבאי'], ['רועי', 'זילברמן'], ['אגם', 'סויסה'], ['ניב', 'לנדאו'], ['אלה', 'עמר'], ['בן', 'כהנא'], ['שקד', 'ארביב'],
+];
+const P1 = ['מירב', 'רועי', 'ענבל', 'אבי', 'הילה', 'משה', 'קרן', 'יוסי', 'אורית', 'גיל'];
+const P2 = ['אלון', 'סיגל', 'עידו', 'רינה', 'ניר', 'אסתר', 'שגיא', 'דנה', 'מאיר', 'טל'];
+const STREETS = ['הרצל 12', 'ויצמן 4', 'הנביאים 27', 'רוטשילד 9', 'הגפן 3', 'בן גוריון 41', 'הדקל 15', 'סוקולוב 8', 'האלה 22', 'ז׳בוטינסקי 60'];
+
+// the first ten (ח׳3) were tuned by hand so the demo shows a range of students
+const LEVEL0 = [4.4, 3.3, 4.6, 2.3, 3.9, 2.9, 4.1, 3.5, 2.2, 4.0];
+const ATT0: [number, number, number, number][] = [[97, 2, 1, 0], [92, 6, 3, 2], [98, 1, 0, 0], [85, 12, 7, 6], [95, 3, 2, 1], [88, 9, 5, 4], [96, 2, 1, 1], [91, 6, 4, 2], [79, 17, 9, 8], [94, 4, 2, 1]];
+export const LEVEL: number[] = [];
+const ATT: [number, number, number, number][] = [];
+{
+  const RG = rng(77);
+  NAMES.forEach((_, i) => {
+    if (i < 10) { LEVEL.push(LEVEL0[i]); ATT.push(ATT0[i]); return; }
+    const L = +(2.2 + RG() * 2.5).toFixed(1);
+    LEVEL.push(L);
+    const pct = Math.min(99, Math.round(76 + (L - 2) * 8 + RG() * 3));
+    ATT.push([pct, Math.round((100 - pct) / 1.4), Math.round(RG() * 6), Math.max(0, Math.round((5 - L) * 2.5))]);
+  });
+}
+const classOf = (i: number) => (i < 10 ? 'ח׳3' : i < 20 ? 'ח׳1' : 'ח׳2');
+
+export const STUDENTS: Student[] = NAMES.map(([first, last], i) => {
+  const pad = String(100 + i * 7).padStart(4, '0');
+  return {
+    i, first, last, cls: classOf(i), level: LEVEL[i], eng: LEVEL[i] >= 3.4 ? 'a' : 'b',
+    id: makeId('3' + String(4410210 + i * 1371).padStart(7, '0')),
+    birth: `${String(3 + ((i * 3) % 25)).padStart(2, '0')}.${String(1 + ((i * 5) % 12)).padStart(2, '0')}.2012`,
+    country: i === 4 ? 'צרפת' : 'ישראל', aliya: i === 4 ? '08.2019' : '',
+    city: i % 3 === 0 ? 'נס ציונה' : 'רחובות', street: STREETS[i % 10],
+    p1: { name: `${P1[i % 10]} ${last}`, id: makeId('2' + String(5520110 + i * 913).padStart(7, '0')), phone: `050-000${pad}`, mail: `parent${i + 1}a@example.com` },
+    p2: { name: `${P2[i % 10]} ${last}`, id: makeId('0' + String(6630220 + i * 577).padStart(7, '0')), phone: `052-000${pad}`, mail: `parent${i + 1}b@example.com` },
+    att: { pct: ATT[i][0], days: ATT[i][1], lates: ATT[i][2], hw: ATT[i][3] },
+  };
+});
+
+/* what each teacher works with: a homeroom class, ability groups, or the whole grade */
+export const idsOf = (f: (s: Student) => boolean) => STUDENTS.filter(f).map((s) => s.i);
+const classUnit = (c: string): Unit => ({ key: 'c' + c, label: `כיתה ${c}`, sub: `מחנך/ת: ${HOMEROOM[c]}`, ids: idsOf((s) => s.cls === c), group: false });
+const MIXED = 'תלמידים מכיתות ח׳1, ח׳2, ח׳3';
+
+export const UNITS: Record<RoleKey, Unit[]> = {
+  mechanech: [{ ...classUnit('ח׳3'), sub: 'כיתת החינוך שלך' }],
+  english: [
+    { key: 'ga', label: 'אנגלית · הקבצה א׳', sub: MIXED, ids: idsOf((s) => s.eng === 'a'), group: true },
+    { key: 'gb', label: 'אנגלית · הקבצה ב׳', sub: MIXED, ids: idsOf((s) => s.eng === 'b'), group: true },
+  ],
+  matal: CLASSES.map(classUnit),
+  yoetzet: CLASSES.map(classUnit),
+};
+
+/** Each teacher's own page-5 options, seen only by that teacher. */
+export const SEED_MY_TAGS: Partial<Record<RoleKey, string[]>> = { mechanech: ['רובוטיקה', 'שחייה'] };

@@ -1,0 +1,225 @@
+/**
+ * App state: the students' files (saved in this browser for the demo) and UI state.
+ * In the real system the files live on a server; only this module would change.
+ */
+import { useSyncExternalStore } from 'react';
+import type { DomainKey, FormSectionKey, RoleKey, SectionKey, StudentRecord, Unit, View } from './types';
+import { BASE_TAGS, DOMAINS, DOMAIN_ORDER, PERIOD } from './config/tik';
+import { ROLES, SEED_MY_TAGS, UNITS } from './config/demoSchool';
+import { draftStrengths } from './lib/logic';
+import { seed } from './lib/seed';
+import { todayISO } from './lib/util';
+
+const LS = 'semel-web-v1';
+
+interface Persisted {
+  recs: StudentRecord[];
+  scale: number;
+  myTags: Partial<Record<RoleKey, string[]>>;
+}
+
+interface Ui {
+  user: RoleKey | null;
+  auth: { step: 'id' | 'code'; id: string; err: string };
+  view: View;
+  unit: string | null;
+  sid: number;
+  sec: SectionKey | null;
+  bulk: { dom: DomainKey | null; idx: number };
+  filter: 'all' | 'todo' | 'done';
+  q: string;
+  editTags: boolean;
+  resetArm: boolean;
+  toast: string | null;
+}
+
+const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
+const freshData = (): Persisted => ({ recs: seed(), scale: 1, myTags: clone(SEED_MY_TAGS) });
+
+function load(): Persisted | null {
+  try {
+    const saved = JSON.parse(localStorage.getItem(LS) ?? 'null') as Persisted | null;
+    if (saved?.recs?.length) return { ...saved, scale: saved.scale ?? 1, myTags: saved.myTags ?? clone(SEED_MY_TAGS) };
+  } catch { /* storage blocked or corrupt: start fresh */ }
+  return null;
+}
+
+class Store {
+  data: Persisted = load() ?? freshData();
+  ui: Ui = {
+    user: null, auth: { step: 'id', id: '', err: '' }, view: 'home', unit: null, sid: 0, sec: null,
+    bulk: { dom: null, idx: 0 }, filter: 'all', q: '', editTags: false, resetArm: false, toast: null,
+  };
+  lastSave: Date | null = null;
+  lastActive = Date.now();
+  private version = 0;
+  private listeners = new Set<() => void>();
+  private toastTimer: ReturnType<typeof setTimeout> | undefined;
+
+  subscribe = (l: () => void) => { this.listeners.add(l); return () => { this.listeners.delete(l); }; };
+  getVersion = () => this.version;
+  private emit() { this.version++; this.listeners.forEach((l) => l()); }
+
+  setUi(p: Partial<Ui>) { this.ui = { ...this.ui, ...p }; this.emit(); }
+  /** Change the saved data, persist it, and re-render. */
+  update(fn: (d: Persisted) => void) { fn(this.data); this.save(); this.emit(); }
+  private save() {
+    this.lastSave = new Date();
+    try { localStorage.setItem(LS, JSON.stringify(this.data)); } catch { /* demo only */ }
+  }
+
+  rec(sid: number) { return this.data.recs[sid]; }
+  get roleKey(): RoleKey { return this.ui.user!; }
+  get role() { return ROLES[this.roleKey]; }
+  units(): Unit[] { return UNITS[this.roleKey]; }
+  curUnit(): Unit { const us = this.units(); return us.find((u) => u.key === this.ui.unit) ?? us[0]; }
+  homeLabel() { const us = this.units(); return us.length === 1 ? 'הכיתה שלי' : us[0].group ? 'הקבוצות שלי' : 'הכיתות שלי'; }
+
+  toast(msg: string) {
+    this.setUi({ toast: msg });
+    clearTimeout(this.toastTimer);
+    this.toastTimer = setTimeout(() => this.setUi({ toast: null }), 4200);
+  }
+  go(view: View, extra: Partial<Ui> = {}) {
+    this.setUi({ view, resetArm: false, ...extra });
+    window.scrollTo({ top: 0 });
+  }
+
+  /* ---- session ---- */
+  login(user: RoleKey) {
+    this.ui = { ...this.ui, user, auth: { step: 'id', id: '', err: '' }, unit: null, q: '', filter: 'all' };
+    this.go(ROLES[user].dashboard ? 'dashboard' : 'home');
+  }
+  logout(msg?: string) {
+    this.setUi({ user: null, view: 'home', unit: null, editTags: false });
+    window.scrollTo({ top: 0 });
+    if (msg) this.toast(msg);
+  }
+  setScale(s: number) { this.update((d) => { d.scale = s; }); }
+
+  /* ---- navigation ---- */
+  openStudent(sid: number) {
+    const us = this.units();
+    if (!this.curUnit().ids.includes(sid)) this.ui.unit = (us.find((u) => u.ids.includes(sid)) ?? us[0]).key;
+    this.go('student', { sid, sec: null, q: '', editTags: false });
+  }
+  openUnit(key: string) { this.go('unit', { unit: key, q: '', filter: 'all' }); }
+
+  /* ---- ratings ---- */
+  private addBy(r: StudentRecord, d: DomainKey) {
+    const by = (r.by[d] ??= []);
+    if (!by.some((b) => b.role === this.roleKey)) by.push({ role: this.roleKey, date: todayISO() });
+  }
+  rate(sid: number, d: DomainKey, i: number, v: number) {
+    let alerted = false;
+    this.update(() => {
+      const r = this.rec(sid);
+      const cur = (r.cur[d] ??= {});
+      if (cur[i] === v) delete cur[i]; else cur[i] = v;
+      this.addBy(r, d);
+      if (DOMAINS[d].items[i].alert) {
+        const val = cur[i];
+        if (val !== undefined && val <= 4 && !r.alerts.some((x) => x.d === d)) {
+          r.alerts.push({ d, date: todayISO(), by: this.roleKey });
+          alerted = true;
+        }
+        if (val === undefined || val === 5) r.alerts = r.alerts.filter((x) => x.d !== d);
+      }
+    });
+    if (alerted) this.toast('בגרסה האמיתית נשלחה עכשיו התראה ליועצת השכבה.');
+  }
+  copyPrev(sid: number, d: DomainKey) {
+    let n = 0;
+    this.update(() => {
+      const r = this.rec(sid);
+      const cur = (r.cur[d] ??= {});
+      Object.entries(r.prev[d] ?? {}).forEach(([i, v]) => { if (cur[+i] === undefined) { cur[+i] = v; n++; } });
+      this.addBy(r, d);
+    });
+    this.toast(`הועתקו ${n} דירוגים מ-${PERIOD.prev}. עברו עליהם ושנו מה שהשתנה.`);
+  }
+  confirmRatings(sid: number, d: DomainKey) {
+    this.update(() => this.addBy(this.rec(sid), d));
+    this.toast('אושר. שמך נוסף לרשימת הממלאים.');
+  }
+  forceFill(sid: number, d: DomainKey) { this.update(() => { this.rec(sid).force[d] = true; }); }
+  setNote(sid: number, d: DomainKey, i: number, text: string) {
+    this.update(() => { const r = this.rec(sid); (r.notes[d] ??= {})[i] = text; });
+  }
+
+  /* ---- forms ---- */
+  setField(sid: number, sec: FormSectionKey, k: string, v: string) { this.update(() => { this.rec(sid).form[sec][k] = v; }); }
+  toggleChoice(sid: number, sec: FormSectionKey, k: string, v: string) {
+    this.update(() => { const f = this.rec(sid).form[sec]; f[k] = f[k] === v ? '' : v; });
+  }
+
+  /* ---- page 5: hobbies and conversations ---- */
+  setHobbyText(sid: number, v: string) { this.update(() => { this.rec(sid).form.hobbies.text = v; }); }
+  toggleTag(sid: number, t: string) {
+    this.update(() => {
+      const h = this.rec(sid).form.hobbies;
+      const tags = h.tags ?? [];
+      h.tags = tags.includes(t) ? tags.filter((x) => x !== t) : [...tags, t];
+    });
+  }
+  myTags(): string[] { return this.data.myTags[this.roleKey] ?? []; }
+  addCustomTag(sid: number, raw: string): boolean {
+    const t = raw.trim();
+    if (!t) { this.toast('כתבו את התחביב או הכישור, ואז לחצו ״הוספה לרשימה שלי״.'); return false; }
+    this.update((d) => {
+      const mine = (d.myTags[this.roleKey] ??= []);
+      if (!BASE_TAGS.includes(t) && !mine.includes(t)) mine.push(t);
+      const h = this.rec(sid).form.hobbies;
+      h.tags = h.tags ?? [];
+      if (!h.tags.includes(t)) h.tags.push(t);
+    });
+    this.toast(`״${t}״ סומן ונוסף לרשימה שלך. מעכשיו הוא יופיע לך בכל התלמידים.`);
+    return true;
+  }
+  removeMyTag(t: string) {
+    this.update((d) => { d.myTags[this.roleKey] = (d.myTags[this.roleKey] ?? []).filter((x) => x !== t); });
+    if (!this.myTags().length) this.setUi({ editTags: false });
+    this.toast(`״${t}״ הוסר מהרשימה שלך. תלמידים שכבר סומן אצלם לא השתנו.`);
+  }
+  addConvo(sid: number, kind: 'student' | 'parents', date: string, text: string): boolean {
+    if (!text.trim()) { this.toast('כתבו תמצית קצרה של השיחה ואז לחצו ״הוספת שיחה״.'); return false; }
+    this.update(() => {
+      const list = this.rec(sid).convos[kind];
+      list.push({ date: date || todayISO(), text: text.trim() });
+      list.sort((x, y) => x.date.localeCompare(y.date));
+    });
+    return true;
+  }
+  delConvo(sid: number, kind: 'student' | 'parents', ci: number) { this.update(() => { this.rec(sid).convos[kind].splice(ci, 1); }); }
+
+  /* ---- page 9: opening page ---- */
+  setOpening(sid: number, d: DomainKey, v: boolean) {
+    this.update(() => { const o = this.rec(sid).opening; if (o[d] === v) delete o[d]; else o[d] = v; });
+  }
+  setAllOpening(sid: number, yes: boolean) {
+    this.update(() => { const o = this.rec(sid).opening; DOMAIN_ORDER.forEach((d) => { if (yes) o[d] = true; else delete o[d]; }); });
+    if (yes) this.toast('כל התחומים סומנו ״כן״. אפשר לשנות כל סעיף בנפרד.');
+  }
+
+  /* ---- page 20: strengths ---- */
+  setStrength(sid: number, k: 's' | 'w', v: string) { this.update(() => { this.rec(sid).strengths[k] = v; }); }
+  redraft(sid: number) { this.update(() => { const r = this.rec(sid); r.strengths = draftStrengths(r); }); }
+  approveStrengths(sid: number) { this.update(() => { this.rec(sid).strengths.ok = true; }); this.toast('העמוד אושר ונשמר.'); }
+
+  /* ---- demo ---- */
+  reset() {
+    if (!this.ui.resetArm) { this.setUi({ resetArm: true }); return; }
+    this.data = freshData();
+    this.ui.resetArm = false;
+    this.update(() => {});
+    this.toast('נתוני ההדגמה אופסו.');
+  }
+}
+
+export const store = new Store();
+
+/** Subscribe a component to the store; returns the store itself. */
+export function useStore() {
+  useSyncExternalStore(store.subscribe, store.getVersion);
+  return store;
+}

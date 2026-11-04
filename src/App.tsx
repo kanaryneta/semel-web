@@ -1,0 +1,31 @@
+import { useEffect } from 'react';
+import { useStore } from './store';
+import { Login } from './components/Login';
+import { Shell } from './components/Shell';
+
+const IDLE_MS = 15 * 60 * 1000;
+
+export function App() {
+  const s = useStore();
+
+  // text size control
+  useEffect(() => { document.documentElement.style.setProperty('--scale', String(s.data.scale)); }, [s.data.scale]);
+
+  // sign out after 15 minutes without activity
+  useEffect(() => {
+    const touch = () => { s.lastActive = Date.now(); };
+    const tick = setInterval(() => {
+      if (s.ui.user && Date.now() - s.lastActive > IDLE_MS) s.logout('נותקת אוטומטית אחרי 15 דקות בלי פעילות. היכנסו שוב כדי להמשיך.');
+    }, 30_000);
+    window.addEventListener('pointerdown', touch);
+    window.addEventListener('keydown', touch);
+    return () => { clearInterval(tick); window.removeEventListener('pointerdown', touch); window.removeEventListener('keydown', touch); };
+  }, [s]);
+
+  return (
+    <>
+      {s.ui.user ? <Shell /> : <Login />}
+      <div id="toast" role="status" aria-live="polite" hidden={!s.ui.toast}>{s.ui.toast}</div>
+    </>
+  );
+}
