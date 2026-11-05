@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { BASE_TAGS } from '../../config/tik';
 import { fmtDate, todayISO } from '../../lib/util';
 import { useStore } from '../../store';
+import { Saves } from '../common';
 import { SecHead } from './SecHead';
 
 function Conversations({ sid, kind, title }: { sid: number; kind: 'student' | 'parents'; title: string }) {
@@ -92,7 +93,7 @@ export function HobbiesSection({ sid }: { sid: number }) {
         <div className="field">
           <label htmlFor="hob">כישור ייחודי או פירוט נוסף <span className="muted small">(לא חובה)</span></label>
           <p className="small muted">למשהו שמתאים רק לתלמיד/ה הזה/ו, למשל הישג מיוחד או פרט שחשוב לצוות לדעת.</p>
-          <textarea className="input" id="hob" rows={3} value={h.text ?? ''} onChange={(e) => s.setHobbyText(sid, e.target.value)} />
+          <Saves value={h.text}><textarea className="input" id="hob" rows={3} value={h.text ?? ''} onChange={(e) => s.setHobbyText(sid, e.target.value)} /></Saves>
         </div>
       </div>
       <Conversations sid={sid} kind="student" title="תמצית שיחות אישיות עם התלמיד/ה" />

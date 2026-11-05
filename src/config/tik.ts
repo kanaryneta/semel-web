@@ -242,7 +242,18 @@ export const FORM: Record<FormSectionKey, FieldDef[]> = {
 /** Page 5: a short shared list. Each teacher adds their own options on top. */
 export const BASE_TAGS = ['כדורסל', 'כדורגל', 'כדורעף', 'ריקוד', 'שירה', 'תנועת נוער'];
 
-export const PERIOD = { cur: 'ח׳ · 31.12', prev: 'ז׳ · 31.5', deadline: new Date(2026, 11, 31) };
+export const PERIOD = { date: '31.12', deadline: new Date(2026, 11, 31) };
+
+const GRADES = ['ז׳', 'ח׳', 'ט׳'];
+/**
+ * The rating periods for a class or grade ("ח׳2" or "ח׳"): this one, and last year's end-of-year one.
+ * ז׳ is the first year in the school, so it has no previous period.
+ */
+export function periodOf(cls: string) {
+  const grade = cls.replace(/\d+$/, '');
+  const k = GRADES.indexOf(grade);
+  return { grade, cur: `${grade} · ${PERIOD.date}`, prev: k > 0 ? `${GRADES[k - 1]} · 31.5` : null };
+}
 
 export const STATUS_LABEL: Record<Status, string> = { done: 'הושלם', partial: 'בתהליך', empty: 'טרם התחיל', skipped: 'לא נדרש' };
 export const DOT: Record<Status, string> = { done: '✓', partial: '…', empty: '', skipped: '—' };

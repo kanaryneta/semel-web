@@ -184,6 +184,14 @@ details.more[open] summary{margin-bottom:.4rem}
 .convo-entry{display:grid;grid-template-columns:7rem minmax(0,1fr) auto;gap:.75rem;align-items:start;padding:.6rem .8rem;background:var(--surface-2);border-radius:8px}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
 .saved{font-size:.85rem;color:var(--ok);font-weight:700;white-space:nowrap}
+/* "saved" flash in the corner of a text field (left in RTL); the field keeps room for it */
+.saves{position:relative}
+.saves .input{padding-inline-end:5.5rem}
+.saves textarea.input{padding-inline-end:.9rem;padding-bottom:2.2rem}
+.save-hint{position:absolute;inset-inline-end:.6rem;bottom:.55rem;padding:.1rem .55rem;border-radius:999px;background:var(--ok-soft);color:var(--ok);font-size:.85rem;font-weight:700;pointer-events:none;opacity:0;transition:opacity .2s}
+.saves:has(input) .save-hint{bottom:50%;transform:translateY(50%)}
+.save-hint.on{opacity:1}
+@media (prefers-reduced-motion:reduce){.save-hint{transition:none}}
 
 .tag-group{font-size:.82rem;font-weight:800;letter-spacing:.04em;color:var(--muted)}
 .tags{display:flex;flex-wrap:wrap;gap:.45rem}

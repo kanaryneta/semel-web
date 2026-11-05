@@ -1,5 +1,5 @@
 import type { DomainKey } from '../types';
-import { DOMAINS, PERIOD, SCALES, isDomain, word } from '../config/tik';
+import { DOMAINS, SCALES, isDomain, periodOf, word } from '../config/tik';
 import { STUDENTS } from '../config/demoSchool';
 import { isSkipped } from '../lib/logic';
 import { useStore } from '../store';
@@ -40,7 +40,7 @@ export function BulkView() {
       </div>
       <div className="bulk-stmt">
         <div className="spread">
-          <span className="small"><b>היגד {idx + 1} מתוך {D.items.length}</b> · {D.title} · {PERIOD.cur}</span>
+          <span className="small"><b>היגד {idx + 1} מתוך {D.items.length}</b> · {D.title} · {periodOf(u.grade).cur}</span>
           <span className="small num">דורגו {ratedHere} מתוך {US.length} תלמידים</span>
         </div>
         <div className="stmt">{it.t}</div>
@@ -55,7 +55,7 @@ export function BulkView() {
             return <div className="brow skipped" key={st.i}>{name}<span className="chip skipped">סומן כתקין בדף הפתיחה · אין צורך</span></div>;
           }
           const v = r.cur[d]?.[idx];
-          const pv = r.prev[d]?.[idx];
+          const pv = periodOf(st.cls).prev ? r.prev[d]?.[idx] : undefined;
           return (
             <div className="brow" key={st.i}>
               <div>

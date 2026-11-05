@@ -1,10 +1,10 @@
 import type { DomainKey, StudentRecord } from '../../types';
-import { DOMAINS, PERIOD, SCALES, word } from '../../config/tik';
+import { DOMAINS, SCALES, periodOf, word } from '../../config/tik';
 import { ROLES, STUDENTS } from '../../config/demoSchool';
 import { isSkipped } from '../../lib/logic';
 import { fmtDate } from '../../lib/util';
 import { useStore } from '../../store';
-import { MashovHint } from '../common';
+import { MashovHint, Saves } from '../common';
 import { SecHead } from './SecHead';
 
 export function ByLine({ r, d }: { r: StudentRecord; d: DomainKey }) {
@@ -27,10 +27,11 @@ export function RatingSection({ sid, d }: { sid: number; d: DomainKey }) {
   const n = D.items.length;
   const got = Object.keys(cur).length;
   const mine = (r.by[d] ?? []).some((b) => s.isMine(b));
+  const per = periodOf(st.cls);
 
   const meta = (
     <>
-      <div className="meta"><span>תקופת מילוי: <b>{PERIOD.cur}</b></span><span>·</span><span>ממלאים: {D.who}</span></div>
+      <div className="meta"><span>תקופת מילוי: <b>{per.cur}</b></span><span>·</span><span>ממלאים: {D.who}</span></div>
       <div className="meta"><ByLine r={r} d={d} />{D.multi && <span className="chip empty">רצוי כמה בעלי תפקיד</span>}</div>
     </>
   );
@@ -49,7 +50,7 @@ export function RatingSection({ sid, d }: { sid: number; d: DomainKey }) {
   }
 
   const alertOn = D.items.some((it, ii) => it.alert && cur[ii] !== undefined && cur[ii] <= 4);
-  const hasPrev = Object.keys(r.prev[d] ?? {}).length > 0;
+  const hasPrev = per.prev !== null && Object.keys(r.prev[d] ?? {}).length > 0;
 
   return (
     <>
@@ -58,7 +59,7 @@ export function RatingSection({ sid, d }: { sid: number; d: DomainKey }) {
         <b>איך ממלאים</b>
         <p>{sc.note}. לוחצים על המילה המתאימה. אפשר לשנות בכל רגע.{D.help && ` ${D.help}`}</p>
         {hasPrev && got < n && (
-          <div><button className="btn sm" onClick={() => s.copyPrev(sid, d)}>העתקת הדירוגים מהתקופה הקודמת ({PERIOD.prev}) כנקודת התחלה</button></div>
+          <div><button className="btn sm" onClick={() => s.copyPrev(sid, d)}>העתקת הדירוגים מהתקופה הקודמת ({per.prev}) כנקודת התחלה</button></div>
         )}
       </div>
       {alertOn && (
@@ -70,7 +71,7 @@ export function RatingSection({ sid, d }: { sid: number; d: DomainKey }) {
       <div className="items">
         {D.items.map((it, ii) => {
           const v = cur[ii];
-          const pv = r.prev[d]?.[ii];
+          const pv = per.prev ? r.prev[d]?.[ii] : undefined;
           const note = r.notes[d]?.[ii] ?? '';
           return (
             <div className="item" key={ii}>
@@ -78,7 +79,7 @@ export function RatingSection({ sid, d }: { sid: number; d: DomainKey }) {
               <div className="sub">
                 {it.h && <span>{it.h}</span>}
                 {it.m && <MashovHint st={st} m={it.m} />}
-                {pv !== undefined && <span>בתקופה הקודמת ({PERIOD.prev}): <b>{word(D.scale, pv)}</b></span>}
+                {pv !== undefined && <span>בתקופה הקודמת ({per.prev}): <b>{word(D.scale, pv)}</b></span>}
               </div>
               <div className="opts" role="group" aria-label={it.t}>
                 {sc.opts.map(([val, lab]) => (
@@ -88,8 +89,10 @@ export function RatingSection({ sid, d }: { sid: number; d: DomainKey }) {
               </div>
               <details className="more" open={!!note}>
                 <summary>{note ? 'הערה' : 'הוספת הערה'}</summary>
-                <textarea className="input" rows={2} placeholder="הערה קצרה (לא חובה)" value={note}
-                  aria-label={`הערה: ${it.t}`} onChange={(e) => s.setNote(sid, d, ii, e.target.value)} />
+                <Saves value={note}>
+                  <textarea className="input" rows={2} placeholder="הערה קצרה (לא חובה)" value={note}
+                    aria-label={`הערה: ${it.t}`} onChange={(e) => s.setNote(sid, d, ii, e.target.value)} />
+                </Saves>
               </details>
             </div>
           );

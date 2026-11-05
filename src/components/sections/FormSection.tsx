@@ -3,6 +3,7 @@ import { FORM } from '../../config/tik';
 import { STUDENTS } from '../../config/demoSchool';
 import { useStore } from '../../store';
 import { SecHead } from './SecHead';
+import { Saves } from '../common';
 
 const INTRO: Partial<Record<FormSectionKey, { title: string; text: string; report?: boolean }>> = {
   personal: { title: 'רוב הפרטים כבר כאן.', text: 'השדות הצהובים הגיעו ממשוב ואי אפשר לערוך אותם כאן. נשאר להשלים רק את השדות הלבנים.', report: true },
@@ -40,15 +41,17 @@ function Field({ sid, sec, f, vals, st }: { sid: number; sec: FormSectionKey; f:
     return (
       <div className={cls}>
         <label htmlFor={id}>{f.l}</label>
-        <textarea className="input" id={id} value={v} onChange={(e) => s.setField(sid, sec, f.k!, e.target.value)} />
+        <Saves value={v}><textarea className="input" id={id} value={v} onChange={(e) => s.setField(sid, sec, f.k!, e.target.value)} /></Saves>
       </div>
     );
   }
   return (
     <div className={cls}>
       <label htmlFor={id}>{f.l}{opt}</label>
-      <input className="input" id={id} type={f.type === 'date' ? 'date' : 'text'} inputMode={f.type === 'number' ? 'numeric' : undefined}
-        value={v} onChange={(e) => s.setField(sid, sec, f.k!, e.target.value)} />
+      <Saves value={v}>
+        <input className="input" id={id} type={f.type === 'date' ? 'date' : 'text'} inputMode={f.type === 'number' ? 'numeric' : undefined}
+          value={v} onChange={(e) => s.setField(sid, sec, f.k!, e.target.value)} />
+      </Saves>
     </div>
   );
 }

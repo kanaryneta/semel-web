@@ -4,14 +4,14 @@
  */
 import { useSyncExternalStore } from 'react';
 import type { ByEntry, DomainKey, FormSectionKey, RoleKey, SectionKey, StudentRecord, Unit, View } from './types';
-import { BASE_TAGS, DOMAINS, DOMAIN_ORDER, PERIOD } from './config/tik';
-import { HATS, ROLES, SEED_ASSIGN, SEED_MY_TAGS, unitsFor, type Assignment, type HatKey } from './config/demoSchool';
+import { BASE_TAGS, DOMAINS, DOMAIN_ORDER, periodOf } from './config/tik';
+import { HATS, ROLES, SEED_ASSIGN, STUDENTS, SEED_MY_TAGS, unitsFor, type Assignment, type HatKey } from './config/demoSchool';
 import { analyze, byPerson, draftLine, draftStrengths, inFileOrder, sectionState, studentProgress } from './lib/logic';
 import { seed } from './lib/seed';
 import { todayISO } from './lib/util';
 
-// v4: ח׳4 maths moved to אבי רז; older saved data starts fresh
-const LS = 'semel-web-v4';
+// v5: ז׳ students have no previous-period ratings; older saved data starts fresh
+const LS = 'semel-web-v5';
 
 interface Persisted {
   recs: StudentRecord[];
@@ -158,6 +158,8 @@ class Store {
     if (alerted) this.toast('בגרסה האמיתית נשלחה עכשיו התראה ליועצת השכבה.');
   }
   copyPrev(sid: number, d: DomainKey) {
+    const prev = periodOf(STUDENTS[sid].cls).prev;
+    if (!prev) return;
     let n = 0;
     this.update(() => {
       const r = this.rec(sid);
@@ -165,7 +167,7 @@ class Store {
       Object.entries(r.prev[d] ?? {}).forEach(([i, v]) => { if (cur[+i] === undefined) { cur[+i] = v; n++; } });
       this.addBy(r, d);
     });
-    this.toast(`הועתקו ${n} דירוגים מ-${PERIOD.prev}. עברו עליהם ושנו מה שהשתנה.`);
+    this.toast(`הועתקו ${n} דירוגים מ-${prev}. עברו עליהם ושנו מה שהשתנה.`);
   }
   confirmRatings(sid: number, d: DomainKey) {
     this.update(() => this.addBy(this.rec(sid), d));

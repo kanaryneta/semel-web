@@ -4,6 +4,7 @@ import { analyze } from '../../lib/logic';
 import { filled } from '../../lib/util';
 import { useStore } from '../../store';
 import { SecHead } from './SecHead';
+import { Saves } from '../common';
 
 /** Page 20: a draft built from every teacher's ratings, which the homeroom teacher edits and approves. */
 export function StrengthsSection({ sid }: { sid: number }) {
@@ -52,9 +53,9 @@ export function StrengthsSection({ sid }: { sid: number }) {
 
       <div className="two">
         <div className="field"><label htmlFor="st-s">חוזקות ותחומים שבהם לא נמצא קושי</label>
-          <textarea className="input" id="st-s" rows={7} value={st.s} onChange={(e) => s.setStrength(sid, 's', e.target.value)} /></div>
+          <Saves value={st.s}><textarea className="input" id="st-s" rows={7} value={st.s} onChange={(e) => s.setStrength(sid, 's', e.target.value)} /></Saves></div>
         <div className="field"><label htmlFor="st-w">תחומים לחיזוק</label>
-          <textarea className="input" id="st-w" rows={7} value={st.w} onChange={(e) => s.setStrength(sid, 'w', e.target.value)} /></div>
+          <Saves value={st.w}><textarea className="input" id="st-w" rows={7} value={st.w} onChange={(e) => s.setStrength(sid, 'w', e.target.value)} /></Saves></div>
       </div>
       {st.ok
         ? <div className="note ok"><b>העמוד אושר.</b><p>אפשר עדיין לערוך. כל שינוי יישמר.</p></div>

@@ -1,7 +1,7 @@
-/** Builds the demo's starting data: previous-period ratings for everyone, and some current work. */
-import type { DomainKey, RoleKey, StudentRecord } from '../types';
+/** Builds the demo's starting data: previous-period ratings (not for ז׳, their first year here), and some current work. */
+import type { DomainKey, Ratings, RoleKey, StudentRecord } from '../types';
 import { BASE_TAGS, DOMAINS, DOMAIN_ORDER, isDomain } from '../config/tik';
-import { HOMEROOM, LEVEL, ROLES, STUDENTS, inGrade } from '../config/demoSchool';
+import { HOMEROOM, LEVEL, ROLES, STUDENTS, gradeOf, inGrade } from '../config/demoSchool';
 import { draftStrengths, emptyRec } from './logic';
 import { clamp15, rng } from './util';
 
@@ -9,18 +9,22 @@ export function seed(): StudentRecord[] {
   const R = rng(20261104);
   const recs = STUDENTS.map(() => emptyRec());
 
-  recs.forEach((r, si) => {
+  // each student's baseline per statement; it becomes last year's ratings, except in ז׳ (their first year here)
+  const base: Ratings[] = recs.map((r, si) => {
+    const b: Ratings = {};
     DOMAIN_ORDER.forEach((d) => {
       const prev: Record<number, number> = {};
       DOMAINS[d].items.forEach((it, ii) => { prev[ii] = it.alert ? 5 : clamp15(LEVEL[si] + (R() * 2 - 1) * 0.9); });
-      r.prev[d] = prev;
+      b[d] = prev;
     });
+    if (gradeOf(STUDENTS[si].cls) !== 'ז׳') r.prev = b;
+    return b;
   });
 
   const fillDomain = (si: number, d: DomainKey, role: RoleKey, date: string, name?: string) => {
     const r = recs[si];
     const cur: Record<number, number> = {};
-    DOMAINS[d].items.forEach((it, ii) => { cur[ii] = it.alert ? 5 : clamp15(r.prev[d]![ii] + (R() * 2 - 1) * 0.7); });
+    DOMAINS[d].items.forEach((it, ii) => { cur[ii] = it.alert ? 5 : clamp15(base[si][d]![ii] + (R() * 2 - 1) * 0.7); });
     r.cur[d] = cur;
     r.by[d] = [name ? { role, date, name } : { role, date }];
   };
@@ -33,7 +37,7 @@ export function seed(): StudentRecord[] {
   };
   const fillOpening = (si: number) => {
     DOMAIN_ORDER.forEach((d) => {
-      const vals = Object.values(recs[si].prev[d] ?? {});
+      const vals = Object.values(base[si][d]!);
       recs[si].opening[d] = vals.reduce((a, b) => a + b, 0) / vals.length >= 4.2;
     });
   };

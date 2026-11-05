@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Status, Student } from '../types';
 import { PERIOD, STATUS_LABEL } from '../config/tik';
 import { daysLeft } from '../lib/logic';
@@ -15,7 +15,7 @@ export function DeadlineCard() {
   const d = daysLeft();
   return (
     <div className="card deadline">
-      <span className="muted small"><b>מועד המילוי הבא</b> · {PERIOD.cur}</span>
+      <span className="muted small"><b>מועד המילוי הבא</b> · {PERIOD.date}</span>
       <div className="row">
         <span className="big num">{Math.max(d, 0)}</span>
         <span>{d > 0 ? <>ימים נשארו<br />עד {fmtDate(PERIOD.deadline)}</> : 'המועד עבר'}</span>
@@ -86,4 +86,33 @@ export function MashovHint({ st, m }: { st: Student; m: 'attendance' | 'lessons'
     homework: `ממשוב: ${st.att.hw} פעמים ״לא הכין שיעורי בית״`,
   }[m];
   return <span className="mashov-hint">{text}</span>;
+}
+
+/**
+ * Wraps a text field and shows "✓ נשמר" in its corner once it has been changed.
+ * Typing saves on every keystroke, which otherwise gives no sign that anything was kept.
+ * The sign stays while the field has focus and fades a moment after leaving it.
+ */
+export function Saves({ value, children }: { value: string | undefined; children: ReactNode }) {
+  const [on, setOn] = useState(false);
+  const [focus, setFocus] = useState(false);
+  const last = useRef(value);
+  useEffect(() => {
+    if (last.current === value) return;
+    last.current = value;
+    setOn(true);
+  }, [value]);
+  useEffect(() => {
+    if (!on || focus) return;
+    const t = setTimeout(() => setOn(false), 2500);
+    return () => clearTimeout(t);
+  }, [on, focus, value]);
+  const show = on && !!value?.trim();
+  return (
+    <div className="saves" onFocus={() => setFocus(true)} onBlur={() => setFocus(false)}>
+      {children}
+      {/* an emptied field has nothing to reassure about: no sign */}
+      <span className={`save-hint${show ? ' on' : ''}`} role="status">{show ? '✓ נשמר' : ''}</span>
+    </div>
+  );
 }

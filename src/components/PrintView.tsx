@@ -1,5 +1,5 @@
 import type { DomainKey } from '../types';
-import { DOMAINS, DOMAIN_ORDER } from '../config/tik';
+import { DOMAINS, DOMAIN_ORDER, PERIOD, periodOf } from '../config/tik';
 import { HOMEROOM, STUDENTS } from '../config/demoSchool';
 import { isSkipped } from '../lib/logic';
 import { useStore } from '../store';
@@ -13,6 +13,10 @@ export function PrintView() {
   const st = STUDENTS[sid];
   const r = s.rec(sid);
   const seesPrivate = s.roleKey === 'yoetzet' || s.isHomeroomOf(sid);
+  // the file's table covers two school years; ז׳ fills the first year's columns, later grades the second's
+  const per = periodOf(st.cls);
+  const [y1, y2] = per.prev ? [per.prev.split(' ')[0], per.grade] : [per.grade, 'ח׳'];
+  const onFirstYear = !per.prev;
 
   const domainTable = (d: DomainKey) => {
     const D = DOMAINS[d];
@@ -23,12 +27,13 @@ export function PrintView() {
       <>
         <div className="tbl-wrap">
           <table>
-            <thead><tr><th>ההיגד</th><th>ז׳ · 31.12</th><th>ז׳ · 31.5</th><th>ח׳ · 31.12</th><th>ח׳ · 31.5</th><th>הערות</th></tr></thead>
+            <thead><tr><th>ההיגד</th><th>{y1} · {PERIOD.date}</th><th>{y1} · 31.5</th><th>{y2} · {PERIOD.date}</th><th>{y2} · 31.5</th><th>הערות</th></tr></thead>
             <tbody>
               {D.items.map((it, ii) => (
                 <tr key={ii}>
-                  <td>{it.t}</td><td className="c">—</td><td className="c">{r.prev[d]?.[ii] ?? ''}</td>
-                  <td className="c"><b>{r.cur[d]?.[ii] ?? ''}</b></td><td className="c" /><td className="small">{hideNotes ? '' : r.notes[d]?.[ii] ?? ''}</td>
+                  <td>{it.t}</td>{onFirstYear
+                    ? <><td className="c"><b>{r.cur[d]?.[ii] ?? ''}</b></td><td className="c" /><td className="c" /><td className="c" /></>
+                    : <><td className="c">—</td><td className="c">{r.prev[d]?.[ii] ?? ''}</td><td className="c"><b>{r.cur[d]?.[ii] ?? ''}</b></td><td className="c" /></>}<td className="small">{hideNotes ? '' : r.notes[d]?.[ii] ?? ''}</td>
                 </tr>
               ))}
             </tbody>
