@@ -19,7 +19,14 @@ interface Persisted {
   myTags: Partial<Record<RoleKey, string[]>>;
   /** subject teachers per class, set by the grade coordinator */
   assign: Assignment[];
+  /** where each teacher last filled, for "continue where you left off" */
+  last?: Partial<Record<RoleKey, Place>>;
 }
+
+/** A place a teacher fills in: one student's section, or quick fill on one statement. */
+export type Place =
+  | { view: 'student'; unit: string; sid: number; sec: SectionKey | null }
+  | { view: 'bulk'; unit: string; cls: string | null; dom: DomainKey | null; idx: number };
 
 interface Ui {
   user: RoleKey | null;
@@ -67,7 +74,34 @@ class Store {
   getVersion = () => this.version;
   private emit() { this.version++; this.listeners.forEach((l) => l()); }
 
-  setUi(p: Partial<Ui>) { this.ui = { ...this.ui, ...p }; this.emit(); }
+  setUi(p: Partial<Ui>) { this.ui = { ...this.ui, ...p }; this.remember(); this.emit(); }
+  /** Keep the teacher's current place (saved with the data, so it survives closing the browser). */
+  private remember() {
+    const u = this.ui;
+    if (!u.user || !this.fills || (u.view !== 'student' && u.view !== 'bulk')) return;
+    const unit = this.curUnit().key;
+    const place: Place = u.view === 'student'
+      ? { view: 'student', unit, sid: u.sid, sec: u.sec }
+      : { view: 'bulk', unit, cls: u.cls, dom: u.bulk.dom, idx: u.bulk.idx };
+    const last = (this.data.last ??= {});
+    if (JSON.stringify(last[u.user]) === JSON.stringify(place)) return;
+    last[u.user] = place;
+    this.save();
+  }
+  /** The teacher's last place, if it is still one of theirs. */
+  lastPlace(): Place | null {
+    const p = this.data.last?.[this.roleKey];
+    const u = p && this.units().find((x) => x.key === p.unit);
+    if (!p || !u) return null;
+    if (p.view === 'student') return u.ids.includes(p.sid) ? { ...p, sec: p.sec && this.secsFor(p.sid).includes(p.sec) ? p.sec : null } : null;
+    return p;
+  }
+  resume() {
+    const p = this.lastPlace();
+    if (!p) return;
+    if (p.view === 'student') this.go('student', { unit: p.unit, sid: p.sid, sec: p.sec, q: '', editTags: false });
+    else this.go('bulk', { unit: p.unit, cls: p.cls, bulk: { dom: p.dom, idx: p.idx }, q: '' });
+  }
   /** Change the saved data, persist it, and re-render. */
   update(fn: (d: Persisted) => void) { fn(this.data); this.save(); this.emit(); }
   /** Write to storage and read it back, so "saved" is only ever shown for data that is really there. */

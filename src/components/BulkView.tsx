@@ -1,9 +1,10 @@
+import { useEffect, useRef, useState } from 'react';
 import type { DomainKey } from '../types';
 import { DOMAINS, SCALES, isDomain, periodOf, word } from '../config/tik';
 import { STUDENTS } from '../config/demoSchool';
 import { isSkipped } from '../lib/logic';
 import { useStore } from '../store';
-import { Crumbs, MashovHint, SaveStatus } from './common';
+import { Avatar, Crumbs, MashovHint, SaveStatus } from './common';
 
 /** One statement at a time, the whole class or group in one list. */
 export function BulkView() {
@@ -20,6 +21,38 @@ export function BulkView() {
   const sc = SCALES[D.scale];
   const ratedHere = US.filter((x) => isSkipped(s.rec(x.i), d) || s.rec(x.i).cur[d]?.[idx] !== undefined).length;
   const step = (n: number) => { s.setUi({ bulk: { dom: d, idx: Math.max(0, idx + n) } }); window.scrollTo({ top: 0 }); };
+
+  /* keyboard: 1–5 rates the highlighted student and moves to the next one; ↑↓ move; Enter goes to the next statement */
+  const open = US.filter((x) => !isSkipped(s.rec(x.i), d)).map((x) => x.i);
+  const firstUnrated = () => open.find((i) => s.rec(i).cur[d]?.[idx] === undefined) ?? open[0];
+  const [active, setActive] = useState<number | undefined>(firstUnrated);
+  // a new statement or chapter starts at the first student still to rate
+  useEffect(() => { setActive(firstUnrated()); }, [d, idx, cls]);
+  const after = (i: number) => open[open.indexOf(i) + 1];
+  const pick = (i: number, val: number) => {
+    if (s.rec(i).cur[d]?.[idx] !== val) s.rate(i, d, idx, val);
+    setActive(after(i));
+  };
+  const keys = useRef<(e: KeyboardEvent) => void>(() => {});
+  keys.current = (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement).closest('input, textarea, select')) return;
+    const at = active !== undefined ? open.indexOf(active) : -1;
+    const n = Number(e.key);
+    if (n >= 1 && n <= sc.opts.length && active !== undefined) pick(active, sc.opts[n - 1][0]);
+    else if (e.key === 'ArrowDown') setActive(open[Math.min(at + 1, open.length - 1)]);
+    else if (e.key === 'ArrowUp') setActive(open[Math.max(at - 1, 0)]);
+    else if (e.key === 'Enter' && active === undefined && (e.target as HTMLElement).tagName !== 'BUTTON') {
+      if (idx < D.items.length - 1) step(1);
+    } else return;
+    e.preventDefault();
+  };
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => keys.current(e);
+    window.addEventListener('keydown', h);
+    return () => window.removeEventListener('keydown', h);
+  }, []);
+  const activeRow = useRef<HTMLDivElement>(null);
+  useEffect(() => { activeRow.current?.scrollIntoView({ block: 'nearest' }); }, [active]);
 
   return (
     <div className="stack" style={{ gap: '1.25rem' }}>
@@ -46,26 +79,35 @@ export function BulkView() {
         <div className="stmt">{it.t}</div>
         {it.h && <p className="small">{it.h}</p>}
         <p className="small muted">{sc.note}</p>
+        <p className="small kbd-hint">
+          {active !== undefined
+            ? <>במקלדת: מקישים <kbd>1</kbd>–<kbd>{sc.opts.length}</kbd> לדירוג התלמיד/ה המסומן/ת, וממשיכים אוטומטית לבא/ה. <kbd>↑</kbd> <kbd>↓</kbd> למעבר בין תלמידים.</>
+            : <>{idx < D.items.length - 1 ? <>עברת על כל התלמידים. <kbd>Enter</kbd> להיגד הבא.</> : 'עברת על כל התלמידים בהיגד האחרון בפרק.'}</>}
+        </p>
       </div>
       <div>
         {US.map((st) => {
           const r = s.rec(st.i);
-          const name = <div className="nm">{st.first} {st.last}{u.group && !cls && <span className="small muted"> {st.cls}</span>}</div>;
+          const name = <div className="nm"><Avatar st={st} /><span>{st.first} {st.last}{u.group && !cls && <span className="small muted"> {st.cls}</span>}</span></div>;
           if (isSkipped(r, d)) {
             return <div className="brow skipped" key={st.i}>{name}<span className="chip skipped">סומן כתקין בדף הפתיחה · אין צורך</span></div>;
           }
           const v = r.cur[d]?.[idx];
           const pv = periodOf(st.cls).prev ? r.prev[d]?.[idx] : undefined;
           return (
-            <div className="brow" key={st.i}>
+            <div className={`brow${active === st.i ? ' active' : ''}`} key={st.i} ref={active === st.i ? activeRow : undefined}
+              aria-current={active === st.i ? 'true' : undefined}>
               <div>
                 {name}
                 {pv !== undefined && <div className="small muted">קודם: {word(D.scale, pv)}</div>}
                 {it.m && <div className="small"><MashovHint st={st} m={it.m} /></div>}
               </div>
               <div className="opts" role="group" aria-label={`${st.first} ${st.last}`}>
-                {sc.opts.map(([val, lab]) => (
-                  <button key={val} className="opt" aria-pressed={v === val} onClick={() => s.rate(st.i, d, idx, val)}>{lab}</button>
+                {sc.opts.map(([val, lab], k) => (
+                  <button key={val} className="opt" aria-pressed={v === val}
+                    onClick={() => { s.rate(st.i, d, idx, val); setActive(v === val ? st.i : after(st.i)); }}>
+                    {active === st.i && <kbd className="opt-key" aria-hidden="true">{k + 1}</kbd>}{lab}
+                  </button>
                 ))}
               </div>
             </div>

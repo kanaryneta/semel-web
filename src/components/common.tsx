@@ -58,14 +58,25 @@ export function Crumbs({ last, mid }: { last: ReactNode; mid?: ReactNode }) {
   );
 }
 
+/**
+ * The student's photo, so a teacher with many classes can tell who is who.
+ * In the real system it comes from Mashov; the demo has no photos and shows initials.
+ */
+export function Avatar({ st, big }: { st: Student; big?: boolean }) {
+  return <span className={`avatar${big ? ' big' : ''}`} aria-hidden="true">{st.first[0]}{st.last[0]}</span>;
+}
+
 export function StudentRow({ st, showCls }: { st: Student; showCls: boolean }) {
   const s = useStore();
   const p = s.progress(st.i);
   return (
     <div className="srow">
-      <div>
-        <div className="name">{st.first} {st.last}</div>
-        <div className="small muted num">{showCls && `כיתה ${st.cls} · `}ת״ז {st.id}</div>
+      <div className="who">
+        <Avatar st={st} />
+        <div>
+          <div className="name">{st.first} {st.last}</div>
+          <div className="small muted num">{showCls && `כיתה ${st.cls} · `}ת״ז {st.id}</div>
+        </div>
       </div>
       <div className="prog">
         <div className="spread"><StatusChip status={p.status} /><span className="small muted num">{p.done} / {p.total} פרקים</span></div>

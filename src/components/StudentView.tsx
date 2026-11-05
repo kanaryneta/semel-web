@@ -3,7 +3,7 @@ import { DOT, SECTIONS, STATUS_LABEL, isDomain } from '../config/tik';
 import { STUDENTS } from '../config/demoSchool';
 import { pctOf } from '../lib/util';
 import { useStore } from '../store';
-import { Bar, Crumbs, SaveStatus, StatusChip } from './common';
+import { Avatar, Bar, Crumbs, SaveStatus, StatusChip } from './common';
 import { FormSection } from './sections/FormSection';
 import { HobbiesSection } from './sections/HobbiesSection';
 import { OpeningSection } from './sections/OpeningSection';
@@ -39,12 +39,15 @@ export function StudentView() {
     <div className="stack" style={{ gap: '1.25rem' }}>
       <Crumbs last={`${st.first} ${st.last}`} />
       <div className="card sheader">
-        <div className="stack" style={{ gap: '.35rem' }}>
-          <h1>{st.first} {st.last}</h1>
-          <div className="facts small">
-            <span>כיתה <b>{st.cls}</b></span><span>ת״ז <b className="num">{st.id}</b></span>
-            <span>תאריך לידה <b className="num">{st.birth}</b></span><span className="chip mashov">פרטים ממשוב</span>
-            {hat && <span className="chip empty">את/ה {hat} של {st.first}</span>}
+        <div className="who">
+          <Avatar st={st} big />
+          <div className="stack" style={{ gap: '.35rem' }}>
+            <h1>{st.first} {st.last}</h1>
+            <div className="facts small">
+              <span>כיתה <b>{st.cls}</b></span><span>ת״ז <b className="num">{st.id}</b></span>
+              <span>תאריך לידה <b className="num">{st.birth}</b></span><span className="chip mashov">פרטים ממשוב</span>
+              {hat && <span className="chip empty">את/ה {hat} של {st.first}</span>}
+            </div>
           </div>
         </div>
         <div className="stack" style={{ gap: '.5rem', minWidth: '14rem' }}>

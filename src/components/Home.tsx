@@ -1,4 +1,4 @@
-import { SECTIONS } from '../config/tik';
+import { DOMAINS, SECTIONS, isDomain } from '../config/tik';
 import { STUDENTS } from '../config/demoSchool';
 import { pctOf } from '../lib/util';
 import { store, useStore } from '../store';
@@ -12,6 +12,31 @@ function byGrade(units: Unit[]) {
   const m = new Map<string, Unit[]>();
   units.forEach((u) => m.set(u.grade, [...(m.get(u.grade) ?? []), u]));
   return [...m].sort(([a], [b]) => a.localeCompare(b, 'he'));
+}
+
+/** "Continue where you left off": back to the last student and section, or the last quick-fill statement. */
+function ResumeCard() {
+  const s = useStore();
+  const p = s.lastPlace();
+  if (!p) return null;
+  const u = s.units().find((x) => x.key === p.unit)!;
+  let what: string;
+  if (p.view === 'student') {
+    const st = STUDENTS[p.sid];
+    what = `${st.first} ${st.last} · ${p.sec ? SECTIONS[p.sec].title : 'הפרק הבא שלך בתיק'} · ${st.cls}`;
+  } else {
+    const d = p.dom ?? (s.unitSecs(u).filter(isDomain)[0] as keyof typeof DOMAINS);
+    what = `מילוי מהיר · ${u.label}${p.cls ? ` · ${p.cls}` : ''} · ${DOMAINS[d].title} · היגד ${p.idx + 1}`;
+  }
+  return (
+    <div className="card resume">
+      <div className="stack" style={{ gap: '.15rem' }}>
+        <b>להמשיך מאיפה שעצרת</b>
+        <span className="muted">{what}</span>
+      </div>
+      <button className="btn primary" onClick={() => s.resume()}>להמשיך ←</button>
+    </div>
+  );
 }
 
 function unitStats(ids: number[]) {
@@ -52,6 +77,7 @@ export function HomeView() {
             : <>בכל תיק מופיעים רק הפרקים שבאחריותך, והם תלויים בתפקיד שלך בכיתה: בכיתת החינוך כל פרקי המחנך/ת, ובכיתות שבהן את/ה מלמד/ת רק פרקי המורה המקצועי.</>}
         </p>
       </div>
+      <ResumeCard />
       <div className="hero-row">
         <div className="card stack">
           <div className="spread"><b>ההתקדמות שלך בכל ה{plural}</b><span className="num muted">{all.done} מתוך {all.total} פרקים</span></div>
@@ -141,6 +167,7 @@ export function UnitView() {
             : `אלה התלמידים בכיתת החינוך שלך, ${u.label}. בכל תיק מופיעים רק הפרקים שבאחריותך.`}
         </p>
       </div>
+      {!multi && <ResumeCard />}
       <div className="hero-row">
         <div className="card stack">
           <div className="spread"><b>{multi ? `ההתקדמות ב${u.label}` : 'ההתקדמות שלך'}</b><span className="num muted">{st.done} מתוך {st.total} פרקים</span></div>
