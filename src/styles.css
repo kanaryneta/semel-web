@@ -191,6 +191,8 @@ details.more[open] summary{margin-bottom:.4rem}
 .save-hint{position:absolute;inset-inline-end:.6rem;bottom:.55rem;padding:.1rem .55rem;border-radius:999px;background:var(--ok-soft);color:var(--ok);font-size:.85rem;font-weight:700;pointer-events:none;opacity:0;transition:opacity .2s}
 .saves:has(input) .save-hint{bottom:50%;transform:translateY(50%)}
 .save-hint.on{opacity:1}
+.save-hint.fail{background:var(--bad-soft);color:var(--bad)}
+.saved.fail{color:var(--bad);white-space:normal}
 @media (prefers-reduced-motion:reduce){.save-hint{transition:none}}
 
 .tag-group{font-size:.82rem;font-weight:800;letter-spacing:.04em;color:var(--muted)}

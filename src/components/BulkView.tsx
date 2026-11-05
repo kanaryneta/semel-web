@@ -3,7 +3,7 @@ import { DOMAINS, SCALES, isDomain, periodOf, word } from '../config/tik';
 import { STUDENTS } from '../config/demoSchool';
 import { isSkipped } from '../lib/logic';
 import { useStore } from '../store';
-import { Crumbs, MashovHint } from './common';
+import { Crumbs, MashovHint, SaveStatus } from './common';
 
 /** One statement at a time, the whole class or group in one list. */
 export function BulkView() {
@@ -74,7 +74,7 @@ export function BulkView() {
       </div>
       <div className="sec-foot">
         <button className="btn quiet" disabled={idx === 0} onClick={() => step(-1)}>→ ההיגד הקודם</button>
-        <span className="saved">✓ נשמר אוטומטית</span>
+        <SaveStatus />
         {idx < D.items.length - 1
           ? <button className="btn primary" onClick={() => step(1)}>ההיגד הבא ←</button>
           : <button className="btn primary" onClick={() => s.openUnit(u.key)}>סיום הפרק, חזרה לרשימה</button>}

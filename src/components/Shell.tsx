@@ -48,7 +48,9 @@ export function Shell() {
       <main className="page wrap"><View /></main>
       <footer className="foot">
         <div className="wrap">
-          <span>{s.lastSave ? `נשמר אוטומטית ✓ ${timeHM(s.lastSave)}` : 'כל שינוי נשמר אוטומטית'}</span>
+          {s.saveOk === false
+            ? <span className="err">⚠ השינויים האחרונים לא נשמרו: הדפדפן חוסם שמירה</span>
+            : <span>{s.lastSave ? `נשמר אוטומטית ✓ ${timeHM(s.lastSave)}` : 'כל שינוי נשמר אוטומטית'}</span>}
           <span>ניתוק אוטומטי אחרי 15 דקות בלי פעילות · כל צפייה בתיק נרשמת ביומן הגישה</span>
           <button className={`btn link ${s.ui.resetArm ? 'danger' : ''}`} onClick={() => s.reset()}>
             {s.ui.resetArm ? 'לחצו שוב כדי לאפס את נתוני ההדגמה' : 'איפוס נתוני ההדגמה'}

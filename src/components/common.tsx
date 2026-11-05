@@ -94,6 +94,7 @@ export function MashovHint({ st, m }: { st: Student; m: 'attendance' | 'lessons'
  * The sign stays while the field has focus and fades a moment after leaving it.
  */
 export function Saves({ value, children }: { value: string | undefined; children: ReactNode }) {
+  const s = useStore();
   const [on, setOn] = useState(false);
   const [focus, setFocus] = useState(false);
   const last = useRef(value);
@@ -103,16 +104,24 @@ export function Saves({ value, children }: { value: string | undefined; children
     setOn(true);
   }, [value]);
   useEffect(() => {
-    if (!on || focus) return;
+    if (!on || focus || s.saveOk === false) return;
     const t = setTimeout(() => setOn(false), 2500);
     return () => clearTimeout(t);
-  }, [on, focus, value]);
-  const show = on && !!value?.trim();
+  }, [on, focus, value, s.saveOk]);
+  // a failed save stays on screen until a later one works; an emptied field that saved gets no sign
+  const failed = on && s.saveOk === false;
+  const show = failed || (on && s.saveOk === true && !!value?.trim());
   return (
     <div className="saves" onFocus={() => setFocus(true)} onBlur={() => setFocus(false)}>
       {children}
-      {/* an emptied field has nothing to reassure about: no sign */}
-      <span className={`save-hint${show ? ' on' : ''}`} role="status">{show ? '✓ נשמר' : ''}</span>
+      <span className={`save-hint${show ? ' on' : ''}${failed ? ' fail' : ''}`} role="status">{failed ? '⚠ לא נשמר' : show ? '✓ נשמר' : ''}</span>
     </div>
   );
+}
+
+/** The "saved automatically" line under a section, or a warning when the browser refuses to save. */
+export function SaveStatus() {
+  const s = useStore();
+  if (s.saveOk === false) return <span className="saved fail">⚠ השינויים האחרונים לא נשמרו בדפדפן</span>;
+  return <span className="saved">✓ נשמר אוטומטית</span>;
 }

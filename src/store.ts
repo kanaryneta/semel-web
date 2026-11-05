@@ -56,6 +56,8 @@ class Store {
     bulk: { dom: null, idx: 0 }, filter: 'all', cls: null, q: '', editTags: false, resetArm: false, toast: null,
   };
   lastSave: Date | null = null;
+  /** whether the last change really reached storage (null: nothing changed yet) */
+  saveOk: boolean | null = null;
   lastActive = Date.now();
   private version = 0;
   private listeners = new Set<() => void>();
@@ -68,9 +70,14 @@ class Store {
   setUi(p: Partial<Ui>) { this.ui = { ...this.ui, ...p }; this.emit(); }
   /** Change the saved data, persist it, and re-render. */
   update(fn: (d: Persisted) => void) { fn(this.data); this.save(); this.emit(); }
+  /** Write to storage and read it back, so "saved" is only ever shown for data that is really there. */
   private save() {
-    this.lastSave = new Date();
-    try { localStorage.setItem(LS, JSON.stringify(this.data)); } catch { /* demo only */ }
+    const json = JSON.stringify(this.data);
+    let ok = false;
+    try { localStorage.setItem(LS, json); ok = localStorage.getItem(LS) === json; } catch { /* blocked or full */ }
+    if (ok) this.lastSave = new Date();
+    else if (this.saveOk !== false) this.toast('השינוי לא נשמר: הדפדפן חוסם שמירה (אולי גלישה פרטית, או שהאחסון מלא). אל תסגרו את הדף, ונסו בדפדפן אחר.');
+    this.saveOk = ok;
   }
 
   rec(sid: number) { return this.data.recs[sid]; }

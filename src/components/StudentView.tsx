@@ -3,7 +3,7 @@ import { DOT, SECTIONS, STATUS_LABEL, isDomain } from '../config/tik';
 import { STUDENTS } from '../config/demoSchool';
 import { pctOf } from '../lib/util';
 import { useStore } from '../store';
-import { Bar, Crumbs, StatusChip } from './common';
+import { Bar, Crumbs, SaveStatus, StatusChip } from './common';
 import { FormSection } from './sections/FormSection';
 import { HobbiesSection } from './sections/HobbiesSection';
 import { OpeningSection } from './sections/OpeningSection';
@@ -69,7 +69,7 @@ export function StudentView() {
         <section className="card stack" style={{ gap: '1.25rem' }} aria-label={SECTIONS[sec].title}>
           <SectionBody key={`${sid}-${sec}`} sid={sid} sec={sec} />
           <div className="sec-foot">
-            <span className="saved">✓ נשמר אוטומטית</span>
+            <SaveStatus />
             <div className="row">
               {next && <button className="btn primary" onClick={() => s.go('student', { sec: next })}>לפרק הבא: {SECTIONS[next].title} ←</button>}
               <button className={`btn ${next ? 'quiet' : 'primary'}`} onClick={() => s.openStudent(nextSid)}>לתלמיד/ה הבא/ה: {STUDENTS[nextSid].first} ←</button>
