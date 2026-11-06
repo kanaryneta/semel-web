@@ -57,6 +57,13 @@ button,input,select,textarea{font:inherit;color:inherit}
 .btn.quiet{border-color:var(--line);color:var(--ink)}
 .btn.link{border:none;background:none;min-height:2.4rem;padding:.2rem .4rem;text-decoration:underline;text-underline-offset:3px}
 .btn.danger{border-color:var(--bad);color:var(--bad)}
+.btn.danger.solid{background:var(--bad);color:var(--surface)}
+.btn.danger.solid:hover{filter:brightness(1.08)}
+/* "are you sure?" before a change other people will see */
+dialog.confirm{border:none;border-radius:14px;padding:0;width:min(30rem,calc(100vw - 2rem));background:var(--surface);color:var(--ink);box-shadow:0 20px 50px rgba(0,0,0,.3)}
+dialog.confirm::backdrop{background:rgba(10,25,30,.5)}
+dialog.confirm > div{padding:1.4rem 1.5rem;display:flex;flex-direction:column;gap:.9rem}
+dialog.confirm p{margin:0}
 .btn.sm{min-height:2.4rem;padding:.2rem .8rem;font-size:.92rem}
 .row{display:flex;flex-wrap:wrap;gap:.75rem;align-items:center}
 .spread{display:flex;flex-wrap:wrap;gap:.75rem;align-items:center;justify-content:space-between}
@@ -126,6 +133,21 @@ textarea.input{min-height:6.5rem;resize:vertical;line-height:1.5}
 .students{display:flex;flex-direction:column;gap:.6rem}
 .srow{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) auto;gap:1rem;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:.8rem 1.1rem}
 .srow .name{font-size:1.15rem;font-weight:800}
+.lrow{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem 1rem;background:var(--surface);border:1px solid var(--line);border-inline-start:5px solid var(--line);border-radius:12px;padding:.65rem 1rem}
+.lrow.on{border-inline-start-color:var(--ok)}
+.lrow .mark,.lrow .xmark,.lrow .xmark-gap{flex:none;width:2.6rem;height:2.6rem;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:1.15rem;padding:0}
+.lrow .mark{border:2px solid var(--line);background:var(--surface)}
+.lrow button.mark{cursor:pointer}
+.lrow button.mark:hover,.lrow button.mark:focus-visible{border-color:var(--ok);background:var(--ok-soft)}
+.lrow.on .mark{background:var(--ok);border-color:var(--ok);color:var(--surface)}
+.lrow .xmark{border:2px solid var(--bad);background:var(--surface);color:var(--bad);cursor:pointer}
+.lrow .xmark:hover,.lrow .xmark:focus-visible{background:var(--bad-soft)}
+.lrow .xmark.wait{background:var(--bad);color:var(--surface)}
+.lrow.drop{border-inline-start-color:var(--warn)}
+.lrow .nm{min-width:11rem}
+.lrow .name{font-size:1.1rem;font-weight:800}
+.lrow .end{margin-inline-start:auto;display:flex;flex-wrap:wrap;gap:.5rem}
+.ok-ink{color:var(--ok)}
 /* the student's photo (initials in the demo) next to the name */
 .who{display:flex;align-items:center;gap:.8rem;min-width:0}
 .avatar{flex:none;display:inline-grid;place-items:center;width:2.6rem;height:2.6rem;border-radius:50%;background:var(--accent-soft);color:var(--accent);font-weight:800;font-size:.95rem;letter-spacing:.02em}

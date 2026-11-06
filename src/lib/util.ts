@@ -1,3 +1,5 @@
+import type { Student } from '../types';
+
 export const filled = (v: unknown): boolean => v !== undefined && v !== null && String(v).trim() !== '';
 
 const pad2 = (n: number) => String(n).padStart(2, '0');
@@ -57,3 +59,7 @@ export function rng(seed: number): () => number {
 
 export const clamp15 = (v: number) => Math.max(1, Math.min(5, Math.round(v)));
 export const pctOf = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
+
+/** Alphabetical, the way the name is shown: first name, then last name. */
+export const byName = (a: Student, b: Student) =>
+  `${a.first} ${a.last}`.localeCompare(`${b.first} ${b.last}`, 'he');

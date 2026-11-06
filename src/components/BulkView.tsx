@@ -3,6 +3,7 @@ import type { DomainKey } from '../types';
 import { DOMAINS, SCALES, isDomain, periodOf, word } from '../config/tik';
 import { STUDENTS } from '../config/demoSchool';
 import { isSkipped } from '../lib/logic';
+import { byName } from '../lib/util';
 import { useStore } from '../store';
 import { Avatar, Crumbs, MashovHint, SaveStatus } from './common';
 
@@ -12,7 +13,7 @@ export function BulkView() {
   const u = s.curUnit();
   // a class picked inside a mixed group carries over: fill only that class's students
   const cls = u.group && s.ui.cls && u.ids.some((i) => STUDENTS[i].cls === s.ui.cls) ? s.ui.cls : null;
-  const US = u.ids.map((i) => STUDENTS[i]).filter((x) => !cls || x.cls === cls).sort((a, b) => a.cls.localeCompare(b.cls));
+  const US = u.ids.map((i) => STUDENTS[i]).filter((x) => !cls || x.cls === cls).sort((a, b) => a.cls.localeCompare(b.cls) || byName(a, b));
   const doms = s.unitSecs(u).filter(isDomain) as DomainKey[];
   const d = s.ui.bulk.dom && doms.includes(s.ui.bulk.dom) ? s.ui.bulk.dom : doms[0];
   const D = DOMAINS[d];

@@ -1,12 +1,12 @@
 import { DOMAINS, SECTIONS, isDomain } from '../config/tik';
 import { STUDENTS } from '../config/demoSchool';
-import { pctOf } from '../lib/util';
+import { byName, pctOf } from '../lib/util';
 import { store, useStore } from '../store';
 import type { SectionKey, Student, Unit } from '../types';
 import { Bar, DeadlineCard, SearchBox, StudentRow } from './common';
 
 const secList = (secs: SectionKey[]) => secs.map((x) => SECTIONS[x].title).join(' · ');
-const byClass = (a: Student, b: Student) => a.cls.localeCompare(b.cls) || a.last.localeCompare(b.last) || a.first.localeCompare(b.first);
+const byClass = (a: Student, b: Student) => a.cls.localeCompare(b.cls) || byName(a, b);
 /** Units by grade, grades in order (ז׳, ח׳, ט׳). */
 function byGrade(units: Unit[]) {
   const m = new Map<string, Unit[]>();
@@ -71,7 +71,7 @@ export function HomeView() {
       <div className="stack" style={{ gap: '.4rem' }}>
         <h1>שלום, {s.role.first}</h1>
         <p className="muted">
-          יש לך <b className="num">{myIds.length}</b> תלמידים ב-{units.length} {plural}. בוחרים {grp ? 'קבוצה' : 'כיתה'} ומתחילים למלא.
+          יש לך <b className="num">{myIds.length}</b> תלמידים עם תיק סמ״ל ב-{units.length} {plural}. בוחרים {grp ? 'קבוצה' : 'כיתה'} ומתחילים למלא.{' '}
           {sameSecs
             ? <>בכל תיק מופיעים רק הפרקים שלך: <b>{secList(s.unitSecs(units[0]))}</b>.</>
             : <>בכל תיק מופיעים רק הפרקים שבאחריותך, והם תלויים בתפקיד שלך בכיתה: בכיתת החינוך כל פרקי המחנך/ת, ובכיתות שבהן את/ה מלמד/ת רק פרקי המורה המקצועי.</>}
@@ -82,7 +82,7 @@ export function HomeView() {
         <div className="card stack">
           <div className="spread"><b>ההתקדמות שלך בכל ה{plural}</b><span className="num muted">{all.done} מתוך {all.total} פרקים</span></div>
           <Bar pct={pctOf(all.done, all.total)} />
-          <p className="small muted"><span className="num">{all.complete}</span> מתוך {all.n} תיקים הושלמו · רשימות התלמידים עודכנו ממשוב ב-02.11.2026</p>
+          <p className="small muted"><span className="num">{all.complete}</span> מתוך {all.n} תיקים הושלמו · מופיעים רק תלמידים שברשימת תיקי הסמ״ל</p>
         </div>
         <DeadlineCard />
       </div>
@@ -124,13 +124,22 @@ function UnitCard({ u, showSecs, home }: { u: Unit; showSecs: boolean; home?: bo
     <div className={`card unit${home ? ' home' : ''}`}>
       <div className="spread">
         <h3 className="unit-name">{u.label}</h3>
-        {left ? <span className="chip partial">{left} טרם הושלמו</span> : <span className="chip done">הכול הושלם</span>}
+        {!st.n ? <span className="chip empty">אין תיקים</span> : left ? <span className="chip partial">{left} טרם הושלמו</span> : <span className="chip done">הכול הושלם</span>}
       </div>
-      <p className="small muted">{u.group ? <>תלמידים מ{per.map(([c, n], k) => <span key={c}>{k ? ', ' : ''}{c} (<span className="num">{n}</span>)</span>)}</> : u.sub} · <span className="num">{st.n}</span> תלמידים</p>
+      <p className="small muted">{u.group ? <>תלמידים מ{per.map(([c, n], k) => <span key={c}>{k ? ', ' : ''}{c} (<span className="num">{n}</span>)</span>)}</> : u.sub} · <span className="num">{st.n}</span> תיקי סמ״ל</p>
       {showSecs && <p className="small"><span className="chip mashov">{u.as ?? 'מחנך/ת'}</span> {u.as ? <>הפרקים שלך כאן: {secList(s.unitSecs(u))}</> : <>כל פרקי המחנך/ת{u.also && <> ו{u.also}</>} (<span className="num">{s.unitSecs(u).length}</span>)</>}</p>}
-      <Bar pct={pctOf(st.done, st.total)} />
-      <p className="small muted num">{st.done} מתוך {st.total} פרקים מולאו</p>
-      <button className="btn primary" onClick={() => s.openUnit(u.key)}>לרשימת התלמידים ←</button>
+      {st.n ? (
+        <>
+          <Bar pct={pctOf(st.done, st.total)} />
+          <p className="small muted num">{st.done} מתוך {st.total} פרקים מולאו</p>
+          <button className="btn primary" onClick={() => s.openUnit(u.key)}>לרשימת התלמידים ←</button>
+        </>
+      ) : (
+        <>
+          <p className="small muted">עוד אין תלמידים מהכיתה הזו ברשימת תיקי הסמ״ל, אז אין כאן מה למלא.</p>
+          {u.cls && s.listClasses().includes(u.cls) && <button className="btn" onClick={() => s.go('semel', { cls: u.cls, q: '' })}>הוספת תלמידים לרשימה</button>}
+        </>
+      )}
     </div>
   );
 }
@@ -151,6 +160,9 @@ export function UnitView() {
   if (s.ui.q) list = list.filter((x) => `${x.first} ${x.last}`.includes(s.ui.q));
 
   const tabs: [typeof s.ui.filter, string][] = [['all', 'כל התלמידים'], ['todo', 'טרם הושלמו'], ['done', 'הושלמו']];
+  // a homeroom teacher adds students of her class; the coordinators add in every class
+  const canAdd = !!u.cls && s.listClasses().includes(u.cls);
+  const addBtn = canAdd && <button className="btn" onClick={() => s.go('semel', { cls: u.cls, q: '' })}>הוספת תלמידים לרשימה</button>;
 
   return (
     <div className="stack" style={{ gap: '1.5rem' }}>
@@ -163,20 +175,33 @@ export function UnitView() {
         <h1>{multi ? u.label : `שלום, ${s.role.first}`}</h1>
         <p className="muted">
           {multi
-            ? <>{u.sub} · <span className="num">{st.n}</span> תלמידים{u.as && <> · כאן את/ה {u.as}, ובכל תיק מופיעים רק: <b>{secList(s.unitSecs(u))}</b></>}{u.also && <> · כאן את/ה גם המורה ל{u.also}</>}</>
-            : `אלה התלמידים בכיתת החינוך שלך, ${u.label}. בכל תיק מופיעים רק הפרקים שבאחריותך.`}
+            ? <>{u.sub} · <span className="num">{st.n}</span> תיקי סמ״ל{u.as && <> · כאן את/ה {u.as}, ובכל תיק מופיעים רק: <b>{secList(s.unitSecs(u))}</b></>}{u.also && <> · כאן את/ה גם המורה ל{u.also}</>}</>
+            : `אלה התלמידים מכיתת החינוך שלך, ${u.label}, שנפתח להם תיק סמ״ל. בכל תיק מופיעים רק הפרקים שבאחריותך.`}
         </p>
       </div>
       {!multi && <ResumeCard />}
+      {!u.ids.length ? (
+        <div className="card stack">
+          <b>עוד אין תלמידים מ{u.label} ברשימת תיקי הסמ״ל</b>
+          <p className="muted">
+            תיק סמ״ל נפתח רק לתלמידים שברשימה.{' '}
+            {canAdd
+              ? 'מסמנים את התלמידים שצריכים תיק, והם יופיעו כאן ואצל כל המורים שלהם.'
+              : 'כשהמחנך/ת, הרכזת, היועצת או המת״לית יוסיפו תלמידים לרשימה, הם יופיעו כאן.'}
+          </p>
+          {addBtn && <div>{addBtn}</div>}
+        </div>
+      ) : <>
       <div className="hero-row">
         <div className="card stack">
           <div className="spread"><b>{multi ? `ההתקדמות ב${u.label}` : 'ההתקדמות שלך'}</b><span className="num muted">{st.done} מתוך {st.total} פרקים</span></div>
           <Bar pct={pctOf(st.done, st.total)} />
-          <p className="small muted"><span className="num">{st.complete}</span> מתוך {st.n} תיקים הושלמו · רשימת התלמידים עודכנה ממשוב ב-02.11.2026</p>
+          <p className="small muted"><span className="num">{st.complete}</span> מתוך {st.n} תיקים הושלמו · מופיעים רק תלמידים שברשימת תיקי הסמ״ל</p>
           <div className="row">
             <button className="btn primary" onClick={() => s.go('bulk')}>מילוי מהיר ל{cls ? `תלמידי ${cls} בקבוצה` : u.group ? 'כל הקבוצה' : 'כל הכיתה'}</button>
             <span className="small muted">היגד אחד, כל התלמידים בבת אחת</span>
           </div>
+          {addBtn && <div className="row">{addBtn}<span className="small muted">סימון תלמידים נוספים מהכיתה שצריכים תיק</span></div>}
         </div>
         <DeadlineCard />
       </div>
@@ -208,6 +233,7 @@ export function UnitView() {
       ) : (
         <div className="students">{list.map((x) => <StudentRow key={x.i} st={x} showCls={false} />)}</div>
       )}
+      </>}
     </div>
   );
 }

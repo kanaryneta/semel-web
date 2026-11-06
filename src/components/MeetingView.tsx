@@ -11,7 +11,7 @@ const DISCUSS = 3;
 export function MeetingView() {
   const s = useStore();
   const u = s.curUnit();
-  const cls = STUDENTS[u.ids[0]].cls;
+  const cls = u.cls!;
   const rows = u.ids
     .map((i) => {
       const r = s.rec(i);
@@ -34,7 +34,7 @@ export function MeetingView() {
         <div className="stack" style={{ gap: '.4rem' }}>
           <h1>ישיבה פדגוגית · {u.label}</h1>
           <p className="muted">
-            מחנך/ת: {HOMEROOM[cls]} · <span className="num">{u.ids.length}</span> תלמידים ·{' '}
+            מחנך/ת: {HOMEROOM[cls]} · <span className="num">{u.ids.length}</span> תלמידים עם תיק סמ״ל ·{' '}
             <b className="num">{toDiscuss}</b> לדיון ({DISCUSS} היגדים ומעלה בדירוג 1–2). הם מופיעים ראשונים.
           </p>
         </div>

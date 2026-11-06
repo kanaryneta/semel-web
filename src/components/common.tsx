@@ -136,3 +136,28 @@ export function SaveStatus() {
   if (s.saveOk === false) return <span className="saved fail">⚠ השינויים האחרונים לא נשמרו בדפדפן</span>;
   return <span className="saved">✓ נשמר אוטומטית</span>;
 }
+
+/**
+ * Asks before a change. Opens as a modal (Esc or a click outside closes it); the focus starts on "ביטול",
+ * so pressing Enter by habit doesn't confirm.
+ */
+export function ConfirmDialog({ title, children, yes, danger, onYes, onClose }: {
+  title: string; children: ReactNode; yes: string; danger?: boolean; onYes: () => void; onClose: () => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => { const d = ref.current; if (d && !d.open) d.showModal(); }, []);
+  const close = () => ref.current?.close();
+  return (
+    <dialog ref={ref} className="confirm" aria-labelledby="confirm-title" onClose={onClose}
+      onClick={(e) => { if (e.target === ref.current) close(); }}>
+      <div>
+        <h2 id="confirm-title">{title}</h2>
+        {children}
+        <div className="row">
+          <button className={`btn ${danger ? 'danger solid' : 'primary'}`} onClick={() => { onYes(); close(); }}>{yes}</button>
+          <button className="btn quiet" autoFocus onClick={close}>ביטול</button>
+        </div>
+      </div>
+    </dialog>
+  );
+}

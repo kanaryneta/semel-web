@@ -10,7 +10,7 @@ export type SectionKind = 'rating' | 'form' | 'hobbies' | 'opening' | 'strengths
 
 export type RoleKey = 'mechanech' | 'english' | 'matal' | 'yoetzet' | 'rakezet';
 export type Status = 'done' | 'partial' | 'empty' | 'skipped';
-export type View = 'home' | 'unit' | 'student' | 'bulk' | 'dashboard' | 'print' | 'staff' | 'meeting';
+export type View = 'home' | 'unit' | 'student' | 'bulk' | 'dashboard' | 'print' | 'staff' | 'meeting' | 'semel';
 
 export interface Scale {
   note: string;
@@ -138,6 +138,8 @@ export interface Unit {
   label: string;
   sub: string;
   ids: number[];
+  /** the class, for a class (not a mixed group) */
+  cls?: string;
   /** the grade (שכבה) the class or group belongs to, e.g. "ח׳" */
   grade: string;
   /** an ability group that mixes classes */
@@ -148,4 +150,14 @@ export interface Unit {
   also?: string;
   /** what the teacher is in this class, when it isn't their role (e.g. "מורה למתמטיקה") */
   as?: string;
+}
+
+/** A student on the Semel list: only these students get a file. */
+export interface SemelEntry {
+  sid: number;
+  /** who added the student (a person's name) */
+  by: string;
+  date: string;
+  /** a homeroom teacher asked to take the student off; waits for the coordinator */
+  drop?: { by: string; date: string };
 }

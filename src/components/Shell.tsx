@@ -6,6 +6,7 @@ import { HomeView, UnitView } from './Home';
 import { MeetingView } from './MeetingView';
 import { StaffView } from './StaffView';
 import { PrintView } from './PrintView';
+import { SemelView } from './SemelView';
 import { StudentView } from './StudentView';
 
 const SCALE_OPTS: [number, string][] = [[1, 'א'], [1.12, 'א+'], [1.25, 'א++']];
@@ -14,13 +15,15 @@ const SCALE_OPTS: [number, string][] = [[1, 'א'], [1.12, 'א+'], [1.25, 'א++']
 export function Shell() {
   const s = useStore();
   const R = s.role;
-  type Tab = 'home' | 'dashboard' | 'staff';
+  type Tab = 'home' | 'dashboard' | 'staff' | 'semel';
   // the grade coordinator fills nothing: her screens are the overview and the staff assignments
   const nav: [Tab, string][] = s.fills ? [['home', s.homeLabel()]] : [['staff', 'שיבוץ צוות']];
   if (R.dashboard) nav.unshift(['dashboard', 'תמונת מצב שכבתית']);
-  const cur: Tab = s.ui.view === 'staff' ? 'staff' : s.ui.view === 'dashboard' || !s.fills ? 'dashboard' : 'home';
+  // whoever can add students to the Semel list (an English teacher only fills)
+  if (s.listClasses().length) nav.push(['semel', 'רשימת תיקי סמ״ל']);
+  const cur: Tab = s.ui.view === 'staff' || s.ui.view === 'semel' ? s.ui.view : s.ui.view === 'dashboard' || !s.fills ? 'dashboard' : 'home';
   const View = {
-    home: HomeView, unit: UnitView, student: StudentView, bulk: BulkView, dashboard: Dashboard, print: PrintView, staff: StaffView, meeting: MeetingView,
+    home: HomeView, unit: UnitView, student: StudentView, bulk: BulkView, dashboard: Dashboard, print: PrintView, staff: StaffView, meeting: MeetingView, semel: SemelView,
   }[s.ui.view];
 
   return (

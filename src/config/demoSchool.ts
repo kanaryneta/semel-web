@@ -2,7 +2,7 @@
  * Invented school data for the demo: teachers, classes, groups and students.
  * In the real system this comes from Mashov and the school's admin screen.
  */
-import type { Role, RoleKey, SectionKey, Student, Unit } from '../types';
+import type { Role, RoleKey, SectionKey, SemelEntry, Student, Unit } from '../types';
 import { makeId, rng } from '../lib/util';
 
 export const ROLES: Record<RoleKey, Role> = {
@@ -35,6 +35,8 @@ export const roleById = (id: string) => ROLE_ORDER.find((k) => ROLES[k].id === i
 export const CLASSES = ['ח׳1', 'ח׳2', 'ח׳3', 'ח׳4'];
 /** "ח׳2" → "ח׳" */
 export const gradeOf = (cls: string) => cls.replace(/\d+$/, '');
+/** The demo homeroom teacher's own class. */
+export const HOME_CLASS = 'ח׳3';
 export const HOMEROOM: Record<string, string> = {
   'ח׳1': 'יעל שושן', 'ח׳2': 'אורי בן דוד', 'ח׳3': 'רונית לוי', 'ח׳4': 'מורן אלקיים', 'ז׳3': 'גלית אשכנזי', 'ט׳1': 'שי נחמיאס',
 };
@@ -91,7 +93,7 @@ export const STUDENTS: Student[] = NAMES.map(([first, last], i) => {
 export const idsOf = (f: (s: Student) => boolean) => STUDENTS.filter(f).map((s) => s.i);
 export const inGrade = (s: Student) => CLASSES.includes(s.cls);
 export const GRADE_STUDENTS = STUDENTS.filter(inGrade);
-const classUnit = (c: string): Unit => ({ key: 'c' + c, label: `כיתה ${c}`, sub: `מחנך/ת: ${HOMEROOM[c]}`, ids: idsOf((s) => s.cls === c), grade: gradeOf(c), group: false });
+const classUnit = (c: string): Unit => ({ key: 'c' + c, label: `כיתה ${c}`, sub: `מחנך/ת: ${HOMEROOM[c]}`, ids: idsOf((s) => s.cls === c), cls: c, grade: gradeOf(c), group: false });
 const MIXED = `תלמידים מכיתות ${CLASSES.join(', ')}`;
 
 /* ---- subject teachers: who teaches what in which class. The grade coordinator edits this. ---- */
@@ -123,7 +125,7 @@ export function unitsFor(rk: RoleKey, assign: Assignment[]): Unit[] {
   switch (rk) {
     case 'mechanech': {
       // the homeroom class comes first; in the other classes she is only a subject teacher
-      const HOME = 'ח׳3';
+      const HOME = HOME_CLASS;
       const mine = assign.filter((a) => a.who === ROLES.mechanech.name)
         .sort((x, y) => x.cls.localeCompare(y.cls) || HAT_ORDER.indexOf(x.hat) - HAT_ORDER.indexOf(y.hat));
       // a subject she teaches in her own homeroom class joins that class's card instead of a second one
@@ -149,3 +151,21 @@ export function unitsFor(rk: RoleKey, assign: Assignment[]): Unit[] {
 
 /** Each teacher's own page-5 options, seen only by that teacher. */
 export const SEED_MY_TAGS: Partial<Record<RoleKey, string[]>> = { mechanech: ['רובוטיקה', 'שחייה'] };
+
+/**
+ * Who can put students on the Semel list. A homeroom teacher adds students of her own class;
+ * the coordinator, the learning-disabilities coordinator and the counsellor add in every class of the grade,
+ * and only they can take a student off the list.
+ */
+export const LIST_MANAGERS: RoleKey[] = ['rakezet', 'matal', 'yoetzet'];
+
+/** The students who start on the list in the demo: a few per class, among them everyone the demo already has work on. */
+export const SEED_SEMEL: SemelEntry[] = [
+  // רונית asked to take תמר off the list; it waits for the coordinator
+  ...[0, 1, 3, 4, 8].map((sid): SemelEntry => ({ sid, by: 'רונית לוי', date: '2026-09-15', ...(sid === 4 && { drop: { by: 'רונית לוי', date: '2026-11-04' } }) })),
+  ...[10, 11, 15].map((sid) => ({ sid, by: HOMEROOM['ח׳1'], date: '2026-09-16' })),
+  ...[20, 22, 26].map((sid) => ({ sid, by: HOMEROOM['ח׳2'], date: '2026-09-16' })),
+  ...[47, 50, 53].map((sid) => ({ sid, by: ROLES.rakezet.name, date: '2026-09-20' })),
+  ...[30, 31, 34].map((sid) => ({ sid, by: HOMEROOM['ז׳3'], date: '2026-09-17' })),
+  ...[39, 42].map((sid) => ({ sid, by: HOMEROOM['ט׳1'], date: '2026-09-17' })),
+];
