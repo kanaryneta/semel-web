@@ -171,14 +171,6 @@ export function StudentView() {
           </div>
         </section>
       </div>
-      {/* phone: the next page is always one tap away, wherever the teacher scrolled to */}
-      <div className="mobile-next">
-        <button className="burger-btn" onClick={() => setMenu(true)} aria-label="פרקי התיק" aria-haspopup="dialog"><Burger /></button>
-        <span className="small"><b>{SECTIONS[sec].title}</b><span className="muted num"> · {flow.indexOf(sec) + 1}/{flow.length}</span></span>
-        {next
-          ? <button className="btn primary sm" onClick={() => go(next)}>לפרק הבא ←</button>
-          : <button className="btn primary sm" onClick={() => s.openStudent(nextSid)}>ל{STUDENTS[nextSid].first} ←</button>}
-      </div>
       {menu && (
         <Drawer onClose={() => setMenu(false)} title={`${st.first} ${st.last}`} sub={`${p.done} / ${p.total} פרקים למילוי עכשיו`}>
           <nav className="snav" aria-label="פרקי התיק">{list}</nav>
