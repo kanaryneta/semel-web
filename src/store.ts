@@ -310,15 +310,6 @@ class Store {
     this.toast('נמחק.');
   }
   setNone(sid: number, sec: ListSectionKey, on: boolean) { this.update(() => { const r = this.rec(sid); if (on) r.none[sec] = true; else delete r.none[sec]; }); }
-  /** A group intervention: the same entry for other students, without this student's own results. */
-  copyEntry(sid: number, sec: ListSectionKey, id: string, to: number[]) {
-    const e = this.entry(sid, sec, id);
-    if (!e || !to.length) return;
-    const own = LISTS[sec].own ?? [];
-    const v = Object.fromEntries(Object.entries(e.v).filter(([k]) => !own.includes(k)));
-    to.forEach((t) => this.addEntry(t, sec, v));
-    this.toast(`ההתערבות נוספה גם ל${to.map((t) => STUDENTS[t].first).join(', ')}. התוצאות של כל תלמיד/ה ממולאות בתיק שלו/ה.`);
-  }
 
   /* ---- page 5: hobbies and conversations ---- */
   setHobbyText(sid: number, v: string) { this.update(() => { this.rec(sid).form.hobbies.text = v; }); }

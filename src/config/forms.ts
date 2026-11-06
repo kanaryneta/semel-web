@@ -366,8 +366,7 @@ export const LISTS: Record<ListSectionKey, ListDef> = {
   },
 
   interventions: {
-    add: 'הוספת התערבות', copy: true, dateKey: 'start',
-    own: ['r1', 'r1_o', 'r1rec', 'r2', 'r2_o', 'r2rec'],
+    add: 'הוספת התערבות', dateKey: 'start',
     title: (v) => [v.kind === IN_CLASS ? 'התערבות בכיתה' : v.kind ? 'התערבות פרטנית / קבוצתית' : 'התערבות',
       parts(v.area).map((a) => (a === 'אחר' ? v.area_o : a)).filter(Boolean).join(', '),
       v.start && `מ-${fmtDate(v.start)}`].filter(Boolean).join(' · '),

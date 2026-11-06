@@ -156,10 +156,6 @@ export interface ListDef {
   title: (v: FormValues) => string;
   /** a tick that says there is nothing to log (e.g. no known diagnosis) */
   none?: string;
-  /** the same entry can be added to other students (a group intervention) */
-  copy?: boolean;
-  /** keys left out when copying (each student's own results) */
-  own?: string[];
   /** a new entry starts with today's date in this key */
   dateKey?: string;
   /** what the file asks to have among the entries (e.g. two tests with the teacher's comments) */

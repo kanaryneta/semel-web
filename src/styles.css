@@ -276,8 +276,6 @@ details.more[open] summary{margin-bottom:.4rem}
 .needs li{display:flex;gap:.6rem;align-items:center;color:var(--muted);font-weight:600}
 .needs li span{width:1.4rem;text-align:center;font-weight:800}
 .needs li.ok{color:var(--ok)}
-.copyto{border:1px dashed var(--line);border-radius:10px;padding:.6rem .9rem}
-.copyto summary{cursor:pointer;font-weight:700;color:var(--accent);min-height:2.2rem;display:flex;align-items:center}
 .snav-part{display:flex;flex-direction:column;gap:.3rem}
 .snav .snav-group{font-weight:800}
 .snav .snav-group .chev{color:var(--muted);font-size:.95rem}

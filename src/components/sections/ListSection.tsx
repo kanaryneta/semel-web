@@ -11,7 +11,7 @@ import { Fields, MissingBar } from './Fields';
 
 const INTRO: Record<ListSectionKey, { title: string; text: string }> = {
   diagnoses: { title: 'להשלמה ע״י יועצ/ת או פסיכולוג/ית.', text: 'הפרק גלוי רק ליועצת, לפסיכולוג/ית ולמחנך/ת. כל אבחון נרשם בנפרד. אם לא ידוע על אבחון, מסמנים זאת והעמוד נסגר.' },
-  interventions: { title: 'כל התערבות נרשמת פעם אחת, ובסוף התקופה מוסיפים לה את התוצאות.', text: 'התערבות בכיתה (מחנך/ת, מורה מקצועי) או בשיעור, פרטנית או קבוצתית (מת״לית, יועצת, מורה פרטנית ועוד). התערבות קבוצתית? אחרי שממלאים אותה כאן, מוסיפים אותה לשאר התלמידים בקבוצה בלחיצה אחת.' },
+  interventions: { title: 'כל התערבות נרשמת פעם אחת, ובסוף התקופה מוסיפים לה את התוצאות.', text: 'התערבות בכיתה (מחנך/ת, מורה מקצועי) או בשיעור, פרטנית או קבוצתית (מת״לית, יועצת, מורה פרטנית ועוד).' },
   discussions: { title: 'לא חובה.', text: 'ישיבות פדגוגיות, ימי הורים ושיחות עם התלמיד/ה, ההורים והצוות, מעבר לשיחות שבעמוד 5.' },
   files: { title: 'עדויות שמחזקות את המידע בתיק.', text: 'בטלפון אפשר לצלם מבחן או דף עבודה ישירות מכאן.' },
 };
@@ -73,7 +73,6 @@ export function ListSection({ sid, sec }: { sid: number; sec: ListSectionKey }) 
                     <Fields defs={L.fields} vals={e.v} st={st} r={r} sid={sid} idp={idp}
                       set={(k, v) => s.setEntry(sid, sec, e.id, k, v)} setMany={(v) => s.setEntryFields(sid, sec, e.id, v)} />
                     <MissingBar defs={L.fields} vals={e.v} st={st} idp={idp} />
-                    {L.copy && <CopyTo sid={sid} sec={sec} id={e.id} />}
                     <div className="spread">
                       <button className="btn primary" onClick={() => setOpen(null)}>סגירה</button>
                       <button className="btn sm danger" onClick={() => setDel(e.id)}>מחיקה</button>
@@ -94,32 +93,5 @@ export function ListSection({ sid, sec }: { sid: number; sec: ListSectionKey }) 
         </ConfirmDialog>
       )}
     </>
-  );
-}
-
-/** A group intervention: add the same entry to other students in the class or group. */
-function CopyTo({ sid, sec, id }: { sid: number; sec: ListSectionKey; id: string }) {
-  const s = useStore();
-  const [pick, setPick] = useState<number[]>([]);
-  const others = s.curUnit().ids.filter((i) => i !== sid);
-  if (!others.length) return null;
-  const toggle = (i: number) => setPick((p) => (p.includes(i) ? p.filter((x) => x !== i) : [...p, i]));
-  return (
-    <details className="copyto">
-      <summary>התערבות קבוצתית? הוספה גם לתלמידים נוספים</summary>
-      <div className="stack" style={{ gap: '.6rem', paddingTop: '.6rem' }}>
-        <p className="small muted">הפרטים יועתקו לתיק של כל תלמיד/ה שסימנת. את התוצאות ממלאים לכל אחד/ת בנפרד.</p>
-        <div className="tags" role="group" aria-label="תלמידים להוספה">
-          {others.map((i) => (
-            <button key={i} className="tag" aria-pressed={pick.includes(i)} onClick={() => toggle(i)}>
-              {pick.includes(i) && <span aria-hidden="true">✓</span>}{STUDENTS[i].first} {STUDENTS[i].last}
-            </button>
-          ))}
-        </div>
-        <div><button className="btn sm" disabled={!pick.length} onClick={() => { s.copyEntry(sid, sec, id, pick); setPick([]); }}>
-          {!pick.length ? 'מסמנים תלמידים' : pick.length === 1 ? `הוספה ל${STUDENTS[pick[0]].first}` : `הוספה ל-${pick.length} תלמידים`}
-        </button></div>
-      </div>
-    </details>
   );
 }
