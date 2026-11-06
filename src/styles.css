@@ -288,6 +288,20 @@ details.more[open] summary{margin-bottom:.4rem}
 .snav .snav-fold{display:flex;align-items:center;gap:.6rem;width:100%;text-align:start;min-height:2.8rem;padding:.4rem .7rem;border:1px dashed var(--line);border-radius:9px;background:none;cursor:pointer;color:var(--muted);font-weight:600;font-size:.92rem}
 .snav .snav-fold:hover{background:var(--surface);color:var(--ink)}
 .mobile-next{display:none}
+.pagebar{display:none;align-items:center;gap:.8rem;width:100%;min-height:3.6rem;padding:.55rem .9rem;border:2px solid var(--accent);border-radius:12px;background:var(--surface);color:var(--ink);text-align:start;cursor:pointer}
+.pagebar-text{display:flex;flex-direction:column;flex:1;min-width:0}
+.pagebar-text b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.burger{flex:none;color:var(--accent)}
+.burger-btn{flex:none;display:inline-grid;place-items:center;width:2.6rem;height:2.6rem;border:1px solid var(--line);border-radius:8px;background:var(--surface);cursor:pointer;padding:0}
+.drawer{margin:0;padding:0;border:none;inset-block:0;inset-inline-start:0;inset-inline-end:auto;height:100dvh;max-height:none;width:min(23rem,88vw);max-width:none;background:var(--bg);color:var(--ink);box-shadow:0 0 40px rgba(0,0,0,.3)}
+.drawer::backdrop{background:rgba(10,25,30,.45)}
+.drawer-in{display:flex;flex-direction:column;gap:.75rem;min-height:100%;padding:calc(.9rem + env(safe-area-inset-top,0px)) .9rem calc(1.2rem + env(safe-area-inset-bottom,0px))}
+.drawer-head{display:flex;align-items:center;justify-content:space-between;gap:.75rem;padding-bottom:.6rem;border-bottom:1px solid var(--line)}
+.drawer .snav{position:static}
+@media (prefers-reduced-motion:no-preference){
+  .drawer[open]{animation:drawer-in .22s ease-out}
+  @keyframes drawer-in{from{transform:translateX(100%)}to{transform:none}}
+}
 
 /* Bulk */
 .domchips{display:flex;flex-wrap:wrap;gap:.45rem}
@@ -329,17 +343,12 @@ table.tbl{width:100%;border-collapse:collapse;min-width:34rem}
 
 @media (max-width:900px){
   .sgrid{grid-template-columns:minmax(0,1fr)}
-  .snav{position:static;flex-direction:row;overflow-x:auto;padding-bottom:.4rem;gap:.4rem}
-  .snav button{width:auto;flex:none;border-color:var(--line);background:var(--surface)}
-  .snav .snav-fold{width:auto;flex:none;white-space:nowrap}
-  /* on a phone the parts and their pages share the one sideways-scrolling row */
-  .snav-part,.snav-items{display:contents}
-  .snav .snav-group{width:auto;flex:none;white-space:nowrap;border-style:dashed}
-  .snav .snav-group .pg{display:inline}
-  .snav .pg,.snav-title{display:none}
+  /* the page list moves into a drawer, opened from the bar above the page and the ☰ at the bottom */
+  .snav.side{display:none}
+  .pagebar{display:flex}
   /* the next page is always one tap away, at the bottom of the screen */
   .mobile-next{display:flex;position:sticky;bottom:calc(.5rem + env(safe-area-inset-bottom,0px));z-index:4;align-items:center;justify-content:space-between;gap:.75rem;padding:.5rem .6rem .5rem .9rem;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px -12px rgba(0,0,0,.35)}
-  .mobile-next>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .mobile-next>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .mobile-next .btn{flex:none}
   .sec-card .sec-foot{padding-bottom:.25rem}
   .hero-row{grid-template-columns:minmax(0,1fr)}

@@ -62,16 +62,14 @@ export function StudentView() {
   const nextSid = ids[(ids.indexOf(sid) + 1) % ids.length];
   const go = (x: SectionKey) => s.go('student', { sec: x });
 
-  // on a phone the page list scrolls sideways: keep the current page in view
-  const navRef = useRef<HTMLElement>(null);
-  useEffect(() => {
-    navRef.current?.querySelector<HTMLElement>('[aria-current="true"]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
-  }, [sec]);
+  // on a phone the page list lives in a side drawer, opened from the ☰ buttons
+  const [menu, setMenu] = useState(false);
+  const pick = (x: SectionKey) => { setMenu(false); go(x); };
 
   const navBtn = (x: SectionKey) => {
     const ss = s.secState(sid, x);
     return (
-      <button key={x} aria-current={sec === x ? 'true' : undefined} onClick={() => go(x)}>
+      <button key={x} aria-current={sec === x ? 'true' : undefined} onClick={() => pick(x)}>
         <span className={`dot ${ss}`} aria-label={STATUS_LABEL[ss]}>{DOT[ss]}</span>
         <span>{SECTIONS[x].title}</span>{SECTIONS[x].page && <span className="pg">עמ׳ {SECTIONS[x].page}</span>}
       </button>
@@ -122,6 +120,14 @@ export function StudentView() {
     return out;
   };
 
+  const list = (
+    <>
+      <div className="snav-title">למילוי עכשיו</div>
+      {nowNav()}
+      {rest.length > 0 && part(LATER.key, LATER.title, rest)}
+    </>
+  );
+
   return (
     <div className="stack" style={{ gap: '1.25rem' }}>
       <Crumbs last={`${st.first} ${st.last}`} />
@@ -144,11 +150,16 @@ export function StudentView() {
         </div>
       </div>
       <div className="sgrid">
-        <nav className="snav" aria-label="פרקי התיק" ref={navRef}>
-          <div className="snav-title">למילוי עכשיו</div>
-          {nowNav()}
-          {rest.length > 0 && part(LATER.key, LATER.title, rest)}
-        </nav>
+        <nav className="snav side" aria-label="פרקי התיק">{list}</nav>
+        {/* phone: the current page, and the button that opens the list */}
+        <button className="pagebar" onClick={() => setMenu(true)} aria-haspopup="dialog">
+          <Burger />
+          <span className="pagebar-text">
+            <span className="small muted">פרקי התיק · <span className="num">{p.done}/{p.total}</span> למילוי עכשיו</span>
+            <b>{SECTIONS[sec].title}</b>
+          </span>
+          <span className="chev" aria-hidden="true">▾</span>
+        </button>
         <section className="card stack sec-card" style={{ gap: '1.25rem' }} aria-label={SECTIONS[sec].title}>
           <SectionBody key={`${sid}-${sec}`} sid={sid} sec={sec} />
           <div className="sec-foot">
@@ -162,11 +173,46 @@ export function StudentView() {
       </div>
       {/* phone: the next page is always one tap away, wherever the teacher scrolled to */}
       <div className="mobile-next">
+        <button className="burger-btn" onClick={() => setMenu(true)} aria-label="פרקי התיק" aria-haspopup="dialog"><Burger /></button>
         <span className="small"><b>{SECTIONS[sec].title}</b><span className="muted num"> · {flow.indexOf(sec) + 1}/{flow.length}</span></span>
         {next
           ? <button className="btn primary sm" onClick={() => go(next)}>לפרק הבא ←</button>
           : <button className="btn primary sm" onClick={() => s.openStudent(nextSid)}>ל{STUDENTS[nextSid].first} ←</button>}
       </div>
+      {menu && (
+        <Drawer onClose={() => setMenu(false)} title={`${st.first} ${st.last}`} sub={`${p.done} / ${p.total} פרקים למילוי עכשיו`}>
+          <nav className="snav" aria-label="פרקי התיק">{list}</nav>
+        </Drawer>
+      )}
     </div>
+  );
+}
+
+/** Three lines: the menu icon. */
+const Burger = () => (
+  <svg className="burger" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+    <path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+  </svg>
+);
+
+/** A panel that slides in from the side (a modal: Esc or a tap outside closes it). */
+function Drawer({ title, sub, onClose, children }: { title: string; sub: string; onClose: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const d = ref.current;
+    if (d && !d.open) d.showModal();
+    d?.querySelector<HTMLElement>('[aria-current="true"]')?.scrollIntoView({ block: 'center' });
+  }, []);
+  return (
+    <dialog ref={ref} className="drawer" aria-label="פרקי התיק" onClose={onClose}
+      onClick={(e) => { if (e.target === ref.current) ref.current?.close(); }}>
+      <div className="drawer-in">
+        <div className="drawer-head">
+          <div className="stack" style={{ gap: '.1rem' }}><b>{title}</b><span className="small muted">{sub}</span></div>
+          <button className="btn sm quiet" onClick={() => ref.current?.close()} aria-label="סגירה">✕</button>
+        </div>
+        {children}
+      </div>
+    </dialog>
   );
 }
