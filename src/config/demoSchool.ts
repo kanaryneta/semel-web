@@ -8,19 +8,22 @@ import { makeId, rng } from '../lib/util';
 export const ROLES: Record<RoleKey, Role> = {
   mechanech: {
     name: 'רונית לוי', first: 'רונית', title: 'מחנכת ח׳3 ומורה למתמטיקה', short: 'מחנכת', id: makeId('31278454'), phone: '4521',
-    sections: ['personal', 'hobbies', 'opening', 'listen', 'oral', 'attention', 'motivation', 'emotional', 'social', 'behavior', 'strengths'],
+    sections: [
+      'personal', 'hobbies', 'development', 'opening', 'listen', 'oral', 'attention', 'motivation', 'emotional', 'social', 'behavior', 'strengths',
+      'interventions', 'discussions', 'files', 'teamEnd', 'midH',
+    ],
   },
   english: {
     name: 'דוד כהן', first: 'דוד', title: 'מורה לאנגלית', short: 'מורה לאנגלית', id: makeId('02233445'), phone: '7730',
     sections: ['attention', 'motivation', 'english'],
   },
   matal: {
-    name: 'מיכל אברהם', first: 'מיכל', title: 'מת״לית השכבה', short: 'מת״לית', id: makeId('20456781'), phone: '1189',
-    sections: ['tests', 'listen', 'oral', 'reading', 'writing'],
+    name: 'מיכל אברהם', first: 'מיכל', title: 'מת״לית חטיבת הביניים', short: 'מת״לית', id: makeId('20456781'), phone: '1189',
+    sections: ['tests', 'makav', 'listen', 'oral', 'reading', 'writing', 'interventions', 'discussions', 'files', 'midH', 'tzabamT'],
   },
   yoetzet: {
     name: 'שרה מזרחי', first: 'שרה', title: 'יועצת שכבת ח׳', short: 'יועצת', id: makeId('05567812'), phone: '3302',
-    sections: ['diagnoses', 'emotional'], dashboard: true,
+    sections: ['development', 'diagnoses', 'emotional', 'interventions', 'discussions'], dashboard: true,
   },
   // fills nothing herself: follows the grade's progress, assigns teachers, prepares the pedagogical meetings
   rakezet: {
@@ -97,21 +100,26 @@ const classUnit = (c: string): Unit => ({ key: 'c' + c, label: `כיתה ${c}`, 
 const MIXED = `תלמידים מכיתות ${CLASSES.join(', ')}`;
 
 /* ---- subject teachers: who teaches what in which class. The grade coordinator edits this. ---- */
-export type HatKey = 'math' | 'lashon';
+export type HatKey = 'math' | 'lashon' | 'ravmelel';
+/** Pages 10–14: the language teacher and the teacher of a text-heavy subject (תשפ"ו table, page 1). */
+const LANGUAGE_PAGES: SectionKey[] = ['listen', 'oral', 'reading', 'writing', 'attention', 'motivation'];
 export const HATS: Record<HatKey, { subject: string; as: string; sections: SectionKey[] }> = {
   math: { subject: 'מתמטיקה', as: 'מורה למתמטיקה', sections: ['attention', 'motivation', 'math'] },
-  // the file asks for a second teacher on the language pages: this is usually the one
-  lashon: { subject: 'לשון', as: 'מורה ללשון', sections: ['listen', 'oral', 'reading', 'writing'] },
+  // the file asks for a second teacher on the language pages: these are usually the ones
+  lashon: { subject: 'לשון', as: 'מורה ללשון', sections: LANGUAGE_PAGES },
+  ravmelel: { subject: 'מקצוע רב מלל', as: 'מורה למקצוע רב מלל', sections: LANGUAGE_PAGES },
 };
-export const HAT_ORDER: HatKey[] = ['math', 'lashon'];
+export const HAT_ORDER: HatKey[] = ['math', 'lashon', 'ravmelel'];
 export interface Assignment { cls: string; hat: HatKey; who: string }
 /** Teachers who don't log in to the demo, but can be assigned. */
-export const STAFF = ['רונית לוי', 'יעל שושן', 'אורי בן דוד', 'מורן אלקיים', 'אבי רז', 'נעמה פרידמן'];
+export const STAFF = ['רונית לוי', 'יעל שושן', 'אורי בן דוד', 'מורן אלקיים', 'אבי רז', 'נעמה פרידמן', 'עדי מור'];
 export const SEED_ASSIGN: Assignment[] = [
   // רונית teaches maths in ח׳1–ח׳3, her own homeroom class included, and in two classes outside the grade
   ...CLASSES.map((cls): Assignment => ({ cls, hat: 'math', who: cls === 'ח׳4' ? 'אבי רז' : 'רונית לוי' })),
   { cls: 'ז׳3', hat: 'math', who: 'רונית לוי' }, { cls: 'ט׳1', hat: 'math', who: 'רונית לוי' },
   ...CLASSES.map((cls): Assignment => ({ cls, hat: 'lashon', who: 'נעמה פרידמן' })),
+  // היסטוריה: a text-heavy subject; ח׳4 has nobody yet, so the coordinator sees the gap
+  ...CLASSES.filter((cls) => cls !== 'ח׳4').map((cls): Assignment => ({ cls, hat: 'ravmelel', who: 'עדי מור' })),
 ];
 
 /** A class the teacher teaches a subject in, without being its homeroom teacher. */
@@ -144,6 +152,9 @@ export function unitsFor(rk: RoleKey, assign: Assignment[]): Unit[] {
         { key: 'ga', label: 'אנגלית · הקבצה א׳', sub: MIXED, ids: idsOf((s) => inGrade(s) && s.eng === 'a'), grade: 'ח׳', group: true },
         { key: 'gb', label: 'אנגלית · הקבצה ב׳', sub: MIXED, ids: idsOf((s) => inGrade(s) && s.eng === 'b'), grade: 'ח׳', group: true },
       ];
+    // the learning-disabilities coordinator works with the whole middle school, so she also has ז׳ and ט׳
+    case 'matal':
+      return ['ז׳3', ...CLASSES, 'ט׳1'].map(classUnit);
     default:
       return CLASSES.map(classUnit);
   }

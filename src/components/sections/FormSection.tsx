@@ -1,81 +1,37 @@
-import type { FieldDef, FormSectionKey, FormValues, Student } from '../../types';
-import { FORM } from '../../config/tik';
+import type { FormSectionKey } from '../../types';
+import { FORM } from '../../config/forms';
 import { STUDENTS } from '../../config/demoSchool';
 import { useStore } from '../../store';
 import { SecHead } from './SecHead';
-import { Saves } from '../common';
+import { Fields, MissingBar } from './Fields';
 
-const INTRO: Partial<Record<FormSectionKey, { title: string; text: string; report?: boolean }>> = {
-  personal: { title: 'רוב הפרטים כבר כאן.', text: 'השדות הצהובים הגיעו ממשוב ואי אפשר לערוך אותם כאן. נשאר להשלים רק את השדות הלבנים.', report: true },
-  diagnoses: { title: 'להשלמה ע״י יועצת או פסיכולוג/ית.', text: 'הפרק הזה גלוי רק ליועצת, לפסיכולוג/ית ולמחנכת. מורים מקצועיים לא רואים אותו.' },
-  tests: { title: 'להשלמה ע״י מת״לית, מורת שילוב או מורה אל״ה.', text: 'בגרסה המלאה אפשר לייבא את ציוני עמי״ת לכל השכבה מקובץ אקסל אחד.' },
+const INTRO: Record<FormSectionKey, { title: string; text: string; report?: boolean }> = {
+  personal: { title: 'רוב הפרטים כבר כאן.', text: 'השדות הצהובים הגיעו ממשוב ואי אפשר לערוך אותם כאן. נשאר להשלים רק את השדות הלבנים, ורובם בלחיצה אחת.', report: true },
+  development: { title: 'להשלמה ע״י המחנך/ת בסיוע היועץ/ת או הפסיכולוג/ית.', text: 'מה שההורים מסרו. בכל שאלה אפשר לסמן ״לא ידוע״. העמוד גלוי רק למחנך/ת וליועץ/ת.' },
+  tests: { title: 'להשלמה ע״י מת״לית, מורת שילוב או מורה אל״ה, עד סוף נובמבר.', text: 'מבדקי המיפוי אינם חובה: ממלאים רק את מה שנערך. בגרסה המלאה אפשר לייבא את ציוני עמי״ת לכל השכבה מקובץ אקסל אחד.' },
+  makav: { title: 'להשלמה ע״י מת״לית או מורת שילוב.', text: 'אם התלמיד/ה לא נבדק/ה בערכה, מסמנים זאת והעמוד נסגר.' },
+  teamEnd: { title: 'ממלאים בישיבת הצוות הבין-מקצועי בסוף כיתה ז׳ ובסוף כיתה ח׳.', text: 'ליד כל תחום מופיעה הצעה מתוך הדירוגים שהמורים כבר מילאו, וכפתור אחד מקבל את כולן. אפשר להתחיל כבר עכשיו.' },
+  midH: { title: 'ישיבת הצוות באמצע כיתה ח׳, אחרי תעודות המחצית.', text: 'אם התפקוד דורג 1 או 2 במחוון, נפתח בסוף העמוד חלק ״החלטות צב״מ״ לתלמידים עם חשד ללקות למידה.' },
+  tzabamT: { title: 'למילוי ע״י המת״לית ברבעון הראשון של כיתה ט׳.', text: 'סיכום התהליך התלת-שנתי: מצב התלמיד/ה, ההחלטה על הפניה לאבחון וההתאמות המומלצות.' },
 };
-
-function Field({ sid, sec, f, vals, st }: { sid: number; sec: FormSectionKey; f: FieldDef; vals: FormValues; st: Student }) {
-  const s = useStore();
-  const id = `f-${sec}-${f.k}`;
-  const cls = f.wide || f.type === 'textarea' ? 'field wide' : 'field';
-  if (f.src) {
-    return (
-      <div className={cls}>
-        <span className="lbl">{f.l}</span>
-        <div className="ro"><span className="num">{f.src(st)}</span><small>ממשוב</small></div>
-      </div>
-    );
-  }
-  const v = vals[f.k!] ?? '';
-  const opt = !f.req && <span className="muted small"> (לא חובה)</span>;
-  if (f.type === 'choice') {
-    return (
-      <div className={cls}>
-        <span className="lbl" id={`${id}-l`}>{f.l}{opt}</span>
-        <div className="choices" role="group" aria-labelledby={`${id}-l`}>
-          {f.opts!.map((o) => (
-            <button key={o} className="opt" aria-pressed={v === o} onClick={() => s.toggleChoice(sid, sec, f.k!, o)}>{o}</button>
-          ))}
-        </div>
-      </div>
-    );
-  }
-  if (f.type === 'textarea') {
-    return (
-      <div className={cls}>
-        <label htmlFor={id}>{f.l}</label>
-        <Saves value={v}><textarea className="input" id={id} value={v} onChange={(e) => s.setField(sid, sec, f.k!, e.target.value)} /></Saves>
-      </div>
-    );
-  }
-  return (
-    <div className={cls}>
-      <label htmlFor={id}>{f.l}{opt}</label>
-      <Saves value={v}>
-        <input className="input" id={id} type={f.type === 'date' ? 'date' : 'text'} inputMode={f.type === 'number' ? 'numeric' : undefined}
-          value={v} onChange={(e) => s.setField(sid, sec, f.k!, e.target.value)} />
-      </Saves>
-    </div>
-  );
-}
 
 export function FormSection({ sid, sec }: { sid: number; sec: FormSectionKey }) {
   const s = useStore();
   const st = STUDENTS[sid];
-  const vals = s.rec(sid).form[sec];
-  const fields = FORM[sec].filter((f) => !f.show || f.show(vals));
+  const r = s.rec(sid);
+  const vals = r.form[sec];
   const intro = INTRO[sec];
+  const idp = `f-${sec}`;
   return (
     <>
       <SecHead sec={sec} />
-      {intro && (
-        <div className="note info">
-          <b>{intro.title}</b><p>{intro.text}</p>
-          {intro.report && <div><button className="btn sm quiet" onClick={() => s.toast('בגרסה האמיתית נפתח טופס קצר, והמזכירות מתקנת את הפרט במשוב.')}>פרט ממשוב לא נכון? דיווח למזכירות</button></div>}
-        </div>
-      )}
-      <div className="fgrid">
-        {fields.map((f, k) => f.g
-          ? <div className="fgroup" key={k}>{f.g}</div>
-          : <Field key={f.k} sid={sid} sec={sec} f={f} vals={vals} st={st} />)}
+      <div className="note info">
+        <b>{intro.title}</b><p>{intro.text}</p>
+        {intro.report && <div><button className="btn sm quiet" onClick={() => s.toast('בגרסה האמיתית נפתח טופס קצר, והמזכירות מתקנת את הפרט במשוב.')}>פרט ממשוב לא נכון? דיווח למזכירות</button></div>}
       </div>
+      <Fields defs={FORM[sec]} vals={vals} st={st} r={r} sid={sid} idp={idp}
+        set={(k, v) => s.setField(sid, sec, k, v)} setMany={(v) => s.setFields(sid, sec, v)} />
+      <MissingBar defs={FORM[sec]} vals={vals} st={st} idp={idp} done="כל שדות החובה בעמוד מולאו." />
     </>
   );
 }

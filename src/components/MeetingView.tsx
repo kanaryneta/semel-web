@@ -21,7 +21,7 @@ export function MeetingView() {
         strong: a.strong.map((x) => DOMAINS[x.d].title),
         weak: a.weak.map((x) => DOMAINS[x.d].title),
         // the homeroom teacher's part of the file
-        hr: studentProgress(r, 'mechanech', { person: HOMEROOM[cls] }),
+        hr: studentProgress(r, STUDENTS[i], 'mechanech', { person: HOMEROOM[cls] }),
       };
     })
     .sort((a, b) => b.low.n - a.low.n);

@@ -3,15 +3,16 @@
  * In the real system the files live on a server; only this module would change.
  */
 import { useSyncExternalStore } from 'react';
-import type { ByEntry, DomainKey, FormSectionKey, RoleKey, SectionKey, SemelEntry, StudentRecord, Unit, View } from './types';
-import { BASE_TAGS, DOMAINS, DOMAIN_ORDER, periodOf } from './config/tik';
+import type { ByEntry, DomainKey, FormSectionKey, FormValues, ListSectionKey, RoleKey, SectionKey, SemelEntry, StudentRecord, Unit, View } from './types';
+import { BASE_TAGS, DOMAINS, DOMAIN_ORDER, appliesTo, periodOf } from './config/tik';
+import { LISTS } from './config/forms';
 import { CLASSES, HATS, HOME_CLASS, LIST_MANAGERS, ROLES, SEED_ASSIGN, SEED_SEMEL, STUDENTS, SEED_MY_TAGS, unitsFor, type Assignment, type HatKey } from './config/demoSchool';
 import { analyze, byPerson, draftLine, draftStrengths, inFileOrder, sectionState, studentProgress } from './lib/logic';
 import { seed } from './lib/seed';
-import { byName, todayISO } from './lib/util';
+import { byName, fmtDate, todayISO } from './lib/util';
 
-// v7: only students on the Semel list get a file, and removals wait for approval; older saved data starts fresh
-const LS = 'semel-web-v7';
+// v8: every page of the תשפ"ו file (development, מעק"ב, interventions, meetings...); older saved data starts fresh
+const LS = 'semel-web-v8';
 
 interface Persisted {
   recs: StudentRecord[];
@@ -182,10 +183,13 @@ class Store {
 
   /* ---- what this teacher fills, per class and per student ---- */
   unitSecs(u: Unit): SectionKey[] { return u.sections ?? this.role.sections; }
-  /** A teacher can meet a student in more than one class (homeroom and a subject): they fill the sections of all of them. */
+  /**
+   * A teacher can meet a student in more than one class (homeroom and a subject): they fill the sections of all of them.
+   * Only the pages that exist in the student's grade (the mid-ח meeting only in ח׳, and so on).
+   */
   secsFor(sid: number): SectionKey[] {
     const us = this.units().filter((u) => u.ids.includes(sid));
-    return inFileOrder((us.length ? us : [this.curUnit()]).flatMap((u) => this.unitSecs(u)));
+    return inFileOrder((us.length ? us : [this.curUnit()]).flatMap((u) => this.unitSecs(u))).filter((x) => appliesTo(x, STUDENTS[sid].cls));
   }
   /** "מורה למתמטיקה" when the teacher meets this student only as a subject teacher; empty in their own role. */
   hatFor(sid: number): string | undefined {
@@ -195,8 +199,8 @@ class Store {
   /** Homeroom teacher of this student (sees parents' details and the other private parts). */
   isHomeroomOf(sid: number) { return this.roleKey === 'mechanech' && this.hatFor(sid) === undefined && this.units().some((u) => u.ids.includes(sid)); }
   isMine(b: ByEntry) { return b.role === this.roleKey && byPerson(b) === this.role.name; }
-  progress(sid: number) { return studentProgress(this.rec(sid), this.roleKey, { secs: this.secsFor(sid), person: this.role.name }); }
-  secState(sid: number, sec: SectionKey) { return sectionState(this.rec(sid), sec, this.roleKey, this.role.name); }
+  progress(sid: number) { return studentProgress(this.rec(sid), STUDENTS[sid], this.roleKey, { secs: this.secsFor(sid), person: this.role.name }); }
+  secState(sid: number, sec: SectionKey) { return sectionState(this.rec(sid), STUDENTS[sid], sec, this.roleKey, this.role.name); }
 
   toast(msg: string) {
     this.setUi({ toast: msg });
@@ -275,10 +279,45 @@ class Store {
     this.update(() => { const r = this.rec(sid); (r.notes[d] ??= {})[i] = text; });
   }
 
-  /* ---- forms ---- */
+  /* ---- form pages ---- */
   setField(sid: number, sec: FormSectionKey, k: string, v: string) { this.update(() => { this.rec(sid).form[sec][k] = v; }); }
-  toggleChoice(sid: number, sec: FormSectionKey, k: string, v: string) {
-    this.update(() => { const f = this.rec(sid).form[sec]; f[k] = f[k] === v ? '' : v; });
+  /** A preset button: several fields at once. */
+  setFields(sid: number, sec: FormSectionKey, vals: FormValues) { this.update(() => { Object.assign(this.rec(sid).form[sec], vals); }); }
+  /** What a signature field keeps: who, in which role, and when. */
+  signature(sid: number) { return `${this.role.name} · ${this.hatFor(sid) ?? this.role.short} · ${fmtDate(new Date())}`; }
+
+  /* ---- log pages: diagnoses, interventions, discussions, files ---- */
+  private entry(sid: number, sec: ListSectionKey, id: string) { return this.rec(sid).lists[sec].find((e) => e.id === id); }
+  /** Adds an empty entry (dated today where the page has a date) and returns its id. */
+  addEntry(sid: number, sec: ListSectionKey, v: FormValues = {}): string {
+    const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+    const dk = LISTS[sec].dateKey;
+    this.update(() => {
+      const r = this.rec(sid);
+      r.lists[sec].push({ id, by: this.role.name, date: todayISO(), v: { ...(dk && { [dk]: todayISO() }), ...v } });
+      delete r.none[sec];
+    });
+    return id;
+  }
+  setEntry(sid: number, sec: ListSectionKey, id: string, k: string, v: string) {
+    this.update(() => { const e = this.entry(sid, sec, id); if (e) e.v[k] = v; });
+  }
+  setEntryFields(sid: number, sec: ListSectionKey, id: string, vals: FormValues) {
+    this.update(() => { const e = this.entry(sid, sec, id); if (e) Object.assign(e.v, vals); });
+  }
+  delEntry(sid: number, sec: ListSectionKey, id: string) {
+    this.update(() => { const r = this.rec(sid); r.lists[sec] = r.lists[sec].filter((e) => e.id !== id); });
+    this.toast('נמחק.');
+  }
+  setNone(sid: number, sec: ListSectionKey, on: boolean) { this.update(() => { const r = this.rec(sid); if (on) r.none[sec] = true; else delete r.none[sec]; }); }
+  /** A group intervention: the same entry for other students, without this student's own results. */
+  copyEntry(sid: number, sec: ListSectionKey, id: string, to: number[]) {
+    const e = this.entry(sid, sec, id);
+    if (!e || !to.length) return;
+    const own = LISTS[sec].own ?? [];
+    const v = Object.fromEntries(Object.entries(e.v).filter(([k]) => !own.includes(k)));
+    to.forEach((t) => this.addEntry(t, sec, v));
+    this.toast(`ההתערבות נוספה גם ל${to.map((t) => STUDENTS[t].first).join(', ')}. התוצאות של כל תלמיד/ה ממולאות בתיק שלו/ה.`);
   }
 
   /* ---- page 5: hobbies and conversations ---- */

@@ -1,12 +1,15 @@
-import type { ByEntry, DomainKey, RoleKey, SectionKey, Status, StudentRecord } from '../types';
-import { DOMAINS, DOMAIN_ORDER, FORM, PERIOD, SECTIONS, isDomain } from '../config/tik';
+import type { ByEntry, DomainKey, FieldDef, FormSectionKey, FormValues, ListSectionKey, RoleKey, SectionKey, Status, Student, StudentRecord } from '../types';
+import { DOMAINS, DOMAIN_ORDER, PERIOD, SECTIONS, appliesTo, countsNow, isDomain } from '../config/tik';
+import { FORM, LISTS, parts } from '../config/forms';
 import { ROLES } from '../config/demoSchool';
 import { filled } from './util';
 
 export function emptyRec(): StudentRecord {
   return {
     cur: {}, prev: {}, notes: {}, by: {},
-    form: { personal: {}, hobbies: {}, diagnoses: {}, tests: {} },
+    form: { personal: {}, hobbies: {}, development: {}, tests: {}, makav: {}, teamEnd: {}, midH: {}, tzabamT: {} },
+    lists: { diagnoses: [], interventions: [], discussions: [], files: [] },
+    none: {},
     convos: { student: [], parents: [] },
     opening: {}, force: {},
     strengths: { s: '', w: '', ok: false },
@@ -22,13 +25,36 @@ export const byPerson = (b: ByEntry) => b.name ?? ROLES[b.role].name;
 
 /** Sections in the order of the paper file (by page). */
 export const inFileOrder = (secs: SectionKey[]) =>
-  [...new Set(secs)].sort((a, b) => parseInt(SECTIONS[a].page) - parseInt(SECTIONS[b].page));
+  [...new Set(secs)].sort((a, b) => SECTIONS[a].order - SECTIONS[b].order);
+
+/** The fields on screen right now (an answer can open or hide others). */
+export const visible = (defs: FieldDef[], v: FormValues, st: Student) => defs.filter((f) => !f.show || f.show(v, st));
+
+/** A required field is answered, including the "אחר" text and the detail a yes/no asks for. */
+export function answered(f: FieldDef, v: FormValues) {
+  const x = v[f.k!];
+  if (!filled(x)) return false;
+  if (f.other && parts(x).includes('אחר') && !filled(v[`${f.k}_o`])) return false;
+  if (f.type === 'yn' && (!f.detailWhen || x === f.detailWhen) && !filled(v[`${f.k}_d`])) return false;
+  return true;
+}
+
+/** Required fields still missing, in screen order. */
+export const missing = (defs: FieldDef[], v: FormValues, st: Student) =>
+  visible(defs, v, st).filter((f) => f.k && f.req && !f.src && !answered(f, v));
+
+/** A log page: done when every entry is complete (or nothing to log was ticked). */
+export function listState(r: StudentRecord, sec: ListSectionKey, st: Student): Status {
+  const es = r.lists[sec];
+  if (!es.length) return r.none[sec] ? 'done' : 'empty';
+  return es.every((e) => !missing(LISTS[sec].fields, e.v, st).length) ? 'done' : 'partial';
+}
 
 /**
  * person: count a rating section as done only once this person signed it.
  * Without it, anyone in the role counts (the class percentages work that way).
  */
-export function sectionState(r: StudentRecord, sec: SectionKey, roleKey: RoleKey, person?: string): Status {
+export function sectionState(r: StudentRecord, st: Student, sec: SectionKey, roleKey: RoleKey, person?: string): Status {
   if (isDomain(sec)) {
     if (isSkipped(r, sec)) return 'skipped';
     const n = DOMAINS[sec].items.length;
@@ -39,12 +65,12 @@ export function sectionState(r: StudentRecord, sec: SectionKey, roleKey: RoleKey
   }
   switch (SECTIONS[sec].kind) {
     case 'form': {
-      const key = sec as 'personal' | 'diagnoses' | 'tests';
-      const f = r.form[key];
-      const req = FORM[key].filter((x) => x.req && (!x.show || x.show(f)));
-      const got = req.filter((x) => filled(f[x.k!])).length;
-      return got === req.length ? 'done' : got > 0 ? 'partial' : 'empty';
+      const v = r.form[sec as FormSectionKey];
+      if (!missing(FORM[sec as FormSectionKey], v, st).length) return 'done';
+      return Object.values(v).some(filled) ? 'partial' : 'empty';
     }
+    case 'list':
+      return listState(r, sec as ListSectionKey, st);
     case 'hobbies': {
       const a = filled(r.form.hobbies.text) || (r.form.hobbies.tags ?? []).length > 0;
       const b = r.convos.student.length + r.convos.parents.length > 0;
@@ -61,9 +87,13 @@ export function sectionState(r: StudentRecord, sec: SectionKey, roleKey: RoleKey
   }
 }
 
-export function studentProgress(r: StudentRecord, roleKey: RoleKey, opts: { secs?: SectionKey[]; person?: string } = {}) {
-  const secs = opts.secs ?? ROLES[roleKey].sections;
-  const states = secs.map((s) => sectionState(r, s, roleKey, opts.person));
+/**
+ * How far a teacher got in one student's file. Counts only the pages due now that exist in the student's grade:
+ * pages for later in the year, and optional ones, are left out.
+ */
+export function studentProgress(r: StudentRecord, st: Student, roleKey: RoleKey, opts: { secs?: SectionKey[]; person?: string } = {}) {
+  const secs = (opts.secs ?? ROLES[roleKey].sections).filter((x) => appliesTo(x, st.cls) && countsNow(x));
+  const states = secs.map((s) => sectionState(r, st, s, roleKey, opts.person));
   const done = states.filter((s) => s === 'done' || s === 'skipped').length;
   const status: Status = done === secs.length ? 'done' : states.some((s) => s !== 'empty') ? 'partial' : 'empty';
   return { done, total: secs.length, status };

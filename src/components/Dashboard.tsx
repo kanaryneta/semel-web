@@ -1,5 +1,5 @@
 import { DOMAINS, DOMAIN_ORDER, PERIOD, SECTIONS } from '../config/tik';
-import { CLASSES, GRADE_STUDENTS, HATS, HAT_ORDER, HOMEROOM, ROLES, ROLE_ORDER, idsOf, type Assignment, type HatKey } from '../config/demoSchool';
+import { CLASSES, GRADE_STUDENTS, HATS, HAT_ORDER, HOMEROOM, ROLES, ROLE_ORDER, STUDENTS, idsOf, inGrade, type Assignment, type HatKey } from '../config/demoSchool';
 import { byPerson, isSkipped, lowCount, studentProgress } from '../lib/logic';
 import { fmtDate, pctOf } from '../lib/util';
 import { useStore } from '../store';
@@ -22,9 +22,9 @@ export function Dashboard() {
     const ids = s.listed(idsOf((x) => x.cls === c));
     let d = 0, t = 0;
     const add = (p: { done: number; total: number }) => { d += p.done; t += p.total; };
-    ROLE_ORDER.forEach((rk) => ids.forEach((i) => add(studentProgress(s.rec(i), rk))));
+    ROLE_ORDER.forEach((rk) => ids.forEach((i) => add(studentProgress(s.rec(i), STUDENTS[i], rk))));
     // subject teachers' sections count too
-    assign.filter((a) => a.cls === c).forEach((a) => ids.forEach((i) => add(studentProgress(s.rec(i), 'mechanech', { secs: HATS[a.hat].sections, person: a.who }))));
+    assign.filter((a) => a.cls === c).forEach((a) => ids.forEach((i) => add(studentProgress(s.rec(i), STUDENTS[i], 'mechanech', { secs: HATS[a.hat].sections, person: a.who }))));
     return { c, pct: pctOf(d, t), n: ids.length, all: idsOf((x) => x.cls === c).length };
   });
 
@@ -121,7 +121,7 @@ function StaffProgress() {
   const people: Person[] = [
     ...CLASSES.map((c) => ({ key: c, name: HOMEROOM[c], title: `מחנך/ת ${c}`, rk: 'mechanech' as RoleKey, ids: s.listed(idsOf((x) => x.cls === c)) })),
     ...teaching,
-    ...(['english', 'matal'] as RoleKey[]).map((rk) => ({ key: rk, name: ROLES[rk].name, title: ROLES[rk].title, rk, ids: [...new Set(s.unitsOf(rk).flatMap((u) => u.ids))] })),
+    ...(['english', 'matal'] as RoleKey[]).map((rk) => ({ key: rk, name: ROLES[rk].name, title: ROLES[rk].title, rk, ids: [...new Set(s.unitsOf(rk).flatMap((u) => u.ids))].filter((i) => inGrade(STUDENTS[i])) })),
   ];
   const missing: { cls: string; hat: HatKey }[] = CLASSES.flatMap((cls) => HAT_ORDER.filter((hat) => !s.assigned(cls, hat)).map((hat) => ({ cls, hat })));
 
@@ -141,7 +141,7 @@ function StaffProgress() {
           <tbody>
             {people.map((pp) => {
               const secs = pp.secs ?? ROLES[pp.rk].sections;
-              const c = pp.ids.filter((i) => studentProgress(s.rec(i), pp.rk, { secs, person: pp.name }).status === 'done').length;
+              const c = pp.ids.filter((i) => studentProgress(s.rec(i), STUDENTS[i], pp.rk, { secs, person: pp.name }).status === 'done').length;
               return (
                 <tr key={pp.key}>
                   <td><b>{pp.name}</b><div className="small muted">{pp.title}</div></td>

@@ -5,7 +5,8 @@ import { store, useStore } from '../store';
 import type { SectionKey, Student, Unit } from '../types';
 import { Bar, DeadlineCard, SearchBox, StudentRow } from './common';
 
-const secList = (secs: SectionKey[]) => secs.map((x) => SECTIONS[x].title).join(' · ');
+/** The teacher's pages in words; a long list (a homeroom teacher has most of the file) becomes a count. */
+const secList = (secs: SectionKey[]) => (secs.length > 7 ? `${secs.length} פרקים` : secs.map((x) => SECTIONS[x].title).join(' · '));
 const byClass = (a: Student, b: Student) => a.cls.localeCompare(b.cls) || byName(a, b);
 /** Units by grade, grades in order (ז׳, ח׳, ט׳). */
 function byGrade(units: Unit[]) {

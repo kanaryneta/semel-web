@@ -30,9 +30,10 @@ export function seed(): StudentRecord[] {
   };
   const fillPersonal = (si: number) => {
     Object.assign(recs[si].form.personal, {
-      languages: si === 4 ? 'עברית, צרפתית' : 'עברית', sector: 'יהודי',
-      p1edu: 'תואר ראשון', p1work: 'עובד/ת', p2edu: 'תיכונית', p2work: 'עובד/ת',
-      marital: si === 1 ? 'גרושים' : 'נשואים', livesWith: si === 1 ? 'משמורת משותפת, שבוע אצל כל הורה' : '',
+      languages: si === 4 ? 'עברית|צרפתית' : 'עברית', sector: 'יהודי',
+      p1edu: 'תואר ראשון', p1work: 'עובד/ת', p2edu: 'בגרות', p2work: 'עובד/ת',
+      marital: si === 1 ? 'גרושים' : 'נשואים', livesWith: si === 1 ? 'משמורת משותפת' : '',
+      ...(si === 1 && { p2away: '1', p2city: 'רחובות', p2street: 'הרצל 80' }),
     });
   };
   const fillOpening = (si: number) => {
@@ -63,10 +64,21 @@ export function seed(): StudentRecord[] {
   [0, 1, 2, 3, 4].forEach((si) => { if (!recs[si].opening.english) fillDomain(si, 'english', 'english', '2026-10-30'); });
 
   // the learning-disabilities coordinator
-  Object.assign(recs[3].form.tests, { a7r: '52', a7w: '48', a7rl: 'נמוכה מבסיסית', a7wl: 'נמוכה', mm: '61', mmn: 'קושי בשאלות מילוליות. שולט בארבע פעולות החשבון.' });
+  Object.assign(recs[3].form.tests, { a7r: '52', a7w: '48', a7rl: 'נמוכה מבסיסית', a7wl: 'נמוכה', mmd: '2026-09-20', mm: '61', mmh: 'קושי בשאלות מילוליות.', mms: 'שולט בארבע פעולות החשבון.' });
+  Object.assign(recs[3].form.makav, { date: '2026-10-08', t1r: 'נמוך מהממוצע', t1a: 'נמוך מאוד', t2r: 'נמוך מהממוצע', t2a: 'נמוך מהממוצע' });
   Object.assign(recs[8].form.tests, { a7r: '55', a7w: '50', a7rl: 'בסיסית', a7wl: 'נמוכה' });
   fillDomain(3, 'reading', 'matal', '2026-11-02');
   recs[0].strengths = { ...draftStrengths(recs[0]), ok: true };
+
+  // יונתן: the team is working with him. Background, a diagnosis, two interventions, a discussion and evidence.
+  Object.assign(recs[3].form.development, { preg: 'תקין', birth: 'תקין', motor: 'תקין', lang: 'לא תקין', langn: 'דיבור מאוחר, טיפול קלינאית תקשורת בגן', med: 'נעשו בדיקות', medT: 'בדיקת ראייה|קלינאית תקשורת', m0d: '2025-06-10', m0f: 'תקין', m3d: '2018-03-01', m3f: 'עיכוב שפתי קל', m3r: 'המשך טיפול שנה', ill: 'אין', meds: 'אין' });
+  recs[3].lists.diagnoses.push({ id: 'seed-d3', by: ROLES.yoetzet.name, date: '2026-09-28', v: { date: '2024-05-12', by: 'ד״ר אלה שמיר', type: 'דידקטי', init: 'ההורים', reason: 'קושי בקריאה ובהבנת הנקרא', summary: 'קצב קריאה איטי, הבנה טובה בהקראה. כוחות בחשיבה מתמטית.', recs: 'הארכת זמן, הקראת שאלון' } });
+  recs[3].lists.interventions.push(
+    { id: 'seed-i1', by: 'רונית לוי', date: '2026-10-05', v: { kind: 'בכיתה', giverC: 'מחנך/ת', start: '2026-10-05', area: 'קריאה והבנת הנקרא', reason: 'קצב קריאה איטי, מתקשה בהוראות כתובות', goals: 'הבנת הוראות כתובות בלי תיווך', desc: 'הוראות מודגשות ומחולקות לשלבים, בדיקה שקרא לפני שמתחיל', measure: 'מתחיל לעבוד לבד ב-3 מתוך 4 מטלות' } },
+    { id: 'seed-i2', by: ROLES.matal.name, date: '2026-10-12', v: { kind: 'בשיעור, פרטני או קבוצתי', giver: 'מת״לית', start: '2026-10-12', freq: 'שעתיים', area: 'קריאה והבנת הנקרא|כתיבה והבעה בכתב', reason: 'פער בעמי״ת ז׳', goals: 'שיפור דיוק הקריאה והבנת טקסט עיוני', desc: 'קבוצה של 4 תלמידים, טקסטים מדורגים', measure: 'עלייה ברמת הביצוע במבדק חוזר' } },
+  );
+  recs[3].lists.discussions.push({ id: 'seed-c1', by: 'רונית לוי', date: '2026-10-27', v: { date: '2026-10-27', type: 'ישיבה פדגוגית', who: 'מחנך/ת|מת״לית|יועץ/ת', text: 'הוחלט על קבוצת קריאה אצל המת״לית ומעקב עד המחצית.' } });
+  recs[3].lists.files.push({ id: 'seed-f1', by: ROLES.matal.name, date: '2026-10-08', v: { kind: 'גיליון ציונים, סוף כיתה ו׳', file: 'תעודה-ו.pdf', date: '2026-10-08' } });
 
   // the two other classes, filled by their own homeroom teachers
   for (let si = 10; si < STUDENTS.length; si++) {

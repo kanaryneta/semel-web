@@ -2,8 +2,7 @@
  * The structure of תיק סמ"ל (תשפ"ו edition): sections, statements, scales and pages.
  * When the Ministry updates the file, this is the file to change.
  */
-import type { Domain, DomainKey, FieldDef, FormSectionKey, Scale, ScaleKey, Section, SectionKey, Status } from '../types';
-import { filled } from '../lib/util';
+import type { Domain, DomainKey, Scale, ScaleKey, Section, SectionKey, Status } from '../types';
 
 export const SCALES: Record<ScaleKey, Scale> = {
   extent: {
@@ -167,76 +166,28 @@ export const DOMAIN_ORDER: DomainKey[] = [
 
 export const isDomain = (s: SectionKey): s is DomainKey => s in DOMAINS;
 
+/**
+ * Every page of the file, in its order. Pages after page 20 have no fixed page number in the Ministry's file.
+ * grades: the page exists only in these grades. later: filled later in the year, not counted now.
+ */
 export const SECTIONS: Record<SectionKey, Section> = {
-  personal: { title: 'פרטים אישיים ומשפחה', page: '3–4', kind: 'form' },
-  hobbies: { title: 'כישורים, תחביבים ושיחות', page: '5', kind: 'hobbies' },
-  diagnoses: { title: 'אבחונים קודמים', page: '6', kind: 'form' },
-  tests: { title: 'מבדקים ומיפויים', page: '7', kind: 'form' },
-  opening: { title: 'דף פתיחה: פרופיל תלמיד', page: '9', kind: 'opening' },
-  strengths: { title: 'חוזקות ותחומים לחיזוק', page: '20', kind: 'strengths' },
+  personal: { title: 'פרטים אישיים ומשפחה', page: '3–4', order: 3, kind: 'form', private: true },
+  hobbies: { title: 'כישורים, תחביבים ושיחות', page: '5', order: 5, kind: 'hobbies', private: true },
+  development: { title: 'רקע התפתחותי ורפואי', page: '5–6', order: 5.5, kind: 'form', private: true },
+  diagnoses: { title: 'אבחונים קודמים', page: '6', order: 6, kind: 'list', private: true },
+  tests: { title: 'מבדקי עמי״ת ומיפויים', page: '7', order: 7, kind: 'form' },
+  makav: { title: 'מבדקי מעק״ב', page: '8', order: 8, kind: 'form' },
+  opening: { title: 'דף פתיחה: פרופיל תלמיד', page: '9', order: 9, kind: 'opening' },
   ...(Object.fromEntries(
-    DOMAIN_ORDER.map((d) => [d, { title: DOMAINS[d].title, page: DOMAINS[d].page, kind: 'rating' }]),
+    DOMAIN_ORDER.map((d, i) => [d, { title: DOMAINS[d].title, page: DOMAINS[d].page, order: parseInt(DOMAINS[d].page) + i / 100, kind: 'rating' }]),
   ) as Record<DomainKey, Section>),
-};
-
-const hasDiag = (f: Record<string, string | undefined>) => f.has === 'יש אבחון קודם';
-
-export const FORM: Record<FormSectionKey, FieldDef[]> = {
-  personal: [
-    { g: 'פרטי התלמיד/ה' },
-    { k: 'first', l: 'שם פרטי', src: (s) => s.first },
-    { k: 'last', l: 'שם משפחה', src: (s) => s.last },
-    { k: 'id', l: 'תעודת זהות', src: (s) => s.id },
-    { k: 'birth', l: 'תאריך לידה', src: (s) => s.birth },
-    { k: 'country', l: 'ארץ לידה', src: (s) => s.country },
-    { k: 'aliya', l: 'תאריך עלייה', src: (s) => s.aliya || '—' },
-    { k: 'addr', l: 'כתובת מגורים', src: (s) => `${s.street}, ${s.city}`, wide: true },
-    { k: 'languages', l: 'השפות המדוברות בבית (עם הילד/ה)', req: true },
-    { k: 'sector', l: 'מגזר', type: 'choice', opts: ['יהודי', 'ערבי', 'דרוזי', 'אחר'], req: true },
-    { g: 'הורה / אפוטרופוס 1' },
-    { k: 'p1n', l: 'שם', src: (s) => s.p1.name },
-    { k: 'p1i', l: 'תעודת זהות', src: (s) => s.p1.id },
-    { k: 'p1p', l: 'טלפון נייד', src: (s) => s.p1.phone },
-    { k: 'p1m', l: 'דוא״ל', src: (s) => s.p1.mail },
-    { k: 'p1edu', l: 'השכלה', req: true },
-    { k: 'p1work', l: 'תעסוקה', type: 'choice', opts: ['עובד/ת', 'לא עובד/ת'], req: true },
-    { g: 'הורה / אפוטרופוס 2' },
-    { k: 'p2n', l: 'שם', src: (s) => s.p2.name },
-    { k: 'p2i', l: 'תעודת זהות', src: (s) => s.p2.id },
-    { k: 'p2p', l: 'טלפון נייד', src: (s) => s.p2.phone },
-    { k: 'p2m', l: 'דוא״ל', src: (s) => s.p2.mail },
-    { k: 'p2edu', l: 'השכלה', req: true },
-    { k: 'p2work', l: 'תעסוקה', type: 'choice', opts: ['עובד/ת', 'לא עובד/ת'], req: true },
-    { g: 'מצב משפחתי' },
-    { k: 'marital', l: 'מצב משפחתי של ההורים', type: 'choice', opts: ['נשואים', 'גרושים', 'פרודים', 'אחר'], req: true, wide: true },
-    {
-      k: 'livesWith', l: 'ההורים לא גרים יחד: אצל מי מתגורר/ת התלמיד/ה?', req: true, wide: true,
-      show: (f) => filled(f.marital) && f.marital !== 'נשואים',
-    },
-    { k: 'health', l: 'מצב בריאותי של ההורים (מחלה, נכות). לא חובה.', type: 'textarea', wide: true },
-  ],
-  diagnoses: [
-    { k: 'has', l: 'האם ידוע על אבחון קודם?', type: 'choice', opts: ['לא ידוע על אבחון', 'יש אבחון קודם'], req: true, wide: true },
-    { k: 'date', l: 'תאריך האבחון', type: 'date', req: true, show: hasDiag },
-    { k: 'by', l: 'שם המאבחן/ת', req: true, show: hasDiag },
-    { k: 'type', l: 'סוג האבחון', type: 'choice', opts: ['דידקטי', 'פסיכולוגי', 'פסיכודידקטי', 'קשב', 'אחר'], req: true, wide: true, show: hasDiag },
-    { k: 'init', l: 'יוזמי האבחון', type: 'choice', opts: ['ההורים', 'הצוות החינוכי'], req: true, wide: true, show: hasDiag },
-    { k: 'reason', l: 'הסיבה להפניה לאבחון', type: 'textarea', req: true, wide: true, show: hasDiag },
-    { k: 'summary', l: 'סיכום תחומי חוזק וקושי', type: 'textarea', req: true, wide: true, show: hasDiag },
-    { k: 'recs', l: 'המלצות', type: 'textarea', req: true, wide: true, show: hasDiag },
-  ],
-  tests: [
-    { g: 'מבדק עמי״ת, כיתה ז׳' },
-    { k: 'a7r', l: 'הבנת הנקרא: ציון מספרי', type: 'number', req: true },
-    { k: 'a7w', l: 'הבעה בכתב: ציון מספרי', type: 'number', req: true },
-    { k: 'a7rl', l: 'הבנת הנקרא: רמת ביצוע', type: 'choice', opts: ['מתקדמת', 'תקינה', 'בסיסית', 'נמוכה מבסיסית'], req: true, wide: true },
-    { k: 'a7wl', l: 'הבעה בכתב: רמת ביצוע', type: 'choice', opts: ['טובה מאוד', 'טובה', 'בסיסית', 'נמוכה', 'נמוכה מאוד'], req: true, wide: true },
-    { g: 'מבדקי מיפוי בתחומי הדעת' },
-    { k: 'mm', l: 'מיפוי במתמטיקה: ציון', type: 'number' },
-    { k: 'me', l: 'מיפוי באנגלית: ציון', type: 'number' },
-    { k: 'mmn', l: 'מתמטיקה: קשיים וכוחות', type: 'textarea' },
-    { k: 'men', l: 'אנגלית: קשיים וכוחות', type: 'textarea' },
-  ],
+  strengths: { title: 'חוזקות ותחומים לחיזוק', page: '20', order: 20, kind: 'strengths' },
+  interventions: { title: 'תיעוד התערבויות', page: '', order: 21, kind: 'list' },
+  discussions: { title: 'דיונים נוספים', page: '', order: 22, kind: 'list', optional: true, private: true },
+  files: { title: 'קבצים ועדויות', page: '', order: 23, kind: 'list' },
+  teamEnd: { title: 'ישיבת צוות: סיכום השנה', page: '', order: 24, kind: 'form', grades: ['ז׳', 'ח׳'], later: 'בסוף השנה (31.5)' },
+  midH: { title: 'ישיבת אמצע ח׳ וצב״מ', page: '', order: 25, kind: 'form', grades: ['ח׳'], later: 'אחרי תעודות המחצית' },
+  tzabamT: { title: 'החלטות צב״מ, רבעון א׳ בט׳', page: '', order: 26, kind: 'form', grades: ['ט׳'] },
 };
 
 /** Page 5: a short shared list. Each teacher adds their own options on top. */
@@ -257,3 +208,11 @@ export function periodOf(cls: string) {
 
 export const STATUS_LABEL: Record<Status, string> = { done: 'הושלם', partial: 'בתהליך', empty: 'טרם התחיל', skipped: 'לא נדרש' };
 export const DOT: Record<Status, string> = { done: '✓', partial: '…', empty: '', skipped: '—' };
+
+/** The page exists for this class's grade (e.g. the mid-ח meeting only in ח׳). */
+export const appliesTo = (sec: SectionKey, cls: string) => {
+  const g = SECTIONS[sec].grades;
+  return !g || g.includes(periodOf(cls).grade);
+};
+/** Counted in this period's progress: required, and due now. */
+export const countsNow = (sec: SectionKey) => !SECTIONS[sec].later && !SECTIONS[sec].optional;

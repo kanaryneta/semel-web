@@ -1,22 +1,36 @@
-import type { SectionKey } from '../types';
-import { DOT, SECTIONS, STATUS_LABEL, isDomain } from '../config/tik';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import type { FormSectionKey, ListSectionKey, SectionKey, Status } from '../types';
+import { DOT, SECTIONS, STATUS_LABEL, countsNow, isDomain } from '../config/tik';
 import { STUDENTS } from '../config/demoSchool';
 import { pctOf } from '../lib/util';
 import { useStore } from '../store';
 import { Avatar, Bar, Crumbs, SaveStatus, StatusChip } from './common';
 import { FormSection } from './sections/FormSection';
 import { HobbiesSection } from './sections/HobbiesSection';
+import { ListSection } from './sections/ListSection';
 import { OpeningSection } from './sections/OpeningSection';
 import { RatingSection } from './sections/RatingSection';
 import { StrengthsSection } from './sections/StrengthsSection';
 
+/**
+ * Parts of the page list. Each part folds into one line with its progress; the part with the current page opens.
+ * Parts with one or two pages for this teacher stay flat.
+ */
+const PARTS: { key: string; title: string; has: (x: SectionKey) => boolean }[] = [
+  { key: 'details', title: 'פרטים, רקע ומבדקים', has: (x) => ['personal', 'hobbies', 'development', 'diagnoses', 'tests', 'makav'].includes(x) },
+  { key: 'domains', title: 'דירוג התחומים', has: isDomain },
+  { key: 'summary', title: 'סיכום ותיעוד', has: (x) => ['strengths', 'interventions', 'files'].includes(x) },
+];
+const LATER = { key: 'later', title: 'בהמשך השנה ולא חובה' };
+
 function SectionBody({ sid, sec }: { sid: number; sec: SectionKey }) {
   if (isDomain(sec)) return <RatingSection sid={sid} d={sec} />;
-  switch (sec) {
-    case 'personal': case 'diagnoses': case 'tests': return <FormSection sid={sid} sec={sec} />;
+  switch (SECTIONS[sec].kind) {
+    case 'form': return <FormSection sid={sid} sec={sec as FormSectionKey} />;
+    case 'list': return <ListSection sid={sid} sec={sec as ListSectionKey} />;
     case 'hobbies': return <HobbiesSection sid={sid} />;
     case 'opening': return <OpeningSection sid={sid} />;
-    case 'strengths': return <StrengthsSection sid={sid} />;
+    default: return <StrengthsSection sid={sid} />;
   }
 }
 
@@ -25,15 +39,88 @@ export function StudentView() {
   const sid = s.ui.sid;
   const st = STUDENTS[sid];
   const secs = s.secsFor(sid);
+  // what is due now comes first; pages for later in the year (and optional ones) follow
+  const now = secs.filter(countsNow);
+  const rest = secs.filter((x) => !countsNow(x));
+  const ordered = [...now, ...rest];
   const hat = s.hatFor(sid);
-  // open on the first section that still needs work
+  // open on the first page due now that still needs work
   const sec = s.ui.sec && secs.includes(s.ui.sec)
     ? s.ui.sec
-    : secs.find((x) => !['done', 'skipped'].includes(s.secState(sid, x))) ?? secs[0];
+    : now.find((x) => !['done', 'skipped'].includes(s.secState(sid, x))) ?? ordered[0];
   const p = s.progress(sid);
-  const next = secs[secs.indexOf(sec) + 1];
+  // pages the opening page marked "fine": nobody fills them, so they fold into one line and "next" skips them
+  const skipped = ordered.filter((x) => isDomain(x) && s.secState(sid, x) === 'skipped');
+  const flow = ordered.filter((x) => x === sec || !skipped.includes(x));
+  const next = flow[flow.indexOf(sec) + 1];
+  const [showSkipped, setShowSkipped] = useState(false);
+  const skippedOpen = showSkipped || skipped.includes(sec);
+  // a part the teacher opened or closed by hand; otherwise only the part with the current page is open
+  const [toggled, setToggled] = useState<Record<string, boolean>>({});
+  useEffect(() => { setToggled({}); setShowSkipped(false); }, [sid, sec]);
   const ids = s.curUnit().ids;
   const nextSid = ids[(ids.indexOf(sid) + 1) % ids.length];
+  const go = (x: SectionKey) => s.go('student', { sec: x });
+
+  // on a phone the page list scrolls sideways: keep the current page in view
+  const navRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    navRef.current?.querySelector<HTMLElement>('[aria-current="true"]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }, [sec]);
+
+  const navBtn = (x: SectionKey) => {
+    const ss = s.secState(sid, x);
+    return (
+      <button key={x} aria-current={sec === x ? 'true' : undefined} onClick={() => go(x)}>
+        <span className={`dot ${ss}`} aria-label={STATUS_LABEL[ss]}>{DOT[ss]}</span>
+        <span>{SECTIONS[x].title}</span>{SECTIONS[x].page && <span className="pg">עמ׳ {SECTIONS[x].page}</span>}
+      </button>
+    );
+  };
+
+  /** A part of the list: one line with its progress, and its pages when open. */
+  const part = (key: string, title: string, items: SectionKey[]) => {
+    const states = items.map((x) => s.secState(sid, x));
+    const done = states.filter((x) => x === 'done' || x === 'skipped').length;
+    const st: Status = done === items.length ? 'done' : states.some((x) => x !== 'empty') ? 'partial' : 'empty';
+    const open = toggled[key] ?? items.includes(sec);
+    const fold = key === 'domains' ? skipped.filter((x) => items.includes(x)) : [];
+    const shown = items.filter((x) => !fold.includes(x) || skippedOpen);
+    return (
+      <div key={key} className={`snav-part${open ? ' open' : ''}`}>
+        <button className="snav-group" aria-expanded={open} onClick={() => setToggled({ ...toggled, [key]: !open })}>
+          <span className={`dot ${st}`} aria-label={STATUS_LABEL[st]}>{DOT[st]}</span>
+          <span>{title}</span>
+          <span className="pg num">{done}/{items.length}</span>
+          <span className="chev" aria-hidden="true">{open ? '▴' : '▾'}</span>
+        </button>
+        {open && (
+          <div className="snav-items">
+            {shown.map(navBtn)}
+            {fold.length > 0 && (
+              <button className="snav-fold" aria-expanded={skippedOpen} onClick={() => setShowSkipped(!skippedOpen)}>
+                <span className="dot skipped" aria-hidden="true">✓</span>
+                <span>{skippedOpen ? 'הסתרת הפרקים שסומנו תקינים' : <><b className="num">{fold.length}</b> סומנו תקינים · לא נדרש למלא</>}</span>
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  };
+  /** The pages due now, in file order, with each part of three pages or more folded into one line. */
+  const nowNav = () => {
+    const out: ReactNode[] = [];
+    let i = 0;
+    while (i < now.length) {
+      const pt = PARTS.find((x) => x.has(now[i]));
+      if (!pt) { out.push(navBtn(now[i])); i++; continue; }
+      const items: SectionKey[] = [];
+      while (i < now.length && pt.has(now[i])) items.push(now[i++]);
+      out.push(items.length > 2 ? part(pt.key, pt.title, items) : items.map(navBtn));
+    }
+    return out;
+  };
 
   return (
     <div className="stack" style={{ gap: '1.25rem' }}>
@@ -51,34 +138,34 @@ export function StudentView() {
           </div>
         </div>
         <div className="stack" style={{ gap: '.5rem', minWidth: '14rem' }}>
-          <div className="spread"><StatusChip status={p.status} /><span className="small muted num">{p.done} / {p.total} פרקים שלך</span></div>
+          <div className="spread"><StatusChip status={p.status} /><span className="small muted num">{p.done} / {p.total} פרקים למילוי עכשיו</span></div>
           <Bar pct={pctOf(p.done, p.total)} />
           <button className="btn sm quiet" onClick={() => s.go('print')}>תצוגת התיק המלא</button>
         </div>
       </div>
       <div className="sgrid">
-        <nav className="snav" aria-label="פרקי התיק">
-          <div className="snav-title">הפרקים שלך</div>
-          {secs.map((x) => {
-            const ss = s.secState(sid, x);
-            return (
-              <button key={x} aria-current={sec === x ? 'true' : undefined} onClick={() => s.go('student', { sec: x })}>
-                <span className={`dot ${ss}`} aria-label={STATUS_LABEL[ss]}>{DOT[ss]}</span>
-                <span>{SECTIONS[x].title}</span><span className="pg">עמ׳ {SECTIONS[x].page}</span>
-              </button>
-            );
-          })}
+        <nav className="snav" aria-label="פרקי התיק" ref={navRef}>
+          <div className="snav-title">למילוי עכשיו</div>
+          {nowNav()}
+          {rest.length > 0 && part(LATER.key, LATER.title, rest)}
         </nav>
-        <section className="card stack" style={{ gap: '1.25rem' }} aria-label={SECTIONS[sec].title}>
+        <section className="card stack sec-card" style={{ gap: '1.25rem' }} aria-label={SECTIONS[sec].title}>
           <SectionBody key={`${sid}-${sec}`} sid={sid} sec={sec} />
           <div className="sec-foot">
             <SaveStatus />
             <div className="row">
-              {next && <button className="btn primary" onClick={() => s.go('student', { sec: next })}>לפרק הבא: {SECTIONS[next].title} ←</button>}
+              {next && <button className="btn primary" onClick={() => go(next)}>לפרק הבא: {SECTIONS[next].title} ←</button>}
               <button className={`btn ${next ? 'quiet' : 'primary'}`} onClick={() => s.openStudent(nextSid)}>לתלמיד/ה הבא/ה: {STUDENTS[nextSid].first} ←</button>
             </div>
           </div>
         </section>
+      </div>
+      {/* phone: the next page is always one tap away, wherever the teacher scrolled to */}
+      <div className="mobile-next">
+        <span className="small"><b>{SECTIONS[sec].title}</b><span className="muted num"> · {flow.indexOf(sec) + 1}/{flow.length}</span></span>
+        {next
+          ? <button className="btn primary sm" onClick={() => go(next)}>לפרק הבא ←</button>
+          : <button className="btn primary sm" onClick={() => s.openStudent(nextSid)}>ל{STUDENTS[nextSid].first} ←</button>}
       </div>
     </div>
   );

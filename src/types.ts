@@ -4,9 +4,12 @@ export type DomainKey =
   | 'listen' | 'oral' | 'reading' | 'writing' | 'attention' | 'motivation'
   | 'emotional' | 'social' | 'behavior' | 'english' | 'math';
 
-export type FormSectionKey = 'personal' | 'diagnoses' | 'tests';
-export type SectionKey = DomainKey | FormSectionKey | 'hobbies' | 'opening' | 'strengths';
-export type SectionKind = 'rating' | 'form' | 'hobbies' | 'opening' | 'strengths';
+/** Pages that are one form per student. */
+export type FormSectionKey = 'personal' | 'development' | 'tests' | 'makav' | 'teamEnd' | 'midH' | 'tzabamT';
+/** Pages that are a log: as many entries as needed (diagnoses, interventions, discussions, files). */
+export type ListSectionKey = 'diagnoses' | 'interventions' | 'discussions' | 'files';
+export type SectionKey = DomainKey | FormSectionKey | ListSectionKey | 'hobbies' | 'opening' | 'strengths';
+export type SectionKind = 'rating' | 'form' | 'list' | 'hobbies' | 'opening' | 'strengths';
 
 export type RoleKey = 'mechanech' | 'english' | 'matal' | 'yoetzet' | 'rakezet';
 export type Status = 'done' | 'partial' | 'empty' | 'skipped';
@@ -42,8 +45,19 @@ export interface Domain {
 
 export interface Section {
   title: string;
+  /** the page in the Ministry's file; empty where the page number isn't fixed */
   page: string;
+  /** place in the file, for sorting */
+  order: number;
   kind: SectionKind;
+  /** the grades the page exists for (default: every grade) */
+  grades?: string[];
+  /** filled later in the year (e.g. "בסוף השנה"): listed apart, not counted in this period's progress */
+  later?: string;
+  /** not required: not counted in progress */
+  optional?: boolean;
+  /** in the full file, only the homeroom teacher and the counsellor see it */
+  private?: boolean;
 }
 
 export interface Parent {
@@ -73,18 +87,83 @@ export interface Student {
 
 export type FormValues = Record<string, string | undefined>;
 
+export type FieldType =
+  | 'text' | 'textarea' | 'number' | 'date'
+  /** one of opts (tap again to clear) */
+  | 'choice'
+  /** any of opts, stored as "a|b" */
+  | 'multi'
+  /** a single tick, stored as "1" */
+  | 'check'
+  /** כן / לא, with a detail text (key + "_d") */
+  | 'yn'
+  /** a 1–5 scale given in `rate`, with a suggestion from the file */
+  | 'rate'
+  /** "signed by <name>, <role>, <date>" */
+  | 'sign'
+  /** a document or photo (the demo keeps only its name) */
+  | 'file'
+  /** a button that fills several fields at once (`apply`) */
+  | 'preset';
+
 export interface FieldDef {
   /** a group heading instead of a field */
   g?: string;
   k?: string;
   l?: string;
-  type?: 'text' | 'choice' | 'textarea' | 'number' | 'date';
-  opts?: string[];
+  type?: FieldType;
+  opts?: string[] | ((s: Student) => string[]);
+  /** for 'rate': [stored value, label] */
+  rate?: [string, string][];
+  /** choosing "אחר" opens a text field (key + "_o") */
+  other?: boolean;
+  /** for 'yn': the detail is needed only after this answer (default: after either) */
+  detailWhen?: string;
+  /** long options: a vertical checklist instead of buttons */
+  list?: boolean;
   req?: boolean;
   wide?: boolean;
+  /** stays half width on a phone too (dates, scores) */
+  half?: boolean;
+  /** a short help line under the label */
+  hint?: string;
+  ph?: string;
   /** read-only value that comes from Mashov */
   src?: (s: Student) => string;
-  show?: (f: FormValues) => boolean;
+  show?: (f: FormValues, s: Student) => boolean;
+  /** 'rate': a value worked out from what the teachers already rated in the file */
+  suggest?: (r: StudentRecord) => { v: string; why: string } | undefined;
+  /** 'textarea': fill it from another part of the file */
+  prefill?: { label: string; from: (r: StudentRecord) => string };
+  /** 'preset': the values it sets */
+  apply?: FormValues | ((r: StudentRecord) => FormValues);
+}
+
+/** One entry in a log page (an intervention, a discussion, a file). */
+export interface Entry {
+  id: string;
+  /** who added it */
+  by: string;
+  date: string;
+  v: FormValues;
+}
+
+export interface ListDef {
+  fields: FieldDef[];
+  /** the add button, e.g. "הוספת התערבות" */
+  add: string;
+  /** the entry's one-line title in the list */
+  title: (v: FormValues) => string;
+  /** a tick that says there is nothing to log (e.g. no known diagnosis) */
+  none?: string;
+  /** the same entry can be added to other students (a group intervention) */
+  copy?: boolean;
+  /** keys left out when copying (each student's own results) */
+  own?: string[];
+  /** a new entry starts with today's date in this key */
+  dateKey?: string;
+  /** what the file asks to have among the entries (e.g. two tests with the teacher's comments) */
+  need?: { l: string; ok: (vs: FormValues[]) => boolean }[];
 }
 
 export interface ByEntry {
@@ -108,12 +187,10 @@ export interface StudentRecord {
   prev: Ratings;
   notes: Partial<Record<DomainKey, Record<number, string>>>;
   by: Partial<Record<DomainKey, ByEntry[]>>;
-  form: {
-    personal: FormValues;
-    hobbies: { text?: string; tags?: string[] };
-    diagnoses: FormValues;
-    tests: FormValues;
-  };
+  form: Record<FormSectionKey, FormValues> & { hobbies: { text?: string; tags?: string[] } };
+  lists: Record<ListSectionKey, Entry[]>;
+  /** log pages marked "nothing to log" */
+  none: Partial<Record<ListSectionKey, boolean>>;
   convos: { student: Convo[]; parents: Convo[] };
   opening: Partial<Record<DomainKey, boolean>>;
   force: Partial<Record<DomainKey, boolean>>;
