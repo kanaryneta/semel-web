@@ -1,6 +1,8 @@
+import { useState } from 'react';
 import { timeHM } from '../lib/util';
 import { useStore } from '../store';
 import { BulkView } from './BulkView';
+import { Burger, Drawer } from './common';
 import { Dashboard } from './Dashboard';
 import { HomeView, UnitView } from './Home';
 import { MeetingView } from './MeetingView';
@@ -25,6 +27,16 @@ export function Shell() {
   const View = {
     home: HomeView, unit: UnitView, student: StudentView, bulk: BulkView, dashboard: Dashboard, print: PrintView, staff: StaffView, meeting: MeetingView, semel: SemelView,
   }[s.ui.view];
+  // on a phone the navigation, text size and the user live in a side menu, opened from ☰
+  const [menu, setMenu] = useState(false);
+  const fontCtl = (
+    <span className="fontctl" role="group" aria-label="גודל הטקסט">
+      {SCALE_OPTS.map(([sc, l]) => (
+        <button key={sc} aria-pressed={s.data.scale === sc} title="גודל טקסט" onClick={() => s.setScale(sc)}>{l}</button>
+      ))}
+    </span>
+  );
+  const DEMO = 'גרסת הדגמה · כל התלמידים, המורים והנתונים מומצאים · הנתונים נשמרים רק בדפדפן הזה';
 
   return (
     <>
@@ -37,17 +49,26 @@ export function Shell() {
             ))}
           </nav>
           <div className="userbox">
-            <span className="fontctl" role="group" aria-label="גודל הטקסט">
-              {SCALE_OPTS.map(([sc, l]) => (
-                <button key={sc} aria-pressed={s.data.scale === sc} title="גודל טקסט" onClick={() => s.setScale(sc)}>{l}</button>
-              ))}
-            </span>
+            {fontCtl}
             <span><b>{R.name}</b> <span className="muted small">{R.title}</span></span>
             <button className="btn sm quiet" onClick={() => s.logout()}>יציאה</button>
           </div>
+          <button className="menu-btn" onClick={() => setMenu(true)} aria-haspopup="dialog" aria-label="תפריט"><Burger /></button>
         </div>
       </header>
-      <div className="ribbon"><div className="wrap">גרסת הדגמה · כל התלמידים, המורים והנתונים מומצאים · הנתונים נשמרים רק בדפדפן הזה</div></div>
+      <div className="ribbon"><div className="wrap"><span className="ribbon-long">{DEMO}</span><span className="ribbon-short">גרסת הדגמה · הנתונים מומצאים</span></div></div>
+      {menu && (
+        <Drawer label="תפריט" title={R.name} sub={R.title} onClose={() => setMenu(false)}>
+          <nav className="menu-nav" aria-label="ניווט ראשי">
+            {nav.map(([v, l]) => (
+              <button key={v} aria-current={cur === v ? 'page' : undefined} onClick={() => { setMenu(false); s.go(v, { q: '' }); }}>{l}</button>
+            ))}
+          </nav>
+          <div className="menu-sec"><span className="small muted">גודל הטקסט</span>{fontCtl}</div>
+          <div className="menu-sec"><span className="small muted">חטיבת הביניים · שכבת ח׳ · תשפ״ז</span><span className="small muted">{DEMO}</span></div>
+          <button className="btn quiet menu-out" onClick={() => s.logout()}>יציאה</button>
+        </Drawer>
+      )}
       <main className="page wrap"><View /></main>
       <footer className="foot">
         <div className="wrap">

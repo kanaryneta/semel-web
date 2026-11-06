@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { FormSectionKey, ListSectionKey, SectionKey, Status } from '../types';
 import { DOT, SECTIONS, STATUS_LABEL, countsNow, isDomain } from '../config/tik';
 import { STUDENTS } from '../config/demoSchool';
 import { pctOf } from '../lib/util';
 import { useStore } from '../store';
-import { Avatar, Bar, Crumbs, SaveStatus, StatusChip } from './common';
+import { Avatar, Bar, Burger, Crumbs, Drawer, SaveStatus, StatusChip } from './common';
 import { FormSection } from './sections/FormSection';
 import { HobbiesSection } from './sections/HobbiesSection';
 import { ListSection } from './sections/ListSection';
@@ -172,7 +172,7 @@ export function StudentView() {
         </section>
       </div>
       {menu && (
-        <Drawer onClose={() => setMenu(false)} title={`${st.first} ${st.last}`} sub={`${p.done} / ${p.total} פרקים למילוי עכשיו`}>
+        <Drawer label="פרקי התיק" onClose={() => setMenu(false)} title={`${st.first} ${st.last}`} sub={`${p.done} / ${p.total} פרקים למילוי עכשיו`}>
           <nav className="snav" aria-label="פרקי התיק">{list}</nav>
         </Drawer>
       )}
@@ -180,31 +180,3 @@ export function StudentView() {
   );
 }
 
-/** Three lines: the menu icon. */
-const Burger = () => (
-  <svg className="burger" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
-    <path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
-  </svg>
-);
-
-/** A panel that slides in from the side (a modal: Esc or a tap outside closes it). */
-function Drawer({ title, sub, onClose, children }: { title: string; sub: string; onClose: () => void; children: ReactNode }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const d = ref.current;
-    if (d && !d.open) d.showModal();
-    d?.querySelector<HTMLElement>('[aria-current="true"]')?.scrollIntoView({ block: 'center' });
-  }, []);
-  return (
-    <dialog ref={ref} className="drawer" aria-label="פרקי התיק" onClose={onClose}
-      onClick={(e) => { if (e.target === ref.current) ref.current?.close(); }}>
-      <div className="drawer-in">
-        <div className="drawer-head">
-          <div className="stack" style={{ gap: '.1rem' }}><b>{title}</b><span className="small muted">{sub}</span></div>
-          <button className="btn sm quiet" onClick={() => ref.current?.close()} aria-label="סגירה">✕</button>
-        </div>
-        {children}
-      </div>
-    </dialog>
-  );
-}

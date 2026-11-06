@@ -161,3 +161,32 @@ export function ConfirmDialog({ title, children, yes, danger, onYes, onClose }: 
     </dialog>
   );
 }
+
+/** Three lines: the menu icon. */
+export const Burger = () => (
+  <svg className="burger" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+    <path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+  </svg>
+);
+
+/** A panel that slides in from the side (a modal: Esc or a tap outside closes it). */
+export function Drawer({ label, title, sub, onClose, children }: { label: string; title: string; sub: string; onClose: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const d = ref.current;
+    if (d && !d.open) d.showModal();
+    d?.querySelector<HTMLElement>('[aria-current="true"]')?.scrollIntoView({ block: 'center' });
+  }, []);
+  return (
+    <dialog ref={ref} className="drawer" aria-label={label} onClose={onClose}
+      onClick={(e) => { if (e.target === ref.current) ref.current?.close(); }}>
+      <div className="drawer-in">
+        <div className="drawer-head">
+          <div className="stack" style={{ gap: '.1rem' }}><b>{title}</b><span className="small muted">{sub}</span></div>
+          <button className="btn sm quiet" onClick={() => ref.current?.close()} aria-label="סגירה">✕</button>
+        </div>
+        {children}
+      </div>
+    </dialog>
+  );
+}

@@ -83,6 +83,13 @@ dialog.confirm p{margin:0}
 .fontctl button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
 .ribbon{background:var(--mashov);color:var(--mashov-ink);font-size:.85rem;font-weight:600}
 .ribbon .wrap{padding-block:.35rem}
+.ribbon-short,.menu-btn{display:none}
+.menu-btn{place-items:center;flex:none;width:2.8rem;height:2.8rem;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--accent);cursor:pointer}
+.menu-nav{display:flex;flex-direction:column;gap:.25rem}
+.menu-nav button{min-height:3rem;padding:.4rem .8rem;border:none;border-radius:8px;background:none;text-align:start;font-weight:700;color:var(--ink);cursor:pointer}
+.menu-nav button[aria-current="page"]{background:var(--accent-soft);color:var(--accent)}
+.menu-sec{display:flex;flex-direction:column;align-items:flex-start;gap:.4rem;padding-top:.75rem;border-top:1px solid var(--line)}
+.menu-out{margin-top:auto}
 main.page{padding-block:1.5rem 3rem}
 footer.foot{border-top:1px solid var(--line);color:var(--muted);font-size:.85rem}
 footer.foot .wrap{padding-block:1rem 2rem;display:flex;flex-wrap:wrap;gap:.5rem 1.5rem;justify-content:space-between}
@@ -376,9 +383,12 @@ table.tbl{width:100%;border-collapse:collapse;min-width:34rem}
   .brow{grid-template-columns:minmax(0,1fr)}
   .convo-entry{grid-template-columns:minmax(0,1fr)}
   .demo-roles{grid-template-columns:minmax(0,1fr)}
-  .mainnav{order:3;flex-basis:100%}
-  .topbar{position:static}
-  .userbox .small{display:none}
+  /* phone: one slim row (the name and ☰); the navigation, text size and the user move to the side menu */
+  .topbar .wrap{flex-wrap:nowrap;justify-content:space-between;padding-block:.4rem}
+  .topbar .brand{font-size:1.2rem}
+  .topbar .brand small,.topbar .mainnav,.topbar .userbox,.ribbon-long{display:none}
+  .menu-btn{display:inline-grid}
+  .ribbon-short{display:inline}
   .snav{top:auto}
 }
 @media (prefers-reduced-motion:no-preference){
