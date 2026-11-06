@@ -65,6 +65,9 @@ export function HomeView() {
   // a homeroom teacher who also teaches a subject elsewhere: the homeroom class gets its own place at the top
   const home = units.some((u) => u.as) ? units.find((u) => !u.group && !u.as) : undefined;
   const rest = units.filter((u) => u !== home);
+  // the other classes usually share one role and one set of sections: say it once above them, not on every card
+  const restSame = rest.every((u) => u.as === rest[0].as && secList(s.unitSecs(u)) === secList(s.unitSecs(rest[0])));
+  const restSorted = byGrade(rest).flatMap(([, us]) => us);
   const hits = s.ui.q ? myIds.map((i) => STUDENTS[i]).filter((st) => `${st.first} ${st.last}`.includes(s.ui.q)).sort(byClass) : [];
 
   return (
@@ -72,10 +75,8 @@ export function HomeView() {
       <div className="stack" style={{ gap: '.4rem' }}>
         <h1>שלום, {s.role.first}</h1>
         <p className="muted">
-          יש לך <b className="num">{myIds.length}</b> תלמידים עם תיק סמ״ל ב-{units.length} {plural}. בוחרים {grp ? 'קבוצה' : 'כיתה'} ומתחילים למלא.{' '}
-          {sameSecs
-            ? <>בכל תיק מופיעים רק הפרקים שלך: <b>{secList(s.unitSecs(units[0]))}</b>.</>
-            : <>בכל תיק מופיעים רק הפרקים שבאחריותך, והם תלויים בתפקיד שלך בכיתה: בכיתת החינוך כל פרקי המחנך/ת, ובכיתות שבהן את/ה מלמד/ת רק פרקי המורה המקצועי.</>}
+          יש לך <b className="num">{myIds.length}</b> תלמידים עם תיק סמ״ל ב-{units.length} {plural}.
+          {sameSecs && <> הפרקים שלך בכל תיק: <b>{secList(s.unitSecs(units[0]))}</b>.</>}
         </p>
       </div>
       <ResumeCard />
@@ -100,15 +101,17 @@ export function HomeView() {
               <UnitCard u={home} showSecs={!sameSecs} home />
             </section>
           )}
-          {home && <h3 className="part-head">כיתות שבהן את/ה מלמד/ת</h3>}
-          {byGrade(rest).map(([g, us]) => (
-            <section className="stack" key={g} aria-label={`שכבת ${g}`}>
-              <h4 className="grade-head">שכבת {g}</h4>
-              <div className="units">
-                {us.map((u) => <UnitCard key={u.key} u={u} showSecs={!sameSecs} />)}
+          <section className="stack" aria-label={home ? 'כיתות שבהן את/ה מלמד/ת' : plural}>
+            {home && (
+              <div className="stack" style={{ gap: '.15rem' }}>
+                <h3 className="part-head">{restSame && rest[0].as ? `כיתות שבהן את/ה ${rest[0].as}` : 'כיתות שבהן את/ה מלמד/ת'}</h3>
+                {restSame && <p className="small muted">הפרקים שלך בכיתות האלה: {secList(s.unitSecs(rest[0]))}</p>}
               </div>
-            </section>
-          ))}
+            )}
+            <div className="units">
+              {restSorted.map((u) => <UnitCard key={u.key} u={u} showSecs={!sameSecs && !restSame} />)}
+            </div>
+          </section>
         </>
       )}
     </div>
@@ -122,19 +125,22 @@ function UnitCard({ u, showSecs, home }: { u: Unit; showSecs: boolean; home?: bo
   // a mixed group: how many of its students come from each class
   const per = u.group ? [...new Set(u.ids.map((i) => STUDENTS[i].cls))].sort().map((c) => [c, u.ids.filter((i) => STUDENTS[i].cls === c).length] as const) : [];
   return (
-    <div className={`card unit${home ? ' home' : ''}`}>
+    <div className={`card unit${home ? ' home' : ''}${st.n ? ' go' : ''}`}>
       <div className="spread">
-        <h3 className="unit-name">{u.label}</h3>
+        {/* the class name is the card's one button, stretched over the whole card */}
+        <h3 className="unit-name">{st.n ? <button className="stretch" onClick={() => s.openUnit(u.key)}>{u.label}</button> : u.label}</h3>
         {!st.n ? <span className="chip empty">אין תיקים</span> : left ? <span className="chip partial">{left} טרם הושלמו</span> : <span className="chip done">הכול הושלם</span>}
       </div>
-      <p className="small muted">{u.group ? <>תלמידים מ{per.map(([c, n], k) => <span key={c}>{k ? ', ' : ''}{c} (<span className="num">{n}</span>)</span>)}</> : u.sub} · <span className="num">{st.n}</span> תיקי סמ״ל</p>
-      {showSecs && <p className="small"><span className="chip mashov">{u.as ?? 'מחנך/ת'}</span> {u.as ? <>הפרקים שלך כאן: {secList(s.unitSecs(u))}</> : <>כל פרקי המחנך/ת{u.also && <> ו{u.also}</>} (<span className="num">{s.unitSecs(u).length}</span>)</>}</p>}
+      <p className="small muted">
+        {u.group ? <>תלמידים מ{per.map(([c, n], k) => <span key={c}>{k ? ', ' : ''}{c} (<span className="num">{n}</span>)</span>)}</> : u.sub} · <span className="num">{st.n}</span> תיקי סמ״ל
+        {home && showSecs && <> · כל פרקי המחנך/ת{u.also && <> ו{u.also}</>} (<span className="num">{s.unitSecs(u).length}</span>)</>}
+      </p>
+      {!home && showSecs && <p className="small"><span className="chip mashov">{u.as ?? 'מחנך/ת'}</span> {u.as ? <>הפרקים שלך כאן: {secList(s.unitSecs(u))}</> : <>כל פרקי המחנך/ת{u.also && <> ו{u.also}</>} (<span className="num">{s.unitSecs(u).length}</span>)</>}</p>}
       {st.n ? (
-        <>
+        <div className="unit-foot">
           <Bar pct={pctOf(st.done, st.total)} />
-          <p className="small muted num">{st.done} מתוך {st.total} פרקים מולאו</p>
-          <button className="btn primary" onClick={() => s.openUnit(u.key)}>לרשימת התלמידים ←</button>
-        </>
+          <div className="spread small"><span className="muted num">{st.done} מתוך {st.total} פרקים מולאו</span><span className="go-cta" aria-hidden="true">לרשימת התלמידים ←</span></div>
+        </div>
       ) : (
         <>
           <p className="small muted">עוד אין תלמידים מהכיתה הזו ברשימת תיקי הסמ״ל, אז אין כאן מה למלא.</p>

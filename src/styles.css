@@ -40,7 +40,7 @@ body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:1re
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--surface)}
 *{box-sizing:border-box}
 h1,h2,h3{font-family:var(--display);font-weight:700;line-height:1.2;text-wrap:balance;margin:0}
-h1{font-size:1.9rem} h2{font-size:1.45rem} h3{font-size:1.1rem;font-family:var(--body);font-weight:800}
+h1{font-size:1.6rem} h2{font-size:1.28rem} h3{font-size:1.1rem;font-family:var(--body);font-weight:800}
 p{margin:0}
 button,input,select,textarea{font:inherit;color:inherit}
 :focus-visible{outline:3px solid var(--accent);outline-offset:2px}
@@ -156,13 +156,21 @@ textarea.input{min-height:6.5rem;resize:vertical;line-height:1.5}
 .brow .avatar{width:2.2rem;height:2.2rem;font-size:.85rem}
 .srow .prog{display:flex;flex-direction:column;gap:.3rem}
 
-.units{display:grid;grid-template-columns:repeat(auto-fit,minmax(16rem,1fr));gap:1rem}
+.units{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr));gap:1rem}
 .unit{display:flex;flex-direction:column;gap:.6rem}
 .part-head{font-family:var(--display);font-size:1.3rem;margin-top:.5rem}
 .unit.home{border-inline-start:5px solid var(--accent)}
 .unit.home .btn{align-self:flex-start}
 .grade-head{margin:0;font-weight:700;font-family:var(--display);font-size:1.15rem;color:var(--muted);border-bottom:1px solid var(--line);padding-bottom:.35rem}
 .unit .unit-name{font-family:var(--display);font-size:1.4rem;font-weight:700}
+.unit.go{position:relative;transition:border-color .15s,background .15s}
+.unit.go:hover{border-color:var(--accent);background:var(--surface-2)}
+.unit.go:focus-within{outline:3px solid var(--accent);outline-offset:2px}
+.unit .stretch{all:unset;cursor:pointer}
+.unit .stretch::after{content:"";position:absolute;inset:0;border-radius:12px}
+.unit .stretch:focus-visible{outline:none}
+.unit-foot{display:flex;flex-direction:column;gap:.45rem;margin-top:auto}
+.go-cta{color:var(--accent);font-weight:700;white-space:nowrap}
 
 /* Student file */
 .crumbs{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;color:var(--muted);font-weight:600}
@@ -347,7 +355,7 @@ table.tbl{width:100%;border-collapse:collapse;min-width:34rem}
   .kpis{grid-template-columns:minmax(0,1fr)}
 }
 @media (max-width:640px){
-  h1{font-size:1.55rem}
+  h1{font-size:1.4rem} h2{font-size:1.12rem}
   .opts{grid-template-columns:minmax(0,1fr)}
   .yn{grid-template-columns:minmax(0,1fr)}
   .yn .opts{grid-template-columns:repeat(2,minmax(0,1fr))}
