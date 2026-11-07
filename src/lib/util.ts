@@ -17,9 +17,13 @@ export function fmtDate(d: Date | string): string {
   return `${pad2(x.getDate())}.${pad2(x.getMonth() + 1)}.${x.getFullYear()}`;
 }
 
-export function todayISO(): string {
-  const t = new Date();
+/** The day (ISO) of a moment, in this device's time zone: "2026-11-08", also for a time saved in UTC. */
+export function dayISO(t: Date): string {
   return `${t.getFullYear()}-${pad2(t.getMonth() + 1)}-${pad2(t.getDate())}`;
+}
+
+export function todayISO(): string {
+  return dayISO(new Date());
 }
 
 /** The same day a year before (ISO), e.g. 2026-11-07 → 2025-11-07. */

@@ -13,9 +13,9 @@
  * Passwords are kept only as scrypt hashes (the account's `codeHash` holds the temporary one).
  */
 import { prisma } from './db';
-import { schoolData, staffMember } from './school';
+import { changeSchool, schoolData, staffMember } from './school';
 import { hasRole } from '../src/config/demoSchool';
-import type { User } from '../src/types';
+import type { ResetAsk, User } from '../src/types';
 import { hashSecret, passwordProblem, sameSecret, verifySecret } from './secrets';
 
 export const MAX_TRIES = 5;
@@ -150,7 +150,38 @@ export async function resetPassword(tz: string, temp: string): Promise<{ expires
     }),
     prisma.session.deleteMany({ where: { tz } }),
   ]);
+  await clearResetAsks(tz);
   return { expires };
+}
+
+/** A request stays in the coordinators' bell this long; the same teacher asks again only after a day. */
+export const ASK_DAYS = 7;
+const ASK_AGAIN_MS = 86_400_000;
+
+/**
+ * "שכחתי את הסיסמה": the teacher with this ID number asks the inclusion coordinator for a temporary password.
+ * Nothing happens for an ID number that isn't on the staff (and the page says the same either way).
+ * Returns whether a new request was added.
+ */
+export async function askReset(tz: string): Promise<boolean> {
+  let added = false;
+  const now = Date.now();
+  await changeSchool((data) => {
+    if (!staffMember(data, tz)) return null;
+    const asks = ((data.resetAsks as ResetAsk[] | undefined) ?? []).filter((a) => now - new Date(a.at).getTime() < ASK_DAYS * 86_400_000);
+    if (asks.some((a) => a.tz === tz && now - new Date(a.at).getTime() < ASK_AGAIN_MS)) return null;
+    added = true;
+    return { ...data, resetAsks: [...asks.filter((a) => a.tz !== tz), { tz, at: new Date(now).toISOString() }] };
+  });
+  return added;
+}
+
+/** Her password was reset: her request leaves the bell. */
+export async function clearResetAsks(tz: string, by?: string) {
+  await changeSchool((data) => {
+    const asks = (data.resetAsks as ResetAsk[] | undefined) ?? [];
+    return asks.some((a) => a.tz === tz) ? { ...data, resetAsks: asks.filter((a) => a.tz !== tz) } : null;
+  }, by);
 }
 
 /** Whether each person already chose a password, or has a temporary one waiting (for the staff pool). */

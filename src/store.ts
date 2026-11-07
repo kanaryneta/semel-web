@@ -5,7 +5,7 @@
  */
 // (the namespace, not the named hook: the server imports this module for its rules, and has no such hook)
 import * as React from 'react';
-import type { ByEntry, DomainKey, FormSectionKey, FormValues, ListSectionKey, RemovedEntry, Role, RoleKey, SectionKey, SemelEntry, StudentRecord, Unit, User, View } from './types';
+import type { ByEntry, DomainKey, FormSectionKey, FormValues, ListSectionKey, RemovedEntry, ResetAsk, Role, RoleKey, SectionKey, SemelEntry, StudentRecord, Unit, User, View } from './types';
 import { BASE_TAGS, DOMAINS, DOMAIN_ORDER, PERIOD, SECTIONS, appliesTo, periodOf } from './config/tik';
 import { LISTS } from './config/forms';
 import {
@@ -16,7 +16,7 @@ import { analyze, byPerson, draftLine, draftStrengths, emptyRec, inFileOrder, se
 import { SERVER, Sync, api, type SyncData } from './lib/remote';
 import type { Snapshot } from './lib/sync';
 import { seed } from './lib/seed';
-import { byName, fmtDate, stem, todayISO, validId, yearAfter, yearBefore } from './lib/util';
+import { byName, dayISO, fmtDate, stem, todayISO, validId, yearAfter, yearBefore } from './lib/util';
 import { clearFiles, delFile, putFile, setFilePrefix } from './lib/files';
 import { ARCHIVE, yearLabel, type ArchiveYear, type ArchivedFile, type Grade } from './config/archive';
 
@@ -26,13 +26,15 @@ const LS = 'semel-web-v8';
 /** One line in the bell. */
 export interface Notif {
   id: string;
-  kind: 'alert' | 'added' | 'removed' | 'deadline' | 'msg';
+  kind: 'alert' | 'added' | 'removed' | 'deadline' | 'msg' | 'reset';
   /** ISO date */
   date: string;
   text: string;
   sub: string;
   /** the student it is about, to open the file */
   sid?: number;
+  /** a password-reset request: the teacher who asked (תעודת זהות) */
+  tz?: string;
 }
 
 /** A reminder sent to teachers from the dashboard, e.g. to finish filling the files. */
@@ -79,6 +81,8 @@ export interface Persisted {
   pins?: Record<string, SectionKey[]>;
   /** reminders sent to teachers from the dashboard; each teacher sees the ones sent to her in the bell */
   msgs?: StaffMsg[];
+  /** "שכחתי את הסיסמה" requests from the sign-in page (on the server; only the inclusion coordinators get them) */
+  resetAsks?: ResetAsk[];
   /** each coordinator's own wording of the usual reminder to teachers (by תעודת זהות); unset: the built-in one */
   remindText?: Record<string, string>;
   /** the students each coordinator keeps in "תלמידים שדורשים תשומת לב", in order (by תעודת זהות) */
@@ -260,6 +264,11 @@ export class Store {
   async setPassword(tz: string, temp: string, password: string): Promise<string | null> {
     const r = await api('/api/auth/setup', { body: { tz, temp, password } });
     return r.ok ? (await this.enter(true)) ?? (this.ui.user ? null : 'הכניסה נכשלה. נסו שוב.') : r.error;
+  }
+  /** "שכחתי את הסיסמה" on the sign-in page: asks the inclusion coordinator for a temporary password. Returns an error to show, or null. */
+  async askReset(tz: string): Promise<string | null> {
+    const r = await api('/api/auth/forgot', { body: { tz } });
+    return r.ok ? null : r.error;
   }
   /** The signed-in person changes her own password. Returns an error to show, or null. */
   async changePassword(current: string, next: string): Promise<string | null> {
@@ -447,6 +456,13 @@ export class Store {
     // reminders the coordinators sent to this teacher
     (this.data.msgs ?? []).forEach((m) => {
       if (m.to.includes(this.me.name)) out.push({ id: m.id, kind: 'msg', date: m.date, text: m.text, sub: `הודעה מ${m.from}, ${m.fromTitle}` });
+    });
+    // "שכחתי את הסיסמה" from the sign-in page: the inclusion coordinators give the temporary password
+    if (this.addsStaff) (this.data.resetAsks ?? []).forEach((a) => {
+      const u = this.userByTz(a.tz);
+      const day = dayISO(new Date(a.at));
+      if (!u || u.tz === this.me.tz || daysAgo(day) > 7) return;
+      out.push({ id: `reset-${a.tz}-${a.at}`, kind: 'reset', date: day, text: `${u.name} ביקש/ה איפוס סיסמה`, sub: `${this.titleOf(u)} · לחיצה לאיפוס`, tz: a.tz });
     });
     const cleared = new Set(this.data.notifCleared?.[this.me.tz] ?? []);
     return out.filter((n) => !cleared.has(n.id)).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));

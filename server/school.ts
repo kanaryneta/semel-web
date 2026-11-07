@@ -51,6 +51,20 @@ export async function schoolData(): Promise<Record<string, unknown>> {
   return row.data as Record<string, unknown>;
 }
 
+/**
+ * Changes the school's data on the server itself (not from an app's patch), in one transaction:
+ * `change` gets the data as it is now and returns it changed, or null to leave it.
+ * The version moves on, so every app takes the change in on its next sync.
+ */
+export async function changeSchool(change: (data: Record<string, unknown>) => Record<string, unknown> | null, by?: string) {
+  await ensureSeeded();
+  await prisma.$transaction(async (tx) => {
+    const [row] = await tx.$queryRaw<{ data: Record<string, unknown> }[]>`SELECT data FROM "SchoolDoc" WHERE school = ${SCHOOL} FOR UPDATE`;
+    const next = change(row?.data ?? {});
+    if (next) await tx.schoolDoc.update({ where: { school: SCHOOL }, data: { data: asJson(next), version: { increment: 1 }, updatedBy: by ?? null } });
+  });
+}
+
 /** The person on the school's staff list, or undefined (someone taken off the staff can't sign in). */
 export function staffMember(school: Record<string, unknown>, tz: string): User | undefined {
   return ((school.users as User[] | undefined) ?? []).find((u) => u.tz === tz);

@@ -158,6 +158,8 @@ export class Access {
     if (!s.seesWholeArchive) out.graduates = ((school.graduates as ArchivedFile[] | undefined) ?? []).filter((f) => f.years.some((y) => y.homeroom === me.name));
     // the students' past classes are kept for the move up a year, which only the inclusion coordinator runs
     if (!s.is('hachala')) delete out.past;
+    // the password-reset requests: only the inclusion coordinators, who give the temporary passwords
+    if (!s.addsStaff) delete out.resetAsks;
     return out;
   }
 
@@ -187,7 +189,7 @@ export class Access {
         }
         out[k] = v;
       } else {
-        // users, assign, school, past, graduates, rolled
+        // users, assign, school, past, graduates, rolled, resetAsks
         if (!s.is('hachala')) throw new Denied(k);
         out[k] = v;
       }

@@ -505,8 +505,8 @@ function ResetForm({ user, onDone, onAnother, onCancel }: { user: User; onDone?:
   );
 }
 
-/** Right after adding a teacher: her first temporary password. */
-function ResetDialog({ user, onClose }: { user: User; onClose: () => void }) {
+/** A temporary password in a dialog: right after adding a teacher, or from her request in the bell. */
+export function ResetDialog({ user, onClose, intro }: { user: User; onClose: () => void; intro?: string }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [done, setDone] = useState(false);
   useEffect(() => { const d = ref.current; if (d && !d.open) d.showModal(); }, []);
@@ -515,7 +515,7 @@ function ResetDialog({ user, onClose }: { user: User; onClose: () => void }) {
     <dialog ref={ref} className="confirm" aria-labelledby="reset-title" onClose={onClose} onClick={(e) => { if (e.target === ref.current) close(); }}>
       <div className="stack">
         <h2 id="reset-title">סיסמה זמנית ל{user.name}</h2>
-        {!done && <p>כדי להיכנס בפעם הראשונה, {user.first} צריך/ה סיסמה זמנית ממך.</p>}
+        {!done && <p>{intro ?? `כדי להיכנס בפעם הראשונה, ${user.first} צריך/ה סיסמה זמנית ממך.`}</p>}
         <ResetForm user={user} onDone={() => setDone(true)} onCancel={done ? undefined : close} />
         {done && <div className="row"><button className="btn primary" autoFocus onClick={close}>סיום</button></div>}
       </div>

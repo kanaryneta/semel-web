@@ -238,6 +238,16 @@ export interface User {
   grades?: Partial<Record<RoleKey, string[]>>;
 }
 
+/**
+ * "שכחתי את הסיסמה" on the sign-in page: a teacher asks the inclusion coordinator for a temporary password.
+ * Shown in the coordinators' bell until one of them resets that teacher's password (or 7 days pass).
+ */
+export interface ResetAsk {
+  tz: string;
+  /** when (ISO date and time) */
+  at: string;
+}
+
 /** A role, and the person the demo seeds in it. */
 export interface Role {
   name: string;

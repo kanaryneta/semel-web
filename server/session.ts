@@ -68,15 +68,22 @@ export async function endSession(req: Request): Promise<string> {
 export const IP_MAX_FAILS = 30;
 export const IP_WINDOW_MS = 15 * 60_000;
 const FAILS = ['login-failed', 'password-set-failed'];
-export async function ipBlocked(req: Request): Promise<number> {
+export const ipBlocked = (req: Request) => ipWait(req, FAILS, IP_MAX_FAILS);
+
+/** Password-reset requests from one network address: at most 5 in 15 minutes (so nobody floods the coordinator's bell). */
+export const IP_MAX_ASKS = 5;
+export const askBlocked = (req: Request) => ipWait(req, ['reset-asked'], IP_MAX_ASKS);
+
+/** The minutes left until this address may try again, after `max` of these actions in 15 minutes; 0 when it may. */
+async function ipWait(req: Request, actions: string[], max: number): Promise<number> {
   const ip = ipOf(req);
   if (!ip) return 0;
   const since = new Date(Date.now() - IP_WINDOW_MS);
   const rows = await prisma.auditLog.findMany({
-    where: { ip, action: { in: FAILS }, at: { gt: since } },
-    select: { at: true }, orderBy: { at: 'asc' }, take: IP_MAX_FAILS,
+    where: { ip, action: { in: actions }, at: { gt: since } },
+    select: { at: true }, orderBy: { at: 'asc' }, take: max,
   });
-  if (rows.length < IP_MAX_FAILS) return 0;
+  if (rows.length < max) return 0;
   // free again once the oldest of them is 15 minutes old
   return Math.max(1, Math.ceil((rows[0].at.getTime() + IP_WINDOW_MS - Date.now()) / 60_000));
 }

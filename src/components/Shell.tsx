@@ -11,7 +11,7 @@ import { Dashboard } from './Dashboard';
 import { HomeView, UnitView } from './Home';
 import { MeetingView } from './MeetingView';
 import { PasswordDialog } from './PasswordDialog';
-import { StaffView } from './StaffView';
+import { ResetDialog, StaffView } from './StaffView';
 import { PrintView } from './PrintView';
 import { SemelView } from './SemelView';
 import { StudentView } from './StudentView';
@@ -94,7 +94,7 @@ function BellIcon() {
   );
 }
 
-const KIND_MARK: Record<Notif['kind'], string> = { alert: 'bad', added: 'ok', removed: 'skip', deadline: 'warn', msg: 'warn' };
+const KIND_MARK: Record<Notif['kind'], string> = { alert: 'bad', added: 'ok', removed: 'skip', deadline: 'warn', msg: 'warn', reset: 'warn' };
 
 /** The bell: what changed for this teacher, and notifications to the phone. */
 function Bell() {
@@ -103,7 +103,11 @@ function Bell() {
   // what was new when the panel opened stays marked while it is open
   const [fresh, setFresh] = useState<Set<string>>(new Set());
   const list = s.notifications();
+  /** a password-reset request opened from the bell */
+  const [resetTz, setResetTz] = useState<string | null>(null);
+  const resetUser = resetTz ? s.userByTz(resetTz) : undefined;
   return (
+    <>
     <Pop id="bell-panel" label={unread.length ? `התראות, ${unread.length} חדשות` : 'התראות'} face={<BellIcon />} badge={unread.length}
       onOpen={() => { setFresh(new Set(unread.map((n) => n.id))); s.markAllSeen(); }}>
       {(close) => (
@@ -116,7 +120,7 @@ function Bell() {
             <ul className="notif-list">
               {list.map((n) => (
                 <li key={n.id}>
-                  <button className={`notif ${fresh.has(n.id) ? 'new' : ''}`} onClick={() => { close(); s.openNotif(n); }}>
+                  <button className={`notif ${fresh.has(n.id) ? 'new' : ''}`} onClick={() => { close(); if (n.kind === 'reset' && n.tz) setResetTz(n.tz); else s.openNotif(n); }}>
                     <i className={`notif-dot ${KIND_MARK[n.kind]}`} aria-hidden="true" />
                     <span className="notif-txt">
                       <b>{n.text}</b>
@@ -138,6 +142,9 @@ function Bell() {
         </>
       )}
     </Pop>
+    {resetUser && <ResetDialog user={resetUser} onClose={() => setResetTz(null)}
+      intro={`${resetUser.first} ביקש/ה בדף הכניסה סיסמה זמנית. כתבו סיסמה זמנית ואמרו אותה ל${resetUser.first} באופן אישי.`} />}
+    </>
   );
 }
 

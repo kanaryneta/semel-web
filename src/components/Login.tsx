@@ -45,6 +45,9 @@ function ServerLogin() {
   /** keep the ID number (and, once signed in, the name) on this device for next time */
   const [keep, setKeep] = useState(false);
   const [forgot, setForgot] = useState(false);
+  /** "שכחתי את הסיסמה": the request to the inclusion coordinator was sent */
+  const [asked, setAsked] = useState(false);
+  const [askErr, setAskErr] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const newRef = useRef<HTMLInputElement>(null);
@@ -83,6 +86,14 @@ function ServerLogin() {
     setBusy(false);
     if (bad) { setErr(bad); setPw(''); setPw2(''); }
     else signedIn();
+  };
+  const ask = async () => {
+    if (busy) return;
+    if (!validId(tz.replace(/\D/g, ''))) { setAskErr('הקלידו קודם את מספר תעודת הזהות שלך (9 ספרות) בשדה למעלה.'); document.getElementById('login-id')?.focus(); return; }
+    setBusy(true); setAskErr('');
+    const bad = await s.askReset(tz9);
+    setBusy(false);
+    if (bad) setAskErr(bad); else setAsked(true);
   };
   const back = () => { setStep('login'); setTemp(''); setPw(''); setPw2(''); setErr(''); };
 
@@ -135,9 +146,21 @@ function ServerLogin() {
             ? <button className="btn link" type="button" aria-expanded={forgot} onClick={() => setForgot(!forgot)}>כניסה ראשונה, או ששכחתי את הסיסמה</button>
             : <button className="btn link" type="button" onClick={back}>חזרה</button>}
           {step === 'login' && forgot && (
-            <p className="small muted" role="status">
-              פנו לרכזת ההכלה: היא תיתן לך סיסמה זמנית. נכנסים איתה כאן, כרגיל, ואז בוחרים סיסמה אישית.
-            </p>
+            <div className="stack forgot" style={{ gap: '.5rem' }}>
+              <p className="small muted">
+                רכזת ההכלה נותנת סיסמה זמנית. נכנסים איתה כאן, כרגיל, ואז בוחרים סיסמה אישית.
+              </p>
+              {asked ? (
+                <p className="small ok-note" role="status">
+                  הבקשה נשלחה. אם תעודת הזהות רשומה במערכת, רכזת ההכלה תקבל אותה ותיתן לך סיסמה זמנית.
+                </p>
+              ) : (
+                <>
+                  <div><button className="btn sm" type="button" onClick={ask} disabled={busy}>שליחת בקשה לרכזת ההכלה</button></div>
+                  {askErr && <p className="err small" role="alert">{askErr}</p>}
+                </>
+              )}
+            </div>
           )}
         </form>
         {step === 'login' && <DemoUsers onPick={(u) => { setHello(''); setTz(u.tz); setErr(''); document.getElementById('login-pw')?.focus(); }} />}

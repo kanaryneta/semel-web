@@ -3,12 +3,12 @@
  *   npx tsx --env-file=.env scripts/test-passwords.ts
  * The accounts it touches are put back as they were at the end (their sessions are signed out).
  */
-import { changePassword, resetPassword, setPassword, signIn, tempProblem } from '../server/accounts';
+import { askReset, changePassword, resetPassword, setPassword, signIn, tempProblem } from '../server/accounts';
 import { prisma } from '../server/db';
 import { passwordProblem } from '../server/secrets';
 import { IP_MAX_FAILS, ipBlocked } from '../server/session';
-import { schoolData } from '../server/school';
-import type { User } from '../src/types';
+import { changeSchool, schoolData } from '../server/school';
+import type { ResetAsk, User } from '../src/types';
 
 const SETUP = '482910375612';
 let failed = 0;
@@ -21,7 +21,15 @@ async function main() {
   const coord = users.find((u) => u.role === 'hachala')!;
   const teacher = users.find((u) => u.role === 'english')!;
   const saved = await prisma.account.findMany({ where: { tz: { in: [coord.tz, teacher.tz] } } });
+  const savedAsks = (await schoolData()).resetAsks;
+  const asksOf = async (tz: string) => (((await schoolData()).resetAsks as ResetAsk[] | undefined) ?? []).filter((a) => a.tz === tz).length;
   try {
+    // "שכחתי את הסיסמה": a request in the coordinators' bell
+    await changeSchool((d) => ({ ...d, resetAsks: [] }));
+    check('forgot: a teacher\'s request is added', (await askReset(teacher.tz)) && (await asksOf(teacher.tz)) === 1);
+    check('forgot: asking again the same day adds nothing', !(await askReset(teacher.tz)) && (await asksOf(teacher.tz)) === 1);
+    check('forgot: an ID number not on the staff adds nothing', !(await askReset('000000018')));
+
     // the coordinator makes up a temporary password
     check('temporary: 123456 is refused', !!tempProblem('123456', teacher.tz));
     check('temporary: the ID number is refused', !!tempProblem(teacher.tz, teacher.tz));
@@ -30,6 +38,7 @@ async function main() {
     check('temporary: "dana2026" is fine', tempProblem('dana2026', teacher.tz) === null);
     const r = await resetPassword(teacher.tz, 'dana2026');
     check('the coordinator resets the password', !('error' in r));
+    check('forgot: the reset clears her request', (await asksOf(teacher.tz)) === 0);
 
     // the teacher signs in with it, on the usual page
     const first = await signIn(teacher.tz, 'dana2026');
@@ -73,6 +82,7 @@ async function main() {
     check('address: another address is not stopped', (await ipBlocked(from('203.0.113.78'))) === 0);
     await prisma.auditLog.deleteMany({ where: { ip: IP } });
   } finally {
+    await changeSchool((d) => ({ ...d, resetAsks: savedAsks ?? [] }));
     await prisma.auditLog.deleteMany({ where: { ip: '203.0.113.77' } });
     await prisma.account.deleteMany({ where: { tz: { in: [coord.tz, teacher.tz] } } });
     for (const a of saved) await prisma.account.create({ data: { ...a, failed: 0, lockedUntil: null } });
