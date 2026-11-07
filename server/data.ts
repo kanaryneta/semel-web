@@ -93,8 +93,11 @@ export async function save(tz: string, patch: Patch): Promise<Pick<Snapshot, 'no
       // the yearly move up runs once: if someone else already moved the school up, this browser is behind
       const next = patch.school.school as { year?: number } | undefined;
       const was = cur.school as { year?: number } | undefined;
-      // (the school year changes only in the move up)
-      if (next?.year !== undefined && was?.year !== undefined && next.year <= was.year) throw new Conflict('year');
+      if (next?.year !== undefined && was?.year !== undefined) {
+        // the move up (it always writes `rolled`) goes to a later year; any other change (the filling deadline) keeps the year
+        const movesUp = 'rolled' in patch.school;
+        if (movesUp ? next.year <= was.year : next.year !== was.year) throw new Conflict('year');
+      }
       const data = { ...cur, ...access.checkSchool(cur, patch.school) };
       await tx.schoolDoc.update({ where: { school: SCHOOL }, data: { data: asJson(data), version: { increment: 1 }, updatedBy: tz } });
       out.school = pick(access.schoolFor(data), SCHOOL_KEYS);

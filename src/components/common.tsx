@@ -4,6 +4,8 @@ import { PERIOD, STATUS_LABEL } from '../config/tik';
 import { daysLeft } from '../lib/logic';
 import { SERVER } from '../lib/remote';
 import { fmtDate, pctOf } from '../lib/util';
+import { ALL_CLASSES } from '../config/demoSchool';
+import { staffRows } from '../lib/staff';
 import { useStore } from '../store';
 
 export const Bar = ({ pct }: { pct: number }) => (
@@ -39,6 +41,10 @@ export function DeadlineDialog({ onClose }: { onClose: () => void }) {
   const close = () => ref.current?.close();
   const bad = !date ? 'בחרו תאריך.' : date < min ? 'התאריך כבר עבר. בחרו תאריך מהיום והלאה.' : date > max ? `אפשר לבחור עד סוף שנת הלימודים (${fmtDate(max)}).` : '';
   const usual = `${s.school.year}-12-31`;
+  // the teachers who still have files to fill, across the school: they hear about the new date in their bell
+  const [behind] = useState(() => staffRows(s, [...ALL_CLASSES]).behind.filter((n) => n !== s.me.name));
+  const [notify, setNotify] = useState(true);
+  const changed = date !== s.deadlineISO();
   return (
     <dialog ref={ref} className="confirm" aria-labelledby="deadline-title" onClose={onClose}
       onClick={(e) => { if (e.target === ref.current) close(); }}>
@@ -54,8 +60,14 @@ export function DeadlineDialog({ onClose }: { onClose: () => void }) {
         {s.deadlineCustom() && date !== usual && usual >= min && (
           <div><button className="btn link sm" onClick={() => setDate(usual)}>חזרה למועד הרגיל ({fmtDate(usual)})</button></div>
         )}
+        {behind.length > 0 && (
+          <label className="row small">
+            <input type="checkbox" checked={notify} onChange={(e) => setNotify(e.target.checked)} />
+            {behind.length === 1 ? `לשלוח הודעה על המועד החדש ל${behind[0]}, שעוד לא סיים/ה למלא` : `לשלוח הודעה על המועד החדש ל-${behind.length} המורים שעוד לא סיימו למלא`}
+          </label>
+        )}
         <div className="row">
-          <button className="btn primary" disabled={!!bad} onClick={() => { s.setDeadline(date); close(); }}>שמירת המועד</button>
+          <button className="btn primary" disabled={!!bad} onClick={() => { if (changed) s.setDeadline(date, notify ? behind : []); close(); }}>שמירת המועד</button>
           <button className="btn quiet" autoFocus onClick={close}>ביטול</button>
         </div>
       </div>

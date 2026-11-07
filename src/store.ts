@@ -1029,18 +1029,23 @@ export class Store {
   deadlineCustom() { return !!this.school.deadline; }
   /** The dates she may choose: from today to the end of the school year (31.8). */
   deadlineRange() { return { min: todayISO(), max: `${this.school.year + 1}-08-31` }; }
-  /** A new date for everyone (null: back to the usual 31.12 of the school year). */
-  setDeadline(iso: string | null) {
+  /** The message to teachers about a new date. */
+  deadlineMsg(iso: string) { return `מועד המילוי של תיקי הסמ״ל השתנה: יש להשלים את מילוי התיקים עד ${fmtDate(iso)}. תודה!`; }
+  /** A new date for everyone (null: back to the usual 31.12 of the school year); `notify`: the teachers to tell about it, in their bell. */
+  setDeadline(iso: string | null, notify: string[] = []) {
     if (!this.setsDeadline) return;
     const { min, max } = this.deadlineRange();
     if (iso && (!/^\d{4}-\d{2}-\d{2}$/.test(iso) || iso < min || iso > max)) { this.toast(`בחרו תאריך בין ${fmtDate(min)} ל-${fmtDate(max)}.`); return; }
+    const to = [...new Set(notify)];
     this.update((d) => {
       const sc: School = { ...this.school };
       if (iso && iso !== `${sc.year}-12-31`) sc.deadline = iso; else delete sc.deadline;
       d.school = sc;
       applySchool(sc);
+      if (to.length) (d.msgs ??= []).push({ id: `msg-${Date.now()}`, date: todayISO(), from: this.me.name, fromTitle: this.titleOf(this.me), to, text: this.deadlineMsg(this.deadlineISO()) });
     });
-    this.toast(`מועד המילוי עודכן: כל המורים צריכים להגיש את התיקים עד ${fmtDate(PERIOD.deadline)}.`);
+    const sent = !to.length ? '' : to.length === 1 ? ` ההודעה נשלחה ל${to[0]}.` : ` ההודעה נשלחה ל-${to.length} מורים.`;
+    this.toast(`מועד המילוי עודכן: כל המורים צריכים להגיש את התיקים עד ${fmtDate(PERIOD.deadline)}.${sent}`);
   }
   /** "תשפ״ז" */
   get yearLabel() { return yearLabel(this.school.year); }
