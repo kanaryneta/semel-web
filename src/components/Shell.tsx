@@ -175,7 +175,7 @@ export function Shell() {
   // the grade coordinator fills nothing: her screens are the overview, the class view and the archive
   const nav: [Tab, string][] = [];
   // the inclusion coordinator's main page is all the files; the snapshot comes second
-  if (s.roleKey === 'hachala') nav.push(['home', s.homeLabel()], ['dashboard', 'תמונת מצב']);
+  if (s.is('hachala')) nav.push(['home', s.homeLabel()], ['dashboard', 'תמונת מצב']);
   else {
     if (R.dashboard) nav.push(['dashboard', 'תמונת מצב שכבתית']);
     if (s.fills || !R.dashboard) nav.push(['home', s.homeLabel()]);

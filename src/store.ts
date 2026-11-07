@@ -10,7 +10,7 @@ import { BASE_TAGS, DOMAINS, DOMAIN_ORDER, PERIOD, SECTIONS, appliesTo, periodOf
 import { LISTS } from './config/forms';
 import {
   ALL_CLASSES, BASE_SCHOOL, CLASSES, GRADE_ORDER, GRADE_ROLES, HATS, applySchool, classUp, gradeOf, type School, LIST_MANAGERS, ROLES, ROLE_LABEL, SEED_ASSIGN, SEED_MY_TAGS, SEED_REMOVED, SEED_SEMEL, SEED_USERS,
-  SHORT_M, STAFF_ADMINS, STAFF_FOLLOWERS, FULL_ACCESS, ALL_PAGES_ROLES, STUDENTS, assignedIn, groupName, titleOf, unitsFor, type Assignment, type HatKey,
+  SHORT_M, STAFF_ADMINS, STAFF_FOLLOWERS, FULL_ACCESS, ALL_PAGES_ROLES, STUDENTS, assignedIn, hasRole, rolesOf, setRoles, groupName, titleOf, unitsFor, type Assignment, type HatKey,
 } from './config/demoSchool';
 import { analyze, byPerson, draftLine, draftStrengths, emptyRec, inFileOrder, sectionState, studentProgress } from './lib/logic';
 import { SERVER, Sync, api, type SyncData } from './lib/remote';
@@ -349,7 +349,10 @@ export class Store {
   userByName(name: string) { return this.data.users.find((u) => u.name === name); }
   /** The signed-in teacher. */
   get me(): User { return this.userByTz(this.ui.user!)!; }
+  /** The signed-in teacher's main role. */
   get roleKey(): RoleKey { return this.me.role; }
+  /** The signed-in teacher has one of these roles (her main role or another one). */
+  is(...rks: RoleKey[]) { return hasRole(this.me, ...rks); }
   /** The role, with the signed-in person's name, title and short name. */
   get role(): Role {
     const u = this.me;
@@ -358,9 +361,9 @@ export class Store {
   }
   titleOf(u: User) { return titleOf(u, this.data.assign); }
   /** Whoever holds a grade-wide role now (the counsellor, for alerts). */
-  holder(rk: RoleKey) { return this.data.users.find((u) => u.role === rk); }
+  holder(rk: RoleKey) { return this.data.users.find((u) => hasRole(u, rk)); }
   /** Everyone in a role (a school can have two counsellors). */
-  holders(rk: RoleKey) { return this.data.users.filter((u) => u.role === rk); }
+  holders(rk: RoleKey) { return this.data.users.filter((u) => hasRole(u, rk)); }
   units(): Unit[] { return this.unitsOf(this.me); }
   /**
    * A teacher's classes and groups, with only the students on the Semel list: nobody fills a file for the others.
@@ -379,15 +382,15 @@ export class Store {
   /** The grade coordinator follows the grade, and a teacher not yet assigned anywhere has nothing to fill. */
   get fills() { return this.units().some((u) => this.unitSecs(u).length > 0); }
   /** Assigns teachers to classes: the inclusion coordinator. */
-  get managesStaff() { return STAFF_ADMINS.includes(this.roleKey); }
+  get managesStaff() { return this.is(...STAFF_ADMINS); }
   /** Follows the staff's progress and prepares the pedagogical meetings: the inclusion coordinator and the grade coordinator. */
-  get followsStaff() { return STAFF_FOLLOWERS.includes(this.roleKey); }
+  get followsStaff() { return this.is(...STAFF_FOLLOWERS); }
   /** Adds new teachers to the system, and hands over the grade-wide roles: the inclusion coordinator. */
-  get addsStaff() { return this.roleKey === 'hachala'; }
+  get addsStaff() { return this.is('hachala'); }
   /** Sees and edits every page of every file in the school: the inclusion coordinator, the psychologist, the learning-disabilities coordinator. */
-  get editsAll() { return FULL_ACCESS.includes(this.roleKey); }
+  get editsAll() { return this.is(...FULL_ACCESS); }
   /** Edits every page of the files she sees (the counsellor too, in her grade): a page counts as done when anyone completed it. */
-  get editsAllPages() { return ALL_PAGES_ROLES.includes(this.roleKey); }
+  get editsAllPages() { return this.is(...ALL_PAGES_ROLES); }
   curUnit(): Unit { const us = this.units(); return us.find((u) => u.key === this.ui.unit) ?? us[0]; }
   homeLabel() { const us = this.units(); return this.editsAll ? 'כל התיקים' : us.length === 1 ? 'הכיתה שלי' : us[0]?.group ? 'הקבוצות שלי' : 'הכיתות שלי'; }
 
@@ -407,7 +410,7 @@ export class Store {
     this.data.recs.forEach((r, sid) => {
       if (!this.inSemel(sid) || !mineCls.has(STUDENTS[sid].cls) || !this.seesPrivate(sid)) return;
       r.alerts.forEach((a) => {
-        if (a.by === this.roleKey && !['yoetzet', 'hachala'].includes(this.roleKey)) return;
+        if (a.by === this.roleKey && !this.is('yoetzet', 'hachala')) return;
         out.push({ id: `alert-${sid}-${a.d}-${a.date}`, kind: 'alert', date: a.date, text: `התראה מהיגד רגיש: ${name(sid)}`, sub: `${DOMAINS[a.d].title} · סומן ע״י ${ROLE_LABEL[a.by] ?? ROLES[a.by].short}`, sid });
       });
     });
@@ -503,7 +506,7 @@ export class Store {
   inSemel(sid: number) { return this.data.semel.some((e) => e.sid === sid); }
   listed(ids: number[]) { return ids.filter((i) => this.inSemel(i)); }
   /** The counsellor manages the list for her grade; the inclusion coordinator, the psychologist and the learning-disabilities coordinator for every class. */
-  get managesList() { return LIST_MANAGERS.includes(this.roleKey); }
+  get managesList() { return this.is(...LIST_MANAGERS); }
   /** The classes this user can add students in: every class, the whole grade, or a homeroom teacher's own class. */
   listClasses(): string[] {
     if (this.editsAll) return ALL_CLASSES;
@@ -570,9 +573,9 @@ export class Store {
    * The coordinator, the counsellor and the learning-disabilities coordinator search every closed file.
    * A homeroom teacher sees only the files of students she was homeroom teacher of. Subject teachers don't see the archive.
    */
-  get seesWholeArchive() { return LIST_MANAGERS.includes(this.roleKey) || this.roleKey === 'rakezet'; }
+  get seesWholeArchive() { return this.is(...LIST_MANAGERS, 'rakezet'); }
   /** Whether to show the archive at all: the list managers, and homeroom teachers (now, or of a past class). */
-  get seesArchive() { return this.seesWholeArchive || this.roleKey === 'mechanech' || this.homeClasses().length > 0 || this.archiveFiles().length > 0; }
+  get seesArchive() { return this.seesWholeArchive || this.is('mechanech') || this.homeClasses().length > 0 || this.archiveFiles().length > 0; }
   archiveFiles(): ArchivedFile[] {
     const all = [...(this.data.graduates ?? []), ...ARCHIVE];
     if (this.seesWholeArchive) return all;
@@ -597,9 +600,9 @@ export class Store {
   /** Homeroom teacher of this student (sees parents' details and the other private parts). */
   isHomeroomOf(sid: number) { return this.homeroomOf(STUDENTS[sid].cls) === this.me.name; }
   /** Sees the private pages (family, development, diagnoses, discussions): the homeroom teacher, the counsellor, the coordinators, the psychologist. */
-  seesPrivate(sid: number) { return ['yoetzet', 'psych', 'hachala', 'matal', 'rakezet'].includes(this.roleKey) || this.isHomeroomOf(sid); }
+  seesPrivate(sid: number) { return this.is('yoetzet', 'psych', 'hachala', 'matal', 'rakezet') || this.isHomeroomOf(sid); }
   /** The integration teacher sees only her own pages (מבדקי עמי״ת): in the full file and in the class view. */
-  get ownPagesOnly() { return this.roleKey === 'shiluv'; }
+  get ownPagesOnly() { const rks = rolesOf(this.me); return rks.includes('shiluv') && rks.every((r) => r === 'shiluv' || r === 'morah'); }
   /** The page shows in the full file (and its data in the class view). */
   seesPage(sid: number, sec: SectionKey) {
     if (this.ownPagesOnly) return this.secsFor(sid).includes(sec);
@@ -632,7 +635,7 @@ export class Store {
     if (!u) return;
     this.ui = { ...this.ui, user: tz, auth: { step: 'id', id: '', err: '' }, unit: null, q: '', filter: 'all', cls: null, grade: null };
     // the inclusion coordinator starts on all the files; the counsellor and the grade coordinator on their grade's snapshot
-    this.go(ROLES[u.role].dashboard && u.role !== 'hachala' ? 'dashboard' : 'home');
+    this.go(ROLES[u.role].dashboard && !hasRole(u, 'hachala') ? 'dashboard' : 'home');
   }
   logout(msg?: string) {
     if (SERVER) {
@@ -881,8 +884,9 @@ export class Store {
       out.push({ name: a.who, rk: this.userByName(a.who)?.role ?? 'morah', secs: h.sections, hat: a.hat });
     });
     this.data.users
-      .filter((u) => u.role === 'matal' || (u.role === 'yoetzet' && CLASSES.includes(st.cls)))
-      .forEach((u) => out.push({ name: u.name, rk: u.role, secs: ROLES[u.role].sections }));
+      .forEach((u) => (['matal', 'yoetzet'] as RoleKey[]).forEach((rk) => {
+        if (hasRole(u, rk) && (rk === 'matal' || CLASSES.includes(st.cls))) out.push({ name: u.name, rk, secs: ROLES[rk].sections });
+      }));
     return out;
   }
 
@@ -901,8 +905,9 @@ export class Store {
   private fixRoles(d: Persisted) {
     d.users.forEach((u) => {
       const home = d.assign.some((a) => a.who === u.name && a.hat === 'homeroom');
-      if (home && u.role === 'morah') u.role = 'mechanech';
-      if (!home && u.role === 'mechanech') u.role = 'morah';
+      const rks = rolesOf(u);
+      if (home && rks.includes('morah') && !rks.includes('mechanech')) setRoles(u, [...rks.filter((r) => r !== 'morah'), 'mechanech']);
+      if (!home && rks.includes('mechanech')) setRoles(u, rks.length > 1 ? rks.filter((r) => r !== 'mechanech') : ['morah']);
     });
   }
   setAssign(cls: string, hat: HatKey, who: string) {
@@ -927,16 +932,20 @@ export class Store {
     const next = this.userByName(to);
     if (!old || !next || from === to || !this.managesStaff) return;
     const n = this.assignsOf(from).length;
-    const gradeRole = GRADE_ROLES.includes(old.role) ? old.role : null;
+    const gradeRole = rolesOf(old).find((r) => GRADE_ROLES.includes(r)) ?? null;
     if (gradeRole === 'hachala' || (gradeRole && !this.addsStaff)) return;
     this.update((d) => {
       d.assign = d.assign.filter((a) => !(a.who === from && d.assign.some((x) => x.who === to && x.cls === a.cls && x.hat === a.hat)))
         .map((a) => (a.who === from ? { ...a, who: to } : a));
       const u = d.users.find((x) => x.name === to)!;
       const o = d.users.find((x) => x.name === from)!;
-      if (gradeRole) { u.role = gradeRole; o.role = 'morah'; }
+      if (gradeRole) {
+        setRoles(u, [...rolesOf(u), gradeRole]);
+        const left = rolesOf(o).filter((r) => r !== gradeRole);
+        setRoles(o, left.length ? left : ['morah']);
+      }
       // the new teacher does the old one's job: a shiluv teacher's classes go to someone who is now the shiluv teacher
-      else if (u.role === 'morah' && o.role !== 'mechanech') u.role = o.role;
+      else if (u.role === 'morah' && !u.also?.length && !hasRole(o, 'mechanech')) setRoles(u, rolesOf(o));
       this.fixRoles(d);
     });
     this.toast(`${to} מחליף/ה את ${from}${gradeRole ? ` כ${ROLE_LABEL[gradeRole]}` : ''}${n === 1 ? ' בשיבוץ אחד' : n ? ` ב-${n} שיבוצים` : ''}. מה ש${from} כבר מילא/ה נשאר בתיקים בשמו/ה.`);
@@ -948,10 +957,13 @@ export class Store {
   setGradeRole(rk: RoleKey, from: string | null, to: string) {
     if (!this.addsStaff || !GRADE_ROLES.includes(rk) || from === to || from === this.me.name) return;
     const u = this.userByName(to);
-    if (!u || GRADE_ROLES.includes(u.role)) return;
+    if (!u || hasRole(u, rk, 'hachala')) return;
     this.update((d) => {
-      if (from) { const o = d.users.find((x) => x.name === from); if (o?.role === rk) o.role = 'morah'; }
-      d.users.find((x) => x.name === to)!.role = rk;
+      const o = from ? d.users.find((x) => x.name === from) : undefined;
+      if (o && hasRole(o, rk)) { const left = rolesOf(o).filter((r) => r !== rk); setRoles(o, left.length ? left : ['morah']); }
+      // she keeps what she did until now (her classes stay hers), with the grade-wide role on top
+      const t = d.users.find((x) => x.name === to)!;
+      setRoles(t, [...rolesOf(t), rk]);
       this.fixRoles(d);
     });
     this.toast(`${to} עכשיו ${ROLE_LABEL[rk]}${from ? ` במקום ${from}` : ''}. בגרסה האמיתית ${u.first} מקבל/ת הודעה עם קישור למערכת.`);
@@ -960,7 +972,7 @@ export class Store {
    * Adds a teacher who isn't in the system yet, and assigns her where she was needed (if added from a class).
    * Returns an error to show, or null.
    */
-  addUser(f: { first: string; last: string; tz: string; phone: string; role: RoleKey; male: boolean }, slot?: { cls: string; hat: HatKey }): string | null {
+  addUser(f: { first: string; last: string; tz: string; phone: string; roles: RoleKey[]; male: boolean }, slot?: { cls: string; hat: HatKey }): string | null {
     if (!this.addsStaff) return 'רק רכזת ההכלה יכולה להוסיף מורים למערכת.';
     const first = f.first.trim(), last = f.last.trim();
     const name = `${first} ${last}`;
@@ -972,9 +984,14 @@ export class Store {
     const tz9 = tz.padStart(9, '0');
     if (this.userByTz(tz9)) return `תעודת הזהות הזו כבר רשומה במערכת, על שם ${this.userByTz(tz9)!.name}.`;
     if (!/^05\d{8}$/.test(phone)) return 'מספר הטלפון הנייד לא תקין: 10 ספרות שמתחילות ב-05. אליו נשלח קוד הכניסה.';
-    const role = slot && f.role === 'morah' && HATS[slot.hat].role ? HATS[slot.hat].role! : f.role;
+    if (!f.roles.length) return 'בחרו לפחות תפקיד אחד.';
+    // added to a class's place: she also has the role of that place (a homeroom teacher, an integration teacher)
+    const slotRole = slot && HATS[slot.hat].role;
+    const roles = slotRole && !f.roles.includes(slotRole) ? [...f.roles.filter((r) => r !== 'morah'), slotRole] : f.roles;
     this.update((d) => {
-      d.users.push({ tz: tz9, name, first, role, phone: phone.slice(-4), ...(f.male && { male: true }), addedBy: this.me.name, addedOn: todayISO() });
+      const u: User = { tz: tz9, name, first, role: 'morah', phone: phone.slice(-4), ...(f.male && { male: true }), addedBy: this.me.name, addedOn: todayISO() };
+      setRoles(u, roles);
+      d.users.push(u);
       if (slot) {
         d.assign = d.assign.filter((a) => !(a.cls === slot.cls && a.hat === slot.hat));
         d.assign.push({ ...slot, who: name });
@@ -996,7 +1013,7 @@ export class Store {
   /** Runs the move up for every 1.7 that has passed (the app may not have been opened on the day). */
   catchUp() {
     // on the server the move up changes every file, so only the inclusion coordinator's browser runs it (the server checks)
-    if (SERVER && (!this.ui.user || this.roleKey !== 'hachala')) return;
+    if (SERVER && (!this.ui.user || !this.is('hachala'))) return;
     let n = 0;
     while (todayISO() >= this.nextRollover && n++ < 10) this.rollover(true);
   }
@@ -1060,7 +1077,7 @@ export class Store {
 
   /* ---- demo ---- */
   /** On the server the demo reset is for everyone, so only the inclusion coordinator has it. */
-  get canReset() { return !SERVER || (this.demoServer && this.roleKey === 'hachala'); }
+  get canReset() { return !SERVER || (this.demoServer && this.is('hachala')); }
   reset() {
     if (!this.ui.resetArm) { this.setUi({ resetArm: true }); return; }
     if (SERVER) {

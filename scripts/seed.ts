@@ -13,11 +13,12 @@ import { resetPassword } from '../server/accounts';
 import { newCode } from '../server/secrets';
 import { prisma } from '../server/db';
 import { schoolData } from '../server/school';
+import { hasRole } from '../src/config/demoSchool';
 
 async function main() {
   const school = await schoolData();
   const users = (school.users as User[]) ?? [];
-  const who = process.argv.includes('--all') ? users : users.filter((u) => u.role === 'hachala');
+  const who = process.argv.includes('--all') ? users : users.filter((u) => hasRole(u, 'hachala'));
   if (!who.length) throw new Error('אין רכזת הכלה ברשימת הצוות');
   console.log('סיסמאות זמניות (בתוקף 7 ימים, לכניסה אחת, ואז בוחרים סיסמה):');
   for (const u of who) {

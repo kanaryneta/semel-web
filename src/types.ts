@@ -221,7 +221,10 @@ export interface User {
   tz: string;
   name: string;
   first: string;
+  /** the main role (the first in ROLE_ORDER among hers): what she sees first, how her entries are signed */
   role: RoleKey;
+  /** her other roles, when she has more than one (e.g. a grade coordinator who also teaches English); use rolesOf / hasRole */
+  also?: RoleKey[];
   /** mobile number, for the sign-in code */
   phone: string;
   /** addressed as a man (the titles use "מחנך", "מורה שילוב") */

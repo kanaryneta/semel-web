@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { PERIOD, SECTIONS } from '../config/tik';
-import { ALL_CLASSES, CLASSES, CLASS_HATS, FOLLOWED_GRADE, GRADE_STUDENTS, HATS, ROLES, STUDENTS, hatAs, idsOf, studentsIn } from '../config/demoSchool';
+import { ALL_CLASSES, CLASSES, CLASS_HATS, FOLLOWED_GRADE, GRADE_STUDENTS, HATS, ROLES, STUDENTS, hasRole, hatAs, idsOf, studentsIn } from '../config/demoSchool';
 import { lowCount, studentProgress } from '../lib/logic';
 import { byName, fmtDate, pctOf } from '../lib/util';
 import { store, useStore } from '../store';
@@ -15,7 +15,7 @@ export function Dashboard() {
   // the grade coordinator only follows; the inclusion coordinator and the counsellor also open files
   const coord = !s.fills;
   // the inclusion coordinator works with every grade in the school; the counsellor and the grade coordinator with theirs
-  const wide = s.roleKey === 'hachala';
+  const wide = s.is('hachala');
   const scope = wide ? [...ALL_CLASSES] : [...CLASSES];
   const pupils = wide ? STUDENTS.filter((st) => scope.includes(st.cls)) : GRADE_STUDENTS;
   // only students on the Semel list have a file; every teacher with pages in it counts
@@ -220,10 +220,10 @@ function staffRows(s: typeof store, scope: string[]) {
     });
   });
   // the learning-disabilities coordinator fills in every class, the counsellor in her grade
-  s.data.users.filter((u) => u.role === 'matal' || u.role === 'yoetzet').forEach((u) => {
-    const cls = u.role === 'yoetzet' ? scope.filter((c) => CLASSES.includes(c)) : scope;
-    people.push({ key: u.tz, name: u.name, title: s.titleOf(u), rk: u.role, ids: s.listed(idsOf((x) => cls.includes(x.cls))), secs: ROLES[u.role].sections });
-  });
+  s.data.users.forEach((u) => (['matal', 'yoetzet'] as RoleKey[]).filter((r) => hasRole(u, r)).forEach((r) => {
+    const cls = r === 'yoetzet' ? scope.filter((c) => CLASSES.includes(c)) : scope;
+    people.push({ key: `${u.tz}-${r}`, name: u.name, title: s.titleOf(u), rk: r, ids: s.listed(idsOf((x) => cls.includes(x.cls))), secs: ROLES[r].sections });
+  }));
   const missing: string[] = [
     ...scope.flatMap((cls) => CLASS_HATS.filter((hat) => !s.assigned(cls, hat)).map((hat) => s.slotName(cls, hat))),
   ];

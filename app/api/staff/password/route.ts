@@ -1,6 +1,7 @@
 import { accountStates, resetPassword } from '../../../../server/accounts';
 import { body, fail, json, sameOrigin, tzOf } from '../../../../server/http';
 import { schoolData, staffMember } from '../../../../server/school';
+import { hasRole } from '../../../../src/config/demoSchool';
 import { audit, currentTz } from '../../../../server/session';
 
 /** Only the inclusion coordinator resets passwords. */
@@ -8,7 +9,7 @@ async function coordinator(req: Request): Promise<{ tz: string; school: Record<s
   const tz = await currentTz(req);
   if (!tz) return fail(401, 'צריך להיכנס שוב.');
   const school = await schoolData();
-  if (staffMember(school, tz)?.role !== 'hachala') return fail(403, 'רק רכזת ההכלה מאפסת סיסמאות.');
+  if (!hasRole(staffMember(school, tz), 'hachala')) return fail(403, 'רק רכזת ההכלה מאפסת סיסמאות.');
   return { tz, school };
 }
 

@@ -74,6 +74,17 @@ export const ROLE_LABEL: Record<RoleKey, string> = {
   hachala: 'רכזת הכלה', rakezet: 'רכזת שכבה', yoetzet: 'יועצת', matal: 'מת״לית', psych: 'פסיכולוגית',
   mechanech: 'מחנך/ת', english: 'מורה לאנגלית', morah: 'מורה למתמטיקה', shiluv: 'מורת שילוב', sal: 'מורת סל אישי',
 };
+/** All of a person's roles, the main one first. */
+export const rolesOf = (u: User): RoleKey[] => [u.role, ...(u.also ?? []).filter((r) => r !== u.role)];
+/** The person has one of these roles (as her main role or another one). */
+export const hasRole = (u: User | undefined, ...rks: RoleKey[]) => !!u && rolesOf(u).some((r) => rks.includes(r));
+/** Gives a person these roles: the first in ROLE_ORDER is the main one, the rest are kept in `also`. */
+export function setRoles(u: User, rks: RoleKey[]) {
+  const all = ROLE_ORDER.filter((r) => rks.includes(r));
+  u.role = all[0] ?? 'morah';
+  if (all.length > 1) u.also = all.slice(1);
+  else delete u.also;
+}
 /** Who manages the staff: assigns teachers to classes and adds new people. */
 export const STAFF_ADMINS: RoleKey[] = ['hachala'];
 /** Who follows the staff's progress in the grade and prepares the pedagogical meetings (reading only, for the grade coordinator). */
@@ -276,19 +287,21 @@ export const HOME_SUB = 'כיתת החינוך שלך';
  * and one per ability group she teaches (across the classes of a grade, e.g. "אנגלית · הקבצה א׳" in ח׳1–ח׳4).
  */
 export function unitsFor(u: User, assign: Assignment[]): Unit[] {
-  const R = ROLES[u.role];
+  const rks = rolesOf(u);
   const mine = assign.filter((a) => a.who === u.name);
-  const own = (h: HatKey) => HATS[h].role === u.role;
+  const own = (h: HatKey) => !!HATS[h].role && rks.includes(HATS[h].role!);
   const home: Unit[] = [];
   const rest: Unit[] = [];
   ALL_CLASSES.forEach((c) => {
-    const wide = !!ROLE_CLASSES[u.role]?.includes(c);
+    // the roles that cover this class whole (a grade-wide role), and the pages they fill in it
+    const wideRoles = rks.filter((r) => ROLE_CLASSES[r]?.includes(c));
+    const wide = wideRoles.length > 0;
     const hats = mine.filter((a) => a.cls === c && !HATS[a.hat].group).map((a) => a.hat).sort(byHat);
     if (!wide && !hats.length) return;
     const isHome = hats.includes('homeroom');
     // a subject she teaches in a class that is hers anyway (her homeroom class) joins that class's card instead of a second one
     const foreign = hats.filter((h) => !own(h));
-    const secs = [...new Set([...(wide ? (ALL_PAGES_ROLES.includes(u.role) ? ALL_PAGES : R.sections) : []), ...hats.flatMap((h) => HATS[h].sections)])];
+    const secs = [...new Set([...wideRoles.flatMap((r) => (ALL_PAGES_ROLES.includes(r) ? ALL_PAGES : ROLES[r].sections)), ...hats.flatMap((h) => HATS[h].sections)])];
     // there only for some of the students (סל אישי): the store keeps just them
     const only = !wide && hats.every((h) => HATS[h].only) ? HATS[hats[0]].only : undefined;
     const base: Unit = {
@@ -315,13 +328,20 @@ export function unitsFor(u: User, assign: Assignment[]): Unit[] {
 
 /** "מחנכת ח׳1 ומורה להיסטוריה": the grade-wide roles by name, the others from what they are assigned. */
 export function titleOf(u: User, assign: Assignment[]): string {
-  if (GRADE_ROLES.includes(u.role)) return ROLES[u.role].title;
+  const rks = rolesOf(u);
+  const roleTitle = (r: RoleKey) => (u.male && SHORT_M[r]) || ROLES[r].title;
+  // the grade-wide roles by name, first; the others from what she is assigned
+  const named = rks.filter((r) => GRADE_ROLES.includes(r)).map((r) => ROLES[r].title);
   const mine = assign.filter((a) => a.who === u.name).sort((x, y) => byHat(x.hat, y.hat) || x.cls.localeCompare(y.cls));
   const homes = mine.filter((a) => a.hat === 'homeroom').map((a) => a.cls);
   const parts = [...new Set(mine.filter((a) => a.hat !== 'homeroom').map((a) => hatAs(a.hat, u.male)))];
   if (homes.length) parts.unshift(`${hatAs('homeroom', u.male)} ${homes.join(', ')}`);
-  if (!parts.length) return u.role === 'morah' ? 'מורה · עוד לא שובץ/ה' : u.male ? (SHORT_M[u.role] ?? ROLES[u.role].title) : ROLES[u.role].title;
-  return parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} ו${parts[parts.length - 1]}`;
+  // a role she has but isn't assigned in yet ("מורה לאנגלית" before she gets an English group)
+  const teaching = rks.filter((r) => !GRADE_ROLES.includes(r) && r !== 'morah' && r !== 'mechanech');
+  teaching.forEach((r) => { const t = roleTitle(r); if (!parts.some((p) => p.startsWith(t) || p === ROLES[r].short)) parts.push(t); });
+  const all = [...named, ...parts.filter((p) => !named.includes(p))];
+  if (!all.length) return rks.includes('mechanech') ? roleTitle('mechanech') : 'מורה · עוד לא שובץ/ה';
+  return all.length === 1 ? all[0] : `${all.slice(0, -1).join(', ')} ו${all[all.length - 1]}`;
 }
 
 /** Each teacher's own page-5 options, seen only by that teacher (by תעודת זהות). */
