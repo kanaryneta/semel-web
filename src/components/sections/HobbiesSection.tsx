@@ -10,6 +10,8 @@ function Conversations({ sid, kind, title }: { sid: number; kind: 'student' | 'p
   const list = s.rec(sid).convos[kind];
   const [date, setDate] = useState(todayISO());
   const [text, setText] = useState('');
+  // a conversation is recorded after it happened: a later date is marked at once, before "הוספת שיחה"
+  const future = date > todayISO();
   const add = () => { if (s.addConvo(sid, kind, date, text)) setText(''); };
   return (
     <div className="stack" style={{ gap: '.6rem' }} id={`convo-${kind}`}>
@@ -24,7 +26,9 @@ function Conversations({ sid, kind, title }: { sid: number; kind: 'student' | 'p
       </div>
       <div className="two">
         <div className="field"><label htmlFor={`cd-${kind}`}>תאריך השיחה</label>
-          <input className="input" type="date" id={`cd-${kind}`} max={todayISO()} value={date} onChange={(e) => setDate(e.target.value)} /></div>
+          <input className={`input${future ? ' bad' : ''}`} type="date" id={`cd-${kind}`} max={todayISO()} value={date} onChange={(e) => setDate(e.target.value)}
+            aria-invalid={future || undefined} aria-describedby={future ? `cd-${kind}-err` : undefined} />
+          {future && <span className="err small" id={`cd-${kind}-err`} role="alert">התאריך עוד לא הגיע. בחרו את היום שבו השיחה התקיימה.</span>}</div>
         <div className="field"><label htmlFor={`ct-${kind}`}>תמצית השיחה</label>
           <input className="input" id={`ct-${kind}`} data-autofocus placeholder="משפט או שניים" value={text} onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} /></div>

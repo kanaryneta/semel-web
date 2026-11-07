@@ -164,6 +164,8 @@ input.input[type=date]{-webkit-appearance:none;appearance:none;display:block;min
 input.input[type=date]::-webkit-date-and-time-value{text-align:start;min-height:1.5em}
 .input.big{font-size:1.5rem;letter-spacing:.2em;text-align:center;font-variant-numeric:tabular-nums;direction:ltr}
 .err{color:var(--bad);font-weight:700}
+.input.bad,.input.bad:focus{border-color:var(--bad);background:var(--bad-soft)}
+.input.bad:focus{box-shadow:0 0 0 3px var(--bad-soft)}
 /* the sign-in's full name: as tall as the fields under it, the hint in grey until a name is chosen */
 .login-name .picker .input{min-height:3.2rem;font-size:1.15rem}
 .login-name .picker .input:not(:focus)::placeholder{color:var(--muted)}
