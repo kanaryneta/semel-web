@@ -234,7 +234,7 @@ export function Shell() {
           <button className="btn quiet menu-out" onClick={() => s.logout()}>יציאה</button>
         </Drawer>
       )}
-      <main className="page wrap"><View /></main>
+      <main className={`page wrap v-${s.ui.view}`}><View /></main>
       <footer className="foot">
         <div className="wrap">
           {s.saveOk === false

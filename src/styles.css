@@ -549,6 +549,75 @@ select.input{cursor:pointer}
   .srow{padding:.7rem .9rem;gap:.6rem}
   .srow .name,.lrow .name{font-size:1rem}
   .avatar{width:2.3rem;height:2.3rem;font-size:.85rem}
+  /* the other screens (not the class view, which has its own phone layout) */
+  .page:not(.v-classview) .tabs button{min-height:2.2rem;padding:.1rem .7rem;font-size:.9rem}
+  .crumbs{font-size:.88rem;gap:.25rem}
+  /* a student in a list: name and the button on one line, progress below */
+  .srow{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"who btn" "prog prog";gap:.5rem .75rem;padding:.6rem .8rem}
+  .srow .who{grid-area:who;gap:.6rem}
+  .srow .prog{grid-area:prog}
+  .srow>.btn{grid-area:btn;min-height:2.4rem;padding:.2rem .8rem;font-size:.88rem}
+  .srow .avatar,.pick-row .avatar{width:2.1rem;height:2.1rem;font-size:.8rem}
+  .students{gap:.5rem}
+  /* a class or group page: the buttons without their explanations, the days left on one line */
+  .hero-row:not(.duo) .card .row>.small{display:none}
+  .hero-row:not(.duo) .card .row{gap:.5rem}
+  .hero-row:not(.duo) .card .row .btn{flex:1 1 auto;min-height:2.5rem;font-size:.9rem}
+  .hero-row:not(.duo) .deadline{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.25rem .75rem;padding:.7rem 1rem}
+  .hero-row:not(.duo) .deadline .row{flex-direction:row;align-items:center;gap:.6rem}
+  .hero-row:not(.duo) .deadline .big{font-size:1.7rem}
+  .hero-row:not(.duo) .deadline .row>span:last-child{line-height:1.3}
+  /* the student's file */
+  .avatar.big{width:3rem;height:3rem;font-size:1.05rem}
+  .sheader{gap:.75rem 1rem}
+  .facts{gap:.15rem 1rem;font-size:.92rem}
+  .sec-head{padding-bottom:.75rem;gap:.4rem}
+  .sec-foot{padding-top:.9rem;gap:.5rem}
+  .item{padding-block:.8rem;gap:.5rem}
+  .item .stmt,.yn .stmt{font-size:1rem}
+  .yn{padding-block:.7rem}
+  .fgroup{font-size:1.05rem;padding-top:.6rem}
+  .note{padding:.7rem .8rem}
+  .help-line{min-height:2.2rem;font-size:.85rem}
+  .input{min-height:2.75rem;padding:.4rem .75rem;font-size:1rem}
+  .page.v-classview .input{min-height:3.2rem;padding:.5rem .9rem;font-size:1.05rem}
+  textarea.input{min-height:5rem}
+  .ro{min-height:2.6rem;padding:.4rem .75rem}
+  .opt{min-height:2.6rem}
+  /* a 1–5 answer in two short rows instead of five long ones */
+  .opts{grid-template-columns:repeat(3,minmax(0,1fr));gap:.35rem}
+  .opts .opt{padding:.2rem .3rem;font-size:.88rem;border-width:1.5px}
+  .tag{min-height:2.4rem;padding:.2rem .8rem;border-width:1.5px}
+  .tags{gap:.35rem}
+  .checkall{padding:.65rem .8rem}
+  .pick-row{min-height:2.8rem;padding:.35rem .7rem}
+  .menu-nav button{min-height:2.6rem;padding:.3rem .7rem}
+  /* quick fill */
+  .domchips{gap:.35rem}
+  .domchips button{min-height:2.3rem;padding:.1rem .7rem;font-size:.88rem;border-width:1.5px}
+  .bulk-stmt{padding:.8rem .9rem;gap:.35rem}
+  .bulk-stmt .stmt{font-size:1.15rem}
+  .brow{padding-block:.55rem;gap:.5rem}
+  .brow.active{padding-inline:.5rem;margin-inline:-.5rem}
+  /* lists, tables and the staff page */
+  .lrow{padding:.5rem .75rem;gap:.4rem .75rem}
+  .lrow .mark,.lrow .xmark,.lrow .xmark-gap{width:2.2rem;height:2.2rem;font-size:1rem}
+  .lrow .nm{min-width:0}
+  .lrow .name{font-size:1rem}
+  .tbl th,.tbl td{padding:.5rem .5rem;font-size:.9rem}
+  /* the overview: two class tiles in a row */
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
+  .kpis>.card{padding:.75rem}
+  .kpi{gap:.35rem}
+  .kpi>.small{font-size:.8rem;line-height:1.35}
+  .kpi .v{font-size:1.6rem}
+  .kpi .row{flex-direction:column;align-items:stretch;gap:.35rem;margin-top:auto}
+  .kpi .row .btn{min-height:2.3rem;padding:.2rem .5rem;font-size:.82rem;line-height:1.2}
+  /* (with .page: these rules come later in the file) */
+  .page .grade-tabs{grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem}
+  .page .grade-tab{padding:.6rem;gap:.2rem;font-size:.82rem}
+  .page .grade-tab b{font-size:.95rem}
+  .page .grade-tab .chip{white-space:normal;font-size:.75rem;padding:.1rem .45rem}
   /* phone: the name, the bell and ☰; the navigation, accessibility and the user move to the side menu */
   .topbar .brand{font-size:1.2rem}
   .tools>.pop:not(:first-child),.ribbon-long{display:none}
