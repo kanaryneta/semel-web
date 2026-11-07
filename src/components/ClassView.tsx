@@ -126,9 +126,9 @@ export function ClassView() {
                   <div className="cv-chips">
                     {ts.map((t) => <span key={t} className="chip itype">{t}</span>)}
                     {untyped && (fixes
-                      ? <button className="chip partial cv-fix" onClick={() => s.openStudent(st.i, 'interventions', { id: untyped.id, field: 'itype' })}
+                      ? <button className="chip empty cv-fix" onClick={() => s.openStudent(st.i, 'interventions', { id: untyped.id, field: 'itype' })}
                         aria-label={`${name}: סוג ההתערבות לא סומן, לסימון`}>סוג לא סומן ←</button>
-                      : <span className="chip partial">סוג לא סומן</span>)}
+                      : <span className="chip empty">סוג לא סומן</span>)}
                     {!logged && (fixes
                       ? <button className="chip empty cv-fix" onClick={() => s.openStudent(st.i, 'interventions', { id: 'new', field: 'itype' })}
                         aria-label={`${name}: לא תועדה התערבות, להוספה`}>לא תועדה · להוספה ←</button>
