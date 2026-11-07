@@ -22,11 +22,11 @@ function amitOf(t: FormValues, st: Student) {
 }
 
 /** One עמי״ת score: the number, and the skill under it, colored by the level entered in the file. */
-function Score({ v, level, l }: { v?: string; level?: string; l: string }) {
+function Score({ v, level, l, short }: { v?: string; level?: string; l: string; short: string }) {
   return (
     <span className={`cv-score ${v ? tone(level) : 'empty'}`} title={level ? `רמת ביצוע: ${level}` : undefined}>
       <b className="num">{v || '—'}</b>
-      <small>{l}</small>
+      <small><span className="cv-long">{l}</span><span className="cv-short">{short}</span></small>
       {level && <span className="sr-only">, רמת ביצוע {level}</span>}
     </span>
   );
@@ -111,13 +111,13 @@ export function ClassView() {
                   {opens ? <button className="stretch" onClick={() => openFile(st.i)} aria-label={`${name}: לתיק`}>{name}</button> : name}
                 </div>
                 <div className="cv-part">
-                  <span className="cv-lbl">מבדק עמי״ת{a && a !== 'na' ? ` ${a.y}` : ''}</span>
+                  <span className="cv-lbl"><span className="cv-long">מבדק </span>עמי״ת{a && a !== 'na' ? ` ${a.y}` : ''}</span>
                   {a === 'na' ? <span className="chip empty">לא נבחן/ה</span>
                     : !a ? <span className="chip empty">לא הוזן</span>
                     : (
                       <div className="cv-scores">
-                        <Score v={a.r} level={a.rl} l="הבנת הנקרא" />
-                        <Score v={a.w} level={a.wl} l="הבעה בכתב" />
+                        <Score v={a.r} level={a.rl} l="הבנת הנקרא" short="הבנה" />
+                        <Score v={a.w} level={a.wl} l="הבעה בכתב" short="הבעה" />
                       </div>
                     )}
                 </div>
@@ -131,7 +131,7 @@ export function ClassView() {
                       : <span className="chip empty">סוג לא סומן</span>)}
                     {!logged && (fixes
                       ? <button className="chip empty cv-fix" onClick={() => s.openStudent(st.i, 'interventions', { id: 'new', field: 'itype' })}
-                        aria-label={`${name}: לא תועדה התערבות, להוספה`}>לא תועדה · להוספה ←</button>
+                        aria-label={`${name}: לא תועדה התערבות, להוספה`}>לא תועדה<span className="cv-long"> · להוספה</span> ←</button>
                       : <span className="chip empty">לא תועדה</span>)}
                   </div>
                 </div>

@@ -136,6 +136,15 @@ textarea.input{min-height:6.5rem;resize:vertical;line-height:1.5}
 
 /* Home */
 .resume{display:flex;flex-wrap:wrap;gap:.75rem 1.5rem;align-items:center;justify-content:space-between;border-inline-start:5px solid var(--accent)}
+.quick{display:flex;flex-wrap:wrap;align-items:center;gap:.75rem 1.25rem}
+.quick-h{font-family:var(--body);font-size:1rem;font-weight:800;margin-inline-end:auto}
+.quick-btns{display:flex;flex-wrap:wrap;gap:.5rem}
+.pick-list{display:flex;flex-direction:column;gap:.4rem}
+.pick-row{display:flex;align-items:center;gap:.7rem;width:100%;min-height:3.2rem;padding:.45rem .8rem;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);text-align:start;cursor:pointer}
+.pick-row:hover,.pick-row:focus-visible{border-color:var(--accent);background:var(--accent-soft)}
+.pick-row .avatar{width:2.2rem;height:2.2rem;font-size:.85rem}
+.pick-name{font-weight:800;flex:1}
+.pick-row .chev{color:var(--accent);font-weight:800}
 .hero-row{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:1rem}
 .deadline{display:flex;flex-direction:column;gap:.75rem}
 .deadline .big{font-family:var(--display);font-size:2.6rem;line-height:1;color:var(--accent)}
@@ -541,3 +550,23 @@ select.input{cursor:pointer}
 @media (prefers-reduced-motion:reduce){.flash{animation:none;outline:3px solid var(--accent);outline-offset:4px}}
 .chip.itype{background:var(--accent-soft);color:var(--accent)}
 .cv-card .chip.empty{background:var(--surface)}
+
+.cv-short{display:none}
+/* on a phone: three small cards in a row, so the whole class fits on a screen or two */
+@media (max-width:640px){
+  .cv-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:.4rem}
+  .cv-card{padding:.45rem .4rem;gap:.3rem;min-height:0;border-radius:9px}
+  .cv-card.on{border-width:1.5px}
+  .cv-card .stretch::after{border-radius:9px}
+  .cv-name{font-size:.78rem;line-height:1.2;overflow-wrap:anywhere}
+  .cv-part{gap:.15rem}
+  .cv-lbl{font-size:.6rem}
+  .cv-scores{gap:.2rem}
+  .cv-score{padding:.15rem .1rem;border-radius:6px}
+  .cv-score b{font-size:.95rem}
+  .cv-score small{font-size:.58rem}
+  .cv-card .chip{font-size:.6rem;padding:.1rem .35rem;white-space:normal;line-height:1.25;gap:.2rem}
+  .cv-card .small{font-size:.62rem}
+  .cv-long{display:none}
+  .cv-short{display:inline}
+}
