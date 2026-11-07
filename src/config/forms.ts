@@ -438,6 +438,7 @@ export const LISTS: Record<ListSectionKey, ListDef> = {
       parts(v.area).map((a) => (a === 'אחר' ? v.area_o : a)).filter(Boolean).join(', '),
       v.start && `מ-${fmtDate(v.start)}`].filter(Boolean).join(' · '),
     fields: [
+      { k: 'itype', l: 'סוג התערבות', type: 'choice', opts: ['סל אישי', 'הכלה לימודית', 'הכלה רגשית-חברתית', 'שילוב', 'אל״ה'], req: true, wide: true },
       { k: 'kind', l: 'איפה ההתערבות?', type: 'choice', opts: [IN_CLASS, 'בשיעור, פרטני או קבוצתי'], req: true, wide: true },
       { k: 'giverC', l: 'מי נותן/ת את ההתערבות?', type: 'choice', opts: GIVERS_CLASS, other: true, req: true, wide: true, show: (f) => f.kind === IN_CLASS },
       { k: 'giver', l: 'מי נותן/ת את ההתערבות?', type: 'choice', opts: GIVERS, other: true, req: true, wide: true, show: (f) => filled(f.kind) && f.kind !== IN_CLASS },
