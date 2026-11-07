@@ -287,13 +287,11 @@ export function unitsFor(u: User, assign: Assignment[]): Unit[] {
   });
   const groups = mine.filter((a) => HATS[a.hat].group);
   const keys = [...new Set(groups.map((a) => `${a.hat}|${gradeOf(a.cls)}`))];
-  // the grade is named only when she has the same group in two grades
-  const twoGrades = (h: HatKey) => keys.filter((k) => k.startsWith(`${h}|`)).length > 1;
   keys.sort((x, y) => byHat(x.split('|')[0] as HatKey, y.split('|')[0] as HatKey) || x.localeCompare(y)).forEach((k) => {
     const [hat, grade] = k.split('|') as [HatKey, string];
     const cls = groups.filter((a) => a.hat === hat && gradeOf(a.cls) === grade).map((a) => a.cls).sort();
     rest.push({
-      key: `g${hat}-${grade}`, label: `${groupName(hat)}${twoGrades(hat) ? ` · ${grade}` : ''}`,
+      key: `g${hat}-${grade}`, label: groupName(hat),
       sub: `תלמידים ${cls.length > 1 ? 'מכיתות' : 'מכיתה'} ${cls.join(', ')}`, ids: cls.flatMap((c) => studentsIn(c, hat)), grade, group: true,
       sections: HATS[hat].sections, ...(!own(hat) && { as: hatAs(hat, u.male) }),
     });

@@ -48,7 +48,8 @@ export function Crumbs({ last, mid }: { last: ReactNode; mid?: ReactNode }) {
         </>
       ) : (
         <>
-          {s.units().length > 1 && <><button onClick={() => s.go('home', { q: '' })}>{s.homeLabel()}</button>{sep}</>}
+          {s.units().length > 1 && <><button onClick={() => s.go('home', { q: '', grade: null })}>{s.homeLabel()}</button>{sep}</>}
+          {s.myGrades().length > 1 && <><button onClick={() => s.go('home', { q: '', grade: u.grade })}>שכבת {u.grade}</button>{sep}</>}
           <button onClick={() => s.openUnit(u.key)}>{u.label}</button>{sep}
         </>
       )}

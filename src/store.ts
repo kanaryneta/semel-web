@@ -7,7 +7,7 @@ import type { ByEntry, DomainKey, FormSectionKey, FormValues, ListSectionKey, Re
 import { BASE_TAGS, DOMAINS, DOMAIN_ORDER, appliesTo, periodOf } from './config/tik';
 import { LISTS } from './config/forms';
 import {
-  ALL_CLASSES, BASE_SCHOOL, CLASSES, GRADE_ROLES, HATS, applySchool, classUp, gradeOf, type School, LIST_MANAGERS, ROLES, ROLE_LABEL, SEED_ASSIGN, SEED_MY_TAGS, SEED_REMOVED, SEED_SEMEL, SEED_USERS,
+  ALL_CLASSES, BASE_SCHOOL, CLASSES, GRADE_ORDER, GRADE_ROLES, HATS, applySchool, classUp, gradeOf, type School, LIST_MANAGERS, ROLES, ROLE_LABEL, SEED_ASSIGN, SEED_MY_TAGS, SEED_REMOVED, SEED_SEMEL, SEED_USERS,
   SHORT_M, STAFF_ADMINS, STUDENTS, assignedIn, groupName, titleOf, unitsFor, type Assignment, type HatKey,
 } from './config/demoSchool';
 import { analyze, byPerson, draftLine, draftStrengths, inFileOrder, sectionState, studentProgress } from './lib/logic';
@@ -63,6 +63,8 @@ interface Ui {
   filter: 'all' | 'todo' | 'done';
   /** inside a mixed ability group: show only this class */
   cls: string | null;
+  /** the grade open on the home page (a teacher in more than one grade picks one first) */
+  grade: string | null;
   q: string;
   editTags: boolean;
   resetArm: boolean;
@@ -131,7 +133,7 @@ class Store {
   data: Persisted = load() ?? freshData();
   ui: Ui = {
     user: null, auth: { step: 'id', id: '', err: '' }, view: 'home', unit: null, sid: 0, sec: null,
-    bulk: { dom: null, idx: 0 }, filter: 'all', cls: null, q: '', editTags: false, resetArm: false, toast: null,
+    bulk: { dom: null, idx: 0 }, filter: 'all', cls: null, grade: null, q: '', editTags: false, resetArm: false, toast: null,
   };
   lastSave: Date | null = null;
   constructor() { this.catchUp(); }
@@ -212,6 +214,8 @@ class Store {
   unitsOf(u: User): Unit[] {
     return unitsFor(u, this.data.assign).map((x) => ({ ...x, ids: this.listed(x.ids).sort((a, b) => byName(STUDENTS[a], STUDENTS[b])) }));
   }
+  /** The grades this teacher works in, in order (ז׳, ח׳, ט׳). */
+  myGrades(): string[] { return [...new Set(this.units().map((u) => u.grade))].sort((a, b) => GRADE_ORDER.indexOf(a) - GRADE_ORDER.indexOf(b)); }
   /** The grade coordinator follows the grade, and a teacher not yet assigned anywhere has nothing to fill. */
   get fills() { return this.units().some((u) => this.unitSecs(u).length > 0); }
   /** Assigns teachers to classes: the inclusion coordinator and the grade coordinator. */
@@ -333,7 +337,7 @@ class Store {
   login(tz: string) {
     const u = this.userByTz(tz);
     if (!u) return;
-    this.ui = { ...this.ui, user: tz, auth: { step: 'id', id: '', err: '' }, unit: null, q: '', filter: 'all', cls: null };
+    this.ui = { ...this.ui, user: tz, auth: { step: 'id', id: '', err: '' }, unit: null, q: '', filter: 'all', cls: null, grade: null };
     this.go(ROLES[u.role].dashboard ? 'dashboard' : 'home');
   }
   logout(msg?: string) {

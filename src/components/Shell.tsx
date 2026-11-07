@@ -50,7 +50,7 @@ export function Shell() {
           <div className="brand">מערכת סמ״ל<small>חטיבת הביניים · שכבת ח׳ · {s.yearLabel}</small></div>
           <nav className="mainnav" aria-label="ניווט ראשי">
             {nav.map(([v, l]) => (
-              <button key={v} aria-current={cur === v ? 'page' : undefined} onClick={() => s.go(v, { q: '' })}>{l}</button>
+              <button key={v} aria-current={cur === v ? 'page' : undefined} onClick={() => s.go(v, { q: '', grade: null })}>{l}</button>
             ))}
           </nav>
           <div className="userbox">
@@ -66,7 +66,7 @@ export function Shell() {
         <Drawer label="תפריט" title={R.name} sub={R.title} onClose={() => setMenu(false)}>
           <nav className="menu-nav" aria-label="ניווט ראשי">
             {nav.map(([v, l]) => (
-              <button key={v} aria-current={cur === v ? 'page' : undefined} onClick={() => { setMenu(false); s.go(v, { q: '' }); }}>{l}</button>
+              <button key={v} aria-current={cur === v ? 'page' : undefined} onClick={() => { setMenu(false); s.go(v, { q: '', grade: null }); }}>{l}</button>
             ))}
           </nav>
           <div className="menu-sec"><span className="small muted">גודל הטקסט</span>{fontCtl}</div>
