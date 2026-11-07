@@ -1,7 +1,7 @@
 /** Builds the demo's starting data: previous-period ratings (not for ז׳, their first year here), and some current work. */
 import type { DomainKey, Ratings, RoleKey, StudentRecord } from '../types';
 import { BASE_TAGS, DOMAINS, DOMAIN_ORDER, isDomain } from '../config/tik';
-import { HOMEROOM, LEVEL, ROLES, SEED_SEMEL, STUDENTS, gradeOf, inGrade } from '../config/demoSchool';
+import { HOMEROOM, LEVEL, ROLES, SEED_REMOVED, SEED_SEMEL, STUDENTS, gradeOf, inGrade } from '../config/demoSchool';
 import { draftStrengths, emptyRec } from './logic';
 import { clamp15, rng } from './util';
 
@@ -107,7 +107,7 @@ export function seed(): StudentRecord[] {
     // in her homeroom class she fills it as the homeroom teacher; elsewhere as the maths teacher
     if (STUDENTS[si].cls !== 'ח׳3') recs[si].by.math![0].as = 'מורה למתמטיקה';
   });
-  // only students on the Semel list have a file: the others keep last year's ratings and nothing else
-  const listed = new Set(SEED_SEMEL.map((e) => e.sid));
+  // only students on the Semel list (or recently taken off it) have a file: the others keep last year's ratings and nothing else
+  const listed = new Set([...SEED_SEMEL, ...SEED_REMOVED].map((e) => e.sid));
   return recs.map((r, si) => (listed.has(si) ? r : { ...emptyRec(), prev: r.prev }));
 }

@@ -147,7 +147,10 @@ textarea.input{min-height:6.5rem;resize:vertical;line-height:1.5}
 .srow .name{font-size:1.15rem;font-weight:800}
 .srow.done{border-color:var(--ok);background:color-mix(in srgb,var(--ok-soft) 55%,var(--surface))}
 .lrow{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem 1rem;background:var(--surface);border:1px solid var(--line);border-inline-start:5px solid var(--line);border-radius:12px;padding:.65rem 1rem}
-.lrow.on{border-inline-start-color:var(--ok)}
+.lrow.on{border-color:color-mix(in srgb,var(--ok) 35%,var(--line));border-inline-start-color:var(--ok);background:var(--ok-soft)}
+/* taken off the list: greyed out until restored */
+.lrow.gone{background:var(--skip-soft);border-inline-start-color:var(--skip)}
+.lrow.gone .name{color:var(--muted)}
 .lrow .mark,.lrow .xmark,.lrow .xmark-gap{flex:none;width:2.6rem;height:2.6rem;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:1.15rem;padding:0}
 .lrow .mark{border:2px solid var(--line);background:var(--surface)}
 .lrow button.mark{cursor:pointer}
@@ -155,8 +158,6 @@ textarea.input{min-height:6.5rem;resize:vertical;line-height:1.5}
 .lrow.on .mark{background:var(--ok);border-color:var(--ok);color:var(--surface)}
 .lrow .xmark{border:2px solid var(--bad);background:var(--surface);color:var(--bad);cursor:pointer}
 .lrow .xmark:hover,.lrow .xmark:focus-visible{background:var(--bad-soft)}
-.lrow .xmark.wait{background:var(--bad);color:var(--surface)}
-.lrow.drop{border-inline-start-color:var(--warn)}
 .lrow .nm{min-width:11rem}
 .lrow .name{font-size:1.1rem;font-weight:800}
 .lrow .end{margin-inline-start:auto;display:flex;flex-wrap:wrap;gap:.5rem}

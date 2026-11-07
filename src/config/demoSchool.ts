@@ -2,7 +2,7 @@
  * Invented school data for the demo: teachers, classes, groups and students.
  * In the real system this comes from Mashov and the school's admin screen.
  */
-import type { Role, RoleKey, SectionKey, SemelEntry, Student, Unit } from '../types';
+import type { RemovedEntry, Role, RoleKey, SectionKey, SemelEntry, Student, Unit } from '../types';
 import { makeId, rng } from '../lib/util';
 
 export const ROLES: Record<RoleKey, Role> = {
@@ -172,11 +172,14 @@ export const LIST_MANAGERS: RoleKey[] = ['rakezet', 'matal', 'yoetzet'];
 
 /** The students who start on the list in the demo: a few per class, among them everyone the demo already has work on. */
 export const SEED_SEMEL: SemelEntry[] = [
-  // רונית asked to take תמר off the list; it waits for the coordinator
-  ...[0, 1, 3, 4, 8].map((sid): SemelEntry => ({ sid, by: 'רונית לוי', date: '2026-09-15', ...(sid === 4 && { drop: { by: 'רונית לוי', date: '2026-11-04' } }) })),
+  ...[0, 1, 3, 8].map((sid) => ({ sid, by: 'רונית לוי', date: '2026-09-15' })),
   ...[10, 11, 15].map((sid) => ({ sid, by: HOMEROOM['ח׳1'], date: '2026-09-16' })),
   ...[20, 22, 26].map((sid) => ({ sid, by: HOMEROOM['ח׳2'], date: '2026-09-16' })),
   ...[47, 50, 53].map((sid) => ({ sid, by: ROLES.rakezet.name, date: '2026-09-20' })),
   ...[30, 31, 34].map((sid) => ({ sid, by: HOMEROOM['ז׳3'], date: '2026-09-17' })),
   ...[39, 42].map((sid) => ({ sid, by: HOMEROOM['ט׳1'], date: '2026-09-17' })),
+];
+/** רונית took תמר off the list; her file is kept and can be restored for a year */
+export const SEED_REMOVED: RemovedEntry[] = [
+  { sid: 4, by: 'רונית לוי', date: '2026-09-15', removedBy: 'רונית לוי', removedOn: '2026-11-04' },
 ];

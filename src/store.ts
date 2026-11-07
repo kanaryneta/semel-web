@@ -3,13 +3,13 @@
  * In the real system the files live on a server; only this module would change.
  */
 import { useSyncExternalStore } from 'react';
-import type { ByEntry, DomainKey, FormSectionKey, FormValues, ListSectionKey, RoleKey, SectionKey, SemelEntry, StudentRecord, Unit, View } from './types';
+import type { ByEntry, DomainKey, FormSectionKey, FormValues, ListSectionKey, RemovedEntry, RoleKey, SectionKey, SemelEntry, StudentRecord, Unit, View } from './types';
 import { BASE_TAGS, DOMAINS, DOMAIN_ORDER, appliesTo, periodOf } from './config/tik';
 import { LISTS } from './config/forms';
-import { CLASSES, HATS, HOME_CLASS, LIST_MANAGERS, ROLES, SEED_ASSIGN, SEED_SEMEL, STUDENTS, SEED_MY_TAGS, unitsFor, type Assignment, type HatKey } from './config/demoSchool';
+import { CLASSES, HATS, HOME_CLASS, LIST_MANAGERS, ROLES, SEED_ASSIGN, SEED_REMOVED, SEED_SEMEL, STUDENTS, SEED_MY_TAGS, unitsFor, type Assignment, type HatKey } from './config/demoSchool';
 import { analyze, byPerson, draftLine, draftStrengths, inFileOrder, sectionState, studentProgress } from './lib/logic';
 import { seed } from './lib/seed';
-import { byName, fmtDate, stem, todayISO } from './lib/util';
+import { byName, fmtDate, stem, todayISO, yearAfter, yearBefore } from './lib/util';
 import { clearFiles, delFile, putFile } from './lib/files';
 import { ARCHIVE, type ArchivedFile } from './config/archive';
 
@@ -24,6 +24,8 @@ interface Persisted {
   assign: Assignment[];
   /** the students who get a Semel file; the others have no file to fill */
   semel: SemelEntry[];
+  /** students taken off the list in the last year: their files can be restored */
+  removed?: RemovedEntry[];
   /** where each teacher last filled, for "continue where you left off" */
   last?: Partial<Record<RoleKey, Place>>;
   /** the help boxes each teacher folded with "הבנתי" */
@@ -53,12 +55,18 @@ interface Ui {
 }
 
 const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
-const freshData = (): Persisted => ({ recs: seed(), scale: 1, myTags: clone(SEED_MY_TAGS), assign: clone(SEED_ASSIGN), semel: clone(SEED_SEMEL) });
+const freshData = (): Persisted => ({ recs: seed(), scale: 1, myTags: clone(SEED_MY_TAGS), assign: clone(SEED_ASSIGN), semel: clone(SEED_SEMEL), removed: clone(SEED_REMOVED) });
 
 function load(): Persisted | null {
   try {
     const saved = JSON.parse(localStorage.getItem(LS) ?? 'null') as Persisted | null;
-    if (saved?.recs?.length) return { ...saved, scale: saved.scale ?? 1, myTags: saved.myTags ?? clone(SEED_MY_TAGS), assign: saved.assign ?? clone(SEED_ASSIGN), semel: saved.semel ?? clone(SEED_SEMEL) };
+    if (saved?.recs?.length) {
+      // removal used to wait for the coordinator's approval: a request still waiting just goes away
+      const semel = (saved.semel ?? clone(SEED_SEMEL)).map(({ sid, by, date }) => ({ sid, by, date }));
+      const cutoff = yearBefore(todayISO());
+      const removed = (saved.removed ?? []).filter((e) => e.removedOn > cutoff);
+      return { ...saved, scale: saved.scale ?? 1, myTags: saved.myTags ?? clone(SEED_MY_TAGS), assign: saved.assign ?? clone(SEED_ASSIGN), semel, removed };
+    }
   } catch { /* storage blocked or corrupt: start fresh */ }
   return null;
 }
@@ -149,40 +157,46 @@ class Store {
     return this.roleKey === 'mechanech' ? [HOME_CLASS] : [];
   }
   canAddToList(sid: number) { return this.listClasses().includes(STUDENTS[sid].cls); }
-  canRemoveFromList(sid: number) { return this.managesList && this.listClasses().includes(STUDENTS[sid].cls); }
-  /** A homeroom teacher can't take a student off herself: she asks, and the coordinator approves. */
-  canRequestRemoval(sid: number) { return this.roleKey === 'mechanech' && this.listClasses().includes(STUDENTS[sid].cls); }
-  /** Removal requests waiting for approval, in the classes this user manages. */
-  pendingRemovals() { return this.data.semel.filter((e) => e.drop && this.canRemoveFromList(e.sid)); }
-  requestRemoval(sid: number) {
-    if (!this.canRequestRemoval(sid) || !this.inSemel(sid) || this.semelOf(sid)!.drop) return;
-    const st = STUDENTS[sid];
-    this.update((d) => { d.semel.find((e) => e.sid === sid)!.drop = { by: this.role.name, date: todayISO() }; });
-    this.toast(`הבקשה להוציא את ${st.first} ${st.last} מהרשימה נשלחה לרכזת השכבה. ההוצאה תמתין לאישורה, ועד אז התיק נשאר פתוח.`);
-  }
-  /** The homeroom teacher takes back her request, or the coordinator keeps the student on the list. */
-  keepOnList(sid: number) {
-    const e = this.semelOf(sid);
-    if (!e?.drop || !(this.canRemoveFromList(sid) || this.canRequestRemoval(sid))) return;
-    const st = STUDENTS[sid];
-    const asked = e.drop.by;
-    this.update((d) => { delete d.semel.find((x) => x.sid === sid)!.drop; });
-    this.toast(this.managesList
-      ? `הבקשה נדחתה: ${st.first} ${st.last} נשאר/ת ברשימה. בגרסה האמיתית ${asked} מקבל/ת הודעה.`
-      : `הבקשה בוטלה: ${st.first} ${st.last} נשאר/ת ברשימה.`);
-  }
+  /** Whoever can add a student can take one off, with no one's approval: the file can be restored for a year. */
+  canRemoveFromList(sid: number) { return this.canAddToList(sid); }
   addToList(sid: number) {
     if (!this.canAddToList(sid) || this.inSemel(sid)) return;
     const st = STUDENTS[sid];
-    this.update((d) => { d.semel.push({ sid, by: this.role.name, date: todayISO() }); });
+    this.update((d) => {
+      d.semel.push({ sid, by: this.role.name, date: todayISO() });
+      d.removed = (d.removed ?? []).filter((e) => e.sid !== sid);
+    });
     this.toast(`${st.first} ${st.last} נוסף/ה לרשימת תיקי הסמ״ל. כל המורים של ${st.first} יראו עכשיו את התיק ויוכלו למלא אותו.`);
   }
-  /** Takes the student off the list. What was filled stays saved, and comes back if the student is added again. */
+  /** Takes the student off the list, into "recently deleted". What was filled stays saved. */
   removeFromList(sid: number) {
-    if (!this.canRemoveFromList(sid)) return;
+    const e = this.semelOf(sid);
+    if (!e || !this.canRemoveFromList(sid)) return;
     const st = STUDENTS[sid];
-    this.update((d) => { d.semel = d.semel.filter((e) => e.sid !== sid); });
-    this.toast(`${st.first} ${st.last} הוצא/ה מרשימת תיקי הסמ״ל. מה שכבר מולא נשמר, ויחזור אם ${st.first} יתווסף/תתווסף שוב.`);
+    this.update((d) => {
+      d.semel = d.semel.filter((x) => x.sid !== sid);
+      d.removed = [{ ...e, removedBy: this.role.name, removedOn: todayISO() }, ...(d.removed ?? []).filter((x) => x.sid !== sid)];
+    });
+    this.toast(`${st.first} ${st.last} הוצא/ה מרשימת תיקי הסמ״ל. מה שכבר מולא נשמר, ואפשר לשחזר את התיק מ״נמחקו לאחרונה״ עד ${fmtDate(yearAfter(todayISO()))}.`);
+  }
+  /** Files taken off the list in the last year, in the classes this user manages: newest first. */
+  recentlyRemoved(): RemovedEntry[] {
+    const cutoff = yearBefore(todayISO());
+    return (this.data.removed ?? [])
+      .filter((e) => e.removedOn > cutoff && !this.inSemel(e.sid) && this.canAddToList(e.sid))
+      .sort((a, b) => b.removedOn.localeCompare(a.removedOn));
+  }
+  removedOf(sid: number) { return this.recentlyRemoved().find((e) => e.sid === sid); }
+  /** Puts the student back on the list as before (who added and when), with everything that was filled. */
+  restore(sid: number) {
+    const e = this.removedOf(sid);
+    if (!e) return;
+    const st = STUDENTS[sid];
+    this.update((d) => {
+      d.semel.push({ sid, by: e.by, date: e.date });
+      d.removed = (d.removed ?? []).filter((x) => x.sid !== sid);
+    });
+    this.toast(`התיק של ${st.first} ${st.last} שוחזר, עם כל מה שכבר מולא. ${st.first} חזר/ה לרשימת תיקי הסמ״ל.`);
   }
 
   /* ---- the archive: files of students who finished ט׳ ---- */

@@ -39,12 +39,6 @@ export function Dashboard() {
             : 'המסך הזה גלוי רק ליועצת ולרכזת השכבה, וכל צפייה נרשמת ביומן הגישה.'}
         </p>
       </div>
-      {s.managesList && s.pendingRemovals().length > 0 && (
-        <div className="note alert">
-          <b>יש <span className="num">{s.pendingRemovals().length}</span> בקשות להוצאת תלמידים מרשימת תיקי הסמ״ל שממתינות לאישור</b>
-          <div><button className="btn sm" onClick={() => s.go('semel', { q: '' })}>לבקשות</button></div>
-        </div>
-      )}
       <div className="kpis">
         {classes.map((x) => (
           <div className="card kpi" key={x.c}>

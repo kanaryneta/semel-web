@@ -232,6 +232,12 @@ export interface SemelEntry {
   /** who added the student (a person's name) */
   by: string;
   date: string;
-  /** a homeroom teacher asked to take the student off; waits for the coordinator */
-  drop?: { by: string; date: string };
+}
+
+/** A student taken off the list. The file is kept, and can be restored for a year. */
+export interface RemovedEntry extends SemelEntry {
+  /** who took the student off (a person's name) */
+  removedBy: string;
+  /** ISO date */
+  removedOn: string;
 }

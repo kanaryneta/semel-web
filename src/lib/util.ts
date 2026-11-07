@@ -22,6 +22,11 @@ export function todayISO(): string {
   return `${t.getFullYear()}-${pad2(t.getMonth() + 1)}-${pad2(t.getDate())}`;
 }
 
+/** The same day a year before (ISO), e.g. 2026-11-07 → 2025-11-07. */
+export const yearBefore = (iso: string) => `${+iso.slice(0, 4) - 1}${iso.slice(4)}`;
+/** The same day a year after (ISO): how long a removed file can be restored. */
+export const yearAfter = (iso: string) => `${+iso.slice(0, 4) + 1}${iso.slice(4)}`;
+
 export const timeHM = (d: Date) => `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
 
 /** Israeli ID: append the check digit to 8 digits. */
