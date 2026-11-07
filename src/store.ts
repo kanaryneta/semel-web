@@ -61,6 +61,8 @@ interface Ui {
   sec: SectionKey | null;
   /** a log entry to open (and the field in it to jump to) when the section opens, e.g. from the class view */
   entry?: { id: string; field?: string } | null;
+  /** an element on the student's page to scroll to and focus when it opens (e.g. the parents' conversations, from the home page's quick actions) */
+  focus?: string | null;
   bulk: { dom: DomainKey | null; idx: number };
   filter: 'all' | 'todo' | 'done';
   /** inside a mixed ability group: show only this class */
@@ -368,11 +370,11 @@ class Store {
   }
 
   /* ---- navigation ---- */
-  /** Opens a student's file: at the start, or at a section (and a log entry in it). */
-  openStudent(sid: number, sec: SectionKey | null = null, entry: Ui['entry'] = null) {
+  /** Opens a student's file: at the start, or at a section (and a log entry in it, or a place on the page). */
+  openStudent(sid: number, sec: SectionKey | null = null, entry: Ui['entry'] = null, focus: string | null = null) {
     const us = this.units();
     if (!this.curUnit().ids.includes(sid)) this.ui.unit = (us.find((u) => u.ids.includes(sid)) ?? us[0]).key;
-    this.go('student', { sid, sec, entry, q: '', editTags: false });
+    this.go('student', { sid, sec, entry, focus, q: '', editTags: false });
   }
   openUnit(key: string) { this.go('unit', { unit: key, q: '', filter: 'all', cls: null }); }
 

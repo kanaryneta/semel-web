@@ -58,6 +58,19 @@ export function StudentView() {
   // a part the teacher opened or closed by hand; otherwise only the part with the current page is open
   const [toggled, setToggled] = useState<Record<string, boolean>>({});
   useEffect(() => { setToggled({}); setShowSkipped(false); }, [sid, sec]);
+  // opened at a place on the page (from the home page's quick actions): scroll to it, mark it for a moment and focus it
+  useEffect(() => {
+    const id = s.ui.focus;
+    if (!id) return;
+    s.ui.focus = null;
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.scrollIntoView({ block: 'center' });
+    el.classList.add('flash');
+    (el.querySelector<HTMLElement>('[data-autofocus]') ?? el.querySelector<HTMLElement>('button, input, textarea'))?.focus({ preventScroll: true });
+    const t = setTimeout(() => el.classList.remove('flash'), 2400);
+    return () => clearTimeout(t);
+  }, [sid, sec]); // eslint-disable-line react-hooks/exhaustive-deps
   const ids = s.curUnit().ids;
   const nextSid = ids[(ids.indexOf(sid) + 1) % ids.length];
   const go = (x: SectionKey) => s.go('student', { sec: x });

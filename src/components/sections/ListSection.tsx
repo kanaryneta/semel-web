@@ -117,7 +117,7 @@ export function ListSection({ sid, sec }: { sid: number; sec: ListSectionKey }) 
 
       {fileKey
         ? (
-          <div className="stack" style={{ gap: '.5rem' }}>
+          <div className="stack" style={{ gap: '.5rem' }} id="add-files">
             <span className="tag-group">{L.add}</span>
             <AddFile multiple scanName={`סריקה ${st.first} ${st.last} ${fmtDate(new Date())}`}
               onFiles={(fs) => { s.addFiles(sid, sec, fileKey, fs); }} />

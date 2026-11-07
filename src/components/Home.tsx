@@ -4,6 +4,7 @@ import { byName, pctOf } from '../lib/util';
 import { store, useStore } from '../store';
 import type { SectionKey, Student, Unit } from '../types';
 import { Bar, DeadlineCard, SearchBox, StudentRow } from './common';
+import { QuickActions } from './QuickActions';
 
 /** The teacher's pages in words; a long list (a homeroom teacher has most of the file) becomes a count. */
 const secList = (secs: SectionKey[]) => (secs.length > 7 ? `${secs.length} פרקים` : secs.map((x) => SECTIONS[x].title).join(' · '));
@@ -94,7 +95,7 @@ export function HomeView() {
           {sameSecs && <> הפרקים שלך בכל תיק: <b>{secList(s.unitSecs(units[0]))}</b>.</>}
         </p>
       </div>
-      {!multi && <ResumeCard />}
+      {!multi && <><ResumeCard /><QuickActions /></>}
       <div className="hero-row">
         <div className="card stack">
           <div className="spread"><b>ההתקדמות שלך {multi ? `בשכבת ${grade}` : `בכל ה${plural}`}</b><span className="num muted">{all.done} מתוך {all.total} פרקים</span></div>
@@ -149,6 +150,7 @@ function GradesView({ grades }: { grades: string[] }) {
         <p className="muted">יש לך <b className="num">{myIds.length}</b> תלמידים עם תיק סמ״ל ב-{grades.length} שכבות. בוחרים שכבה, ואז כיתה.</p>
       </div>
       <ResumeCard />
+      <QuickActions />
       <div className="hero-row">
         <div className="card stack">
           <div className="spread"><b>ההתקדמות שלך בכל השכבות</b><span className="num muted">{all.done} מתוך {all.total} פרקים</span></div>
@@ -263,7 +265,7 @@ export function UnitView() {
             : `אלה התלמידים מכיתת החינוך שלך, ${u.label}, שנפתח להם תיק סמ״ל. בכל תיק מופיעים רק הפרקים שבאחריותך.`}
         </p>
       </div>
-      {!multi && <ResumeCard />}
+      {!multi && <><ResumeCard /><QuickActions /></>}
       {!u.ids.length ? (
         <div className="card stack">
           <b>עוד אין תלמידים מ{u.label} ברשימת תיקי הסמ״ל</b>

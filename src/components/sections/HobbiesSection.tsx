@@ -12,7 +12,7 @@ function Conversations({ sid, kind, title }: { sid: number; kind: 'student' | 'p
   const [text, setText] = useState('');
   const add = () => { if (s.addConvo(sid, kind, date, text)) setText(''); };
   return (
-    <div className="stack" style={{ gap: '.6rem' }}>
+    <div className="stack" style={{ gap: '.6rem' }} id={`convo-${kind}`}>
       <h3>{title}</h3>
       <div className="convo">
         {list.length ? list.map((c, ci) => (
@@ -26,7 +26,7 @@ function Conversations({ sid, kind, title }: { sid: number; kind: 'student' | 'p
         <div className="field"><label htmlFor={`cd-${kind}`}>תאריך השיחה</label>
           <input className="input" type="date" id={`cd-${kind}`} value={date} onChange={(e) => setDate(e.target.value)} /></div>
         <div className="field"><label htmlFor={`ct-${kind}`}>תמצית השיחה</label>
-          <input className="input" id={`ct-${kind}`} placeholder="משפט או שניים" value={text} onChange={(e) => setText(e.target.value)}
+          <input className="input" id={`ct-${kind}`} data-autofocus placeholder="משפט או שניים" value={text} onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} /></div>
       </div>
       <div><button className="btn sm" onClick={add}>הוספת שיחה</button></div>
