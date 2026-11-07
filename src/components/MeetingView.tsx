@@ -47,17 +47,17 @@ export function MeetingView() {
       </p>
       <div className="card">
         <div className="tbl-wrap">
-          <table className="tbl">
+          <table className="tbl cards">
             <thead><tr><th>תלמיד/ה</th><th>היגדים נמוכים</th><th>תחומים לחיזוק</th><th>חוזקות</th><th>חלק המחנך/ת</th><th /></tr></thead>
             <tbody>
               {rows.map((x) => (
                 <tr key={x.st.i}>
-                  <td><b>{x.st.first} {x.st.last}</b>{x.low.n >= DISCUSS && <> <span className="chip bad">לדיון</span></>}</td>
-                  <td className="num">{x.low.n}</td>
-                  <td className="small">{(x.weak.length ? x.weak : x.low.doms).join(' · ') || '—'}</td>
-                  <td className="small">{x.strong.join(' · ') || '—'}</td>
-                  <td><StatusChip status={x.hr.status} /></td>
-                  <td><button className="btn sm quiet" onClick={() => s.go('print', { sid: x.st.i })}>התיק המלא</button></td>
+                  <td className="c-name"><b>{x.st.first} {x.st.last}</b>{x.low.n >= DISCUSS && <> <span className="chip bad">לדיון</span></>}</td>
+                  <td className="num" data-label="היגדים נמוכים">{x.low.n}</td>
+                  <td className="small c-full" data-label="תחומים לחיזוק">{(x.weak.length ? x.weak : x.low.doms).join(' · ') || '—'}</td>
+                  <td className="small c-full" data-label="חוזקות">{x.strong.join(' · ') || '—'}</td>
+                  <td data-label="חלק המחנך/ת"><StatusChip status={x.hr.status} /></td>
+                  <td className="c-act"><button className="btn sm quiet" onClick={() => s.go('print', { sid: x.st.i })}>התיק המלא</button></td>
                 </tr>
               ))}
             </tbody>

@@ -225,7 +225,7 @@ function ArchiveEntry({ a, open, onToggle }: { a: ArchivedFile; open: boolean; o
             <span>המשך לימודים <b>{a.next}</b></span>
           </div>
           <div className="tbl-wrap">
-            <table className="tbl">
+            <table className="tbl fit">
               <thead><tr><th>שנת לימודים</th><th>שכבה</th><th>כיתה</th><th>מחנך/ת</th></tr></thead>
               <tbody>
                 {a.years.map((y) => <tr key={y.year}><td>{y.year}</td><td>{y.grade}</td><td>{y.cls}</td><td>{y.homeroom}</td></tr>)}

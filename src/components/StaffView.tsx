@@ -244,7 +244,7 @@ function Pool({ onSwap, onClose }: { onSwap: (from: string) => void; onClose: ()
         </p>
       </div>
       <div className="tbl-wrap">
-        <table className="tbl">
+        <table className="tbl cards">
           <thead><tr><th>שם</th><th>תפקיד</th><th>שיבוצים</th><th /></tr></thead>
           <tbody>
             {users.map((u) => {
@@ -253,10 +253,10 @@ function Pool({ onSwap, onClose }: { onSwap: (from: string) => void; onClose: ()
               const canSwap = !hasRole(u, 'hachala') && (n > 0 || (grade && s.addsStaff)) && (!grade || s.addsStaff);
               return (
                 <tr key={u.tz}>
-                  <td><b>{u.name}</b>{u.addedBy && <div className="small muted">נוסף/ה ע״י {u.addedBy}</div>}</td>
+                  <td className="c-name"><b>{u.name}</b>{u.addedBy && <div className="small muted">נוסף/ה ע״י {u.addedBy}</div>}</td>
                   <td className="small">{s.titleOf(u)}</td>
-                  <td className="num">{grade ? 'כל השכבה' : n || <span className="muted">אין עדיין</span>}</td>
-                  <td>{canSwap && <button className="btn sm quiet" onClick={() => onSwap(u.name)}>החלפה במורה אחר/ת</button>}</td>
+                  <td className="num" data-label="שיבוצים">{grade ? 'כל השכבה' : n || <span className="muted">אין עדיין</span>}</td>
+                  <td className="c-act">{canSwap && <button className="btn sm quiet" onClick={() => onSwap(u.name)}>החלפה במורה אחר/ת</button>}</td>
                 </tr>
               );
             })}

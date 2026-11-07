@@ -158,6 +158,10 @@ footer.foot .wrap{padding-block:1rem 2rem;display:flex;flex-wrap:wrap;gap:.5rem 
 textarea.input{min-height:6.5rem;resize:vertical;line-height:1.5}
 .input.big{font-size:1.5rem;letter-spacing:.2em;text-align:center;font-variant-numeric:tabular-nums;direction:ltr}
 .err{color:var(--bad);font-weight:700}
+/* the sign-in's full name: as tall as the fields under it, the hint in grey until a name is chosen */
+.login-name .picker .input{min-height:3.2rem;font-size:1.15rem}
+.login-name .picker .input:not(:focus)::placeholder{color:var(--muted)}
+.login-name .picker-caret{top:.95rem}
 .demo{border:2px dashed var(--line);border-radius:12px;padding:1rem;display:flex;flex-direction:column;gap:.75rem}
 .demo-roles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
 .demo-roles .btn{flex-direction:column;gap:0;line-height:1.25;padding-block:.5rem}
@@ -760,6 +764,20 @@ select.input{cursor:pointer}
 .tick-col input{width:1.3rem;height:1.3rem;accent-color:var(--accent);cursor:pointer}
 .staff-tbl .c-bar{min-width:8rem}
 .tbl .c-all{display:none}
+/* on a phone, a "cards" table is one small card per row: the name and its button on top, the rest under it with labels */
+@media (max-width:640px){
+  table.tbl.fit,table.tbl.cards{min-width:0}
+  table.cards,table.cards tbody{display:block}
+  table.cards thead{display:none}
+  table.cards tbody tr{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem .9rem;padding:.6rem 0;border-bottom:1px solid var(--line)}
+  table.cards tbody tr::after{content:"";order:-1;flex-basis:100%;margin-top:-.3rem}
+  table.cards tbody td{border:0;padding:0;min-width:0}
+  table.cards td.c-name{order:-3;flex:1 1 0}
+  table.cards td.c-act{order:-2}
+  table.cards td.c-act:empty{display:none}
+  table.cards td.c-full{flex-basis:100%}
+  table.cards td[data-label]::before{content:attr(data-label) ": ";color:var(--muted);font-size:.85rem;font-weight:400}
+}
 /* on a phone the dashboard tables turn into one small card per row, no sideways scrolling */
 @media (max-width:640px){
   table.staff-tbl,table.attn-tbl{min-width:0}
