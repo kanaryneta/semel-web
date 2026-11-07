@@ -207,7 +207,7 @@ export function periodOf(cls: string) {
 }
 
 export const STATUS_LABEL: Record<Status, string> = { done: 'הושלם', partial: 'בתהליך', empty: 'טרם התחיל', skipped: 'לא נדרש' };
-export const DOT: Record<Status, string> = { done: '✓', partial: '…', empty: '', skipped: '—' };
+export const DOT: Record<Status, string> = { done: '✓', partial: '', empty: '', skipped: '—' };
 
 /** The page exists for this class's grade (e.g. the mid-ח meeting only in ח׳). */
 export const appliesTo = (sec: SectionKey, cls: string) => {

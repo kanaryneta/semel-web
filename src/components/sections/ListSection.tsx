@@ -5,7 +5,7 @@ import { STUDENTS } from '../../config/demoSchool';
 import { missing } from '../../lib/logic';
 import { fmtDate } from '../../lib/util';
 import { useStore } from '../../store';
-import { ConfirmDialog } from '../common';
+import { ConfirmDialog, HelpNote } from '../common';
 import { SecHead } from './SecHead';
 import { Fields, MissingBar } from './Fields';
 
@@ -31,7 +31,7 @@ export function ListSection({ sid, sec }: { sid: number; sec: ListSectionKey }) 
   return (
     <>
       <SecHead sec={sec} />
-      <div className="note info"><b>{intro.title}</b><p>{intro.text}</p></div>
+      <HelpNote id={`list:${sec}`} title={intro.title}><p>{intro.text}</p></HelpNote>
 
       {L.need && (
         <div className="stack" style={{ gap: '.4rem' }}>

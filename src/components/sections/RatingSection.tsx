@@ -4,7 +4,7 @@ import { ROLES, STUDENTS } from '../../config/demoSchool';
 import { isSkipped } from '../../lib/logic';
 import { fmtDate } from '../../lib/util';
 import { useStore } from '../../store';
-import { MashovHint, Saves } from '../common';
+import { HelpNote, MashovHint, Saves } from '../common';
 import { SecHead } from './SecHead';
 
 export function ByLine({ r, d }: { r: StudentRecord; d: DomainKey }) {
@@ -55,13 +55,10 @@ export function RatingSection({ sid, d }: { sid: number; d: DomainKey }) {
   return (
     <>
       <SecHead sec={d}>{meta}</SecHead>
-      <div className="note info">
-        <b>איך ממלאים</b>
+      <HelpNote id="rating" title="איך ממלאים"
+        actions={hasPrev && got < n && <button className="btn sm" onClick={() => s.copyPrev(sid, d)}>העתקת הדירוגים מהתקופה הקודמת ({per.prev}) כנקודת התחלה</button>}>
         <p>{sc.note}. לוחצים על המילה המתאימה. אפשר לשנות בכל רגע.{D.help && ` ${D.help}`}</p>
-        {hasPrev && got < n && (
-          <div><button className="btn sm" onClick={() => s.copyPrev(sid, d)}>העתקת הדירוגים מהתקופה הקודמת ({per.prev}) כנקודת התחלה</button></div>
-        )}
-      </div>
+      </HelpNote>
       {alertOn && (
         <div className="note alert" role="alert">
           <b>סימנת דירוג בהיגד רגיש.</b>

@@ -24,6 +24,8 @@ interface Persisted {
   semel: SemelEntry[];
   /** where each teacher last filled, for "continue where you left off" */
   last?: Partial<Record<RoleKey, Place>>;
+  /** the help boxes each teacher folded with "הבנתי" */
+  seenHelp?: Partial<Record<RoleKey, string[]>>;
 }
 
 /** A place a teacher fills in: one student's section, or quick fill on one statement. */
@@ -223,6 +225,13 @@ class Store {
     if (msg) this.toast(msg);
   }
   setScale(s: number) { this.update((d) => { d.scale = s; }); }
+  helpSeen(id: string) { return (this.data.seenHelp?.[this.roleKey] ?? []).includes(id); }
+  setHelpSeen(id: string, seen: boolean) {
+    this.update((d) => {
+      const l = (d.seenHelp?.[this.roleKey] ?? []).filter((x) => x !== id);
+      d.seenHelp = { ...d.seenHelp, [this.roleKey]: seen ? [...l, id] : l };
+    });
+  }
 
   /* ---- navigation ---- */
   openStudent(sid: number) {

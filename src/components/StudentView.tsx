@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { FormSectionKey, ListSectionKey, SectionKey, Status } from '../types';
 import { DOT, SECTIONS, STATUS_LABEL, countsNow, isDomain } from '../config/tik';
 import { STUDENTS } from '../config/demoSchool';
@@ -62,6 +62,27 @@ export function StudentView() {
   const nextSid = ids[(ids.indexOf(sid) + 1) % ids.length];
   const go = (x: SectionKey) => s.go('student', { sec: x });
 
+  // the moment a page (or the whole file) becomes done while the teacher is on it: a short ✓ and a word of it
+  const curState = s.secState(sid, sec);
+  const was = useRef({ sid, sec, page: curState, file: p.status });
+  const [just, setJust] = useState<SectionKey | null>(null);
+  useEffect(() => {
+    const w = was.current;
+    if (w.sid === sid && w.file !== 'done' && p.status === 'done') {
+      setJust(sec);
+      s.toast(`✓ סיימת את כל הפרקים שלך בתיק של ${st.first}`);
+    } else if (w.sid === sid && w.sec === sec && w.page !== 'done' && curState === 'done') {
+      setJust(sec);
+      s.toast(`✓ הפרק "${SECTIONS[sec].title}" הושלם`);
+    }
+    was.current = { sid, sec, page: curState, file: p.status };
+  });
+  useEffect(() => {
+    if (!just) return;
+    const t = setTimeout(() => setJust(null), 1200);
+    return () => clearTimeout(t);
+  }, [just]);
+
   // on a phone the page list lives in a side drawer, opened from the ☰ buttons
   const [menu, setMenu] = useState(false);
   const pick = (x: SectionKey) => { setMenu(false); go(x); };
@@ -70,7 +91,7 @@ export function StudentView() {
     const ss = s.secState(sid, x);
     return (
       <button key={x} aria-current={sec === x ? 'true' : undefined} onClick={() => pick(x)}>
-        <span className={`dot ${ss}`} aria-label={STATUS_LABEL[ss]}>{DOT[ss]}</span>
+        <span className={`dot ${ss}${just === x ? ' pop' : ''}`} aria-label={STATUS_LABEL[ss]}>{DOT[ss]}</span>
         <span>{SECTIONS[x].title}</span>{SECTIONS[x].page && <span className="pg">עמ׳ {SECTIONS[x].page}</span>}
       </button>
     );
@@ -87,9 +108,8 @@ export function StudentView() {
     return (
       <div key={key} className={`snav-part${open ? ' open' : ''}`}>
         <button className="snav-group" aria-expanded={open} onClick={() => setToggled({ ...toggled, [key]: !open })}>
-          <span className={`dot ${st}`} aria-label={STATUS_LABEL[st]}>{DOT[st]}</span>
-          <span>{title}</span>
-          <span className="pg num">{done}/{items.length}</span>
+          <span className={`dot ${st}`} style={{ '--p': `${pctOf(done, items.length)}%` } as CSSProperties} aria-hidden="true">{DOT[st]}</span>
+          <span className="snav-gtitle">{title}<span className={`gstate ${st}`}>{STATUS_LABEL[st]} · <span className="num">{done} מתוך {items.length}</span></span></span>
           <span className="chev" aria-hidden="true">{open ? '▴' : '▾'}</span>
         </button>
         {open && (

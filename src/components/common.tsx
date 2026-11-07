@@ -70,7 +70,7 @@ export function StudentRow({ st, showCls }: { st: Student; showCls: boolean }) {
   const s = useStore();
   const p = s.progress(st.i);
   return (
-    <div className="srow">
+    <div className={`srow${p.status === 'done' ? ' done' : ''}`}>
       <div className="who">
         <Avatar st={st} />
         <div>
@@ -188,5 +188,33 @@ export function Drawer({ label, title, sub, onClose, children }: { label: string
         {children}
       </div>
     </dialog>
+  );
+}
+
+/**
+ * An explanation box. "הבנתי" folds it to one line for this teacher, on every file;
+ * the line opens it again. Buttons that do something (actions) stay in view either way.
+ */
+export function HelpNote({ id, title, children, actions }: { id: string; title: ReactNode; children: ReactNode; actions?: ReactNode }) {
+  const s = useStore();
+  if (s.helpSeen(id)) {
+    return (
+      <div className="help-folded">
+        <button className="help-line" aria-expanded={false} onClick={() => s.setHelpSeen(id, false)}>
+          <span className="help-i" aria-hidden="true">i</span>{title}
+        </button>
+        {actions}
+      </div>
+    );
+  }
+  return (
+    <div className="note info">
+      <b>{title}</b>
+      {children}
+      <div className="row">
+        {actions}
+        <button className="btn sm link help-ok" aria-expanded={true} onClick={() => s.setHelpSeen(id, true)}>הבנתי, אפשר להסתיר</button>
+      </div>
+    </div>
   );
 }

@@ -2,6 +2,7 @@ import type { FormSectionKey } from '../../types';
 import { FORM } from '../../config/forms';
 import { STUDENTS } from '../../config/demoSchool';
 import { useStore } from '../../store';
+import { HelpNote } from '../common';
 import { SecHead } from './SecHead';
 import { Fields, MissingBar } from './Fields';
 
@@ -25,10 +26,10 @@ export function FormSection({ sid, sec }: { sid: number; sec: FormSectionKey }) 
   return (
     <>
       <SecHead sec={sec} />
-      <div className="note info">
-        <b>{intro.title}</b><p>{intro.text}</p>
-        {intro.report && <div><button className="btn sm quiet" onClick={() => s.toast('בגרסה האמיתית נפתח טופס קצר, והמזכירות מתקנת את הפרט במשוב.')}>פרט ממשוב לא נכון? דיווח למזכירות</button></div>}
-      </div>
+      <HelpNote id={`form:${sec}`} title={intro.title}
+        actions={intro.report && <button className="btn sm quiet" onClick={() => s.toast('בגרסה האמיתית נפתח טופס קצר, והמזכירות מתקנת את הפרט במשוב.')}>פרט ממשוב לא נכון? דיווח למזכירות</button>}>
+        <p>{intro.text}</p>
+      </HelpNote>
       <Fields defs={FORM[sec]} vals={vals} st={st} r={r} sid={sid} idp={idp}
         set={(k, v) => s.setField(sid, sec, k, v)} setMany={(v) => s.setFields(sid, sec, v)} />
       <MissingBar defs={FORM[sec]} vals={vals} st={st} idp={idp} done="כל שדות החובה בעמוד מולאו." />
