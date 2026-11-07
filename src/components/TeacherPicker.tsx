@@ -15,17 +15,21 @@ const norm = (x: string) => x.replace(/["״׳']/g, '').trim();
  * Choosing a teacher from a long staff list: type part of a name (or a role, "שילוב") and the list narrows.
  * Arrows and Enter work too. `onNew` adds "a teacher who isn't in the system yet", with what was typed.
  */
-export function TeacherPicker({ label, value, opts, empty, gap, inline, autoFocus, onPick, onNew }: {
+export function TeacherPicker({ label, value, opts, empty, placeholder, gap, inline, autoFocus, id: inputId, onPick, onNew }: {
   label: string;
   value: string;
   opts: PickOpt[];
   /** shown when nobody is chosen; with it, the list also offers to clear the choice */
   empty?: string;
+  /** shown in the empty box instead of "בחירה" (when `empty` isn't given) */
+  placeholder?: string;
   /** nobody is here and somebody should be: shown in red */
   gap?: boolean;
   /** the list opens inside the page (in a dialog), not over it */
   inline?: boolean;
   autoFocus?: boolean;
+  /** the input's id, for a <label htmlFor> outside */
+  id?: string;
   onPick: (name: string) => void;
   onNew?: (typed: string) => void;
 }) {
@@ -68,10 +72,10 @@ export function TeacherPicker({ label, value, opts, empty, gap, inline, autoFocu
   const optId = (k: number) => `${id}-o${k}`;
   return (
     <div className={`picker${inline ? ' inline' : ''}`}>
-      <input ref={input} className={`input${gap ? ' gap' : ''}`} role="combobox" aria-label={label} aria-expanded={open}
+      <input ref={input} id={inputId} className={`input${gap ? ' gap' : ''}`} role="combobox" aria-label={label} aria-expanded={open}
         aria-controls={`${id}-list`} aria-autocomplete="list" aria-activedescendant={open && items[active] ? optId(active) : undefined}
         autoComplete="off" autoFocus={autoFocus}
-        value={open ? q : value} placeholder={open ? (value || 'הקלידו שם…') : (empty ?? 'בחירה')}
+        value={open ? q : value} placeholder={open ? (value || 'הקלידו שם…') : (empty ?? placeholder ?? 'בחירה')}
         onFocus={() => { setOpen(true); setActive(0); }}
         onBlur={close}
         onChange={(e) => { setQ(e.target.value); setOpen(true); setActive(0); }}

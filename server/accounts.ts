@@ -1,5 +1,5 @@
 /**
- * Signing in: ID number and password.
+ * Signing in: full name (chosen from the staff list), ID number and password.
  *
  * A new teacher, or one who forgot her password, gets a temporary password from the inclusion coordinator
  * ("איפוס סיסמה" in the staff pool: the coordinator makes it up and tells her). She signs in with it on the usual
@@ -7,7 +7,8 @@
  * On a new database the coordinator's own first temporary password is SEMEL_SETUP_CODE (set in Vercel).
  *
  * After 5 wrong tries in a row the sign-in is locked for 15 minutes.
- * The errors don't say whether the ID number is on the staff: only that the details are wrong.
+ * The errors don't say whether the ID number is on the staff, or which detail was wrong: only that the details are wrong.
+ * A name that isn't the one on the staff list for that ID number counts as a wrong try, like a wrong password.
  * Passwords are kept only as scrypt hashes (the account's `codeHash` holds the temporary one).
  */
 import { prisma } from './db';
@@ -29,7 +30,10 @@ export type SignIn =
   | { ok: false; mustChange: true; setup?: boolean }
   | { ok: false; mustChange?: false; status: number; error: string };
 
-const WRONG: SignIn = { ok: false, status: 401, error: 'תעודת הזהות או הסיסמה לא נכונות.' };
+const WRONG: SignIn = { ok: false, status: 401, error: 'השם, תעודת הזהות או הסיסמה לא נכונים.' };
+
+/** "שרה  לוי" and "שרה לוי", or with and without a geresh: the same name. */
+const nameKey = (x: string) => x.replace(/["״׳']/g, '').replace(/\s+/g, ' ').trim();
 const locked = (until: Date): SignIn => ({
   ok: false, status: 429,
   error: `הכניסה נחסמה לזמן קצר אחרי ${MAX_TRIES} ניסיונות שגויים. נסו שוב בעוד ${Math.max(1, Math.ceil((until.getTime() - Date.now()) / 60_000))} דקות.`,
@@ -56,22 +60,25 @@ async function setupCodeOpen(school: Record<string, unknown>, tz: string): Promi
 }
 
 /** Checks the password against her own, her temporary one and the setup code. */
-async function check(tz: string, password: string) {
+async function check(tz: string, password: string, name?: string) {
   const school = await schoolData();
-  const onStaff = !!staffMember(school, tz);
+  const member = staffMember(school, tz);
+  const onStaff = !!member;
+  // at sign-in the name must be hers too (a wrong name is a wrong try); choosing a password after a temporary one doesn't ask for it again
+  const nameOk = name === undefined || (!!member && nameKey(member.name) === nameKey(name));
   const acc = onStaff ? await prisma.account.findUnique({ where: { tz } }) : null;
   const isLocked = !!acc?.lockedUntil && acc.lockedUntil > new Date();
-  const own = !isLocked && (await verifySecret(password, acc?.passwordHash));
+  const own = !isLocked && (await verifySecret(password, acc?.passwordHash)) && nameOk;
   const tempFresh = !!acc?.codeExpires && acc.codeExpires > new Date();
-  const temp = !isLocked && !own && (await verifySecret(password.trim(), tempFresh ? acc?.codeHash : null));
+  const temp = !isLocked && !own && (await verifySecret(password.trim(), tempFresh ? acc?.codeHash : null)) && nameOk;
   const setupOpen = onStaff && !own && !temp && (await setupCodeOpen(school, tz));
-  const setup = !isLocked && setupOpen && sameSecret(password.trim(), process.env.SEMEL_SETUP_CODE!);
+  const setup = !isLocked && nameOk && setupOpen && sameSecret(password.trim(), process.env.SEMEL_SETUP_CODE!);
   return { onStaff, acc, isLocked, own, temp, setup, counts: !!acc || setupOpen };
 }
 
-/** Sign in with ID number and password (her own, or a temporary one: then she must choose her own first). */
-export async function signIn(tz: string, password: string): Promise<SignIn> {
-  const c = await check(tz, password);
+/** Sign in with full name, ID number and password (her own, or a temporary one: then she must choose her own first). */
+export async function signIn(tz: string, password: string, name: string): Promise<SignIn> {
+  const c = await check(tz, password, name);
   if (c.isLocked) return locked(c.acc!.lockedUntil!);
   if (!c.onStaff || (!c.own && !c.temp && !c.setup)) {
     if (c.counts) await wrongTry(tz, c.acc?.failed ?? 0);

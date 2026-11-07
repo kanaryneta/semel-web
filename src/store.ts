@@ -250,8 +250,8 @@ export class Store {
    * Sign in with ID number and password. Returns an error to show, null when signed in,
    * or 'mustChange' when it was a temporary password: she chooses her own first (setPassword).
    */
-  async signIn(tz: string, password: string): Promise<string | null | 'mustChange'> {
-    const r = await api<{ ok?: true; mustChange?: true }>('/api/auth/login', { body: { tz, password } });
+  async signIn(name: string, tz: string, password: string): Promise<string | null | 'mustChange'> {
+    const r = await api<{ ok?: true; mustChange?: true }>('/api/auth/login', { body: { name, tz, password } });
     if (!r.ok) return r.error;
     if (r.data.mustChange) return 'mustChange';
     return (await this.enter(true)) ?? (this.ui.user ? null : 'הכניסה נכשלה. נסו שוב.');
