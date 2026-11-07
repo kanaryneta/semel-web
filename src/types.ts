@@ -11,7 +11,22 @@ export type ListSectionKey = 'diagnoses' | 'interventions' | 'discussions' | 'fi
 export type SectionKey = DomainKey | FormSectionKey | ListSectionKey | 'hobbies' | 'opening' | 'strengths';
 export type SectionKind = 'rating' | 'form' | 'list' | 'hobbies' | 'opening' | 'strengths';
 
-export type RoleKey = 'mechanech' | 'english' | 'matal' | 'yoetzet' | 'rakezet';
+/**
+ * A staff member's role. The grade-wide roles (רכזת הכלה, רכזת שכבה, יועצת, מת״לית) cover every class;
+ * the others get their classes and groups from the assignments (שיבוץ מורים).
+ */
+export type RoleKey =
+  | 'mechanech' | 'english' | 'matal' | 'yoetzet' | 'rakezet'
+  /** רכזת הכלה: sees and edits every file, manages the list, assigns teachers and adds new ones */
+  | 'hachala'
+  /** מורת שילוב */
+  | 'shiluv'
+  /** פסיכולוגית */
+  | 'psych'
+  /** מורת סל אישי */
+  | 'sal'
+  /** a subject teacher with no other role (מורה מקצועי/ת) */
+  | 'morah';
 export type Status = 'done' | 'partial' | 'empty' | 'skipped';
 export type View = 'home' | 'unit' | 'student' | 'bulk' | 'dashboard' | 'print' | 'staff' | 'meeting' | 'semel' | 'archive';
 
@@ -200,6 +215,25 @@ export interface StudentRecord {
   alerts: { d: DomainKey; date: string; by: RoleKey }[];
 }
 
+/** A person on the staff, who can sign in. The role says what they do; the assignments say where. */
+export interface User {
+  /** תעודת זהות, 9 digits: also the sign-in */
+  tz: string;
+  name: string;
+  first: string;
+  role: RoleKey;
+  /** mobile number, for the sign-in code */
+  phone: string;
+  /** addressed as a man (the titles use "מחנך", "מורה שילוב") */
+  male?: boolean;
+  /** shown in the demo's quick sign-in */
+  demo?: boolean;
+  /** who added this person to the system, and when (people added by the inclusion coordinator) */
+  addedBy?: string;
+  addedOn?: string;
+}
+
+/** A role, and the person the demo seeds in it. */
 export interface Role {
   name: string;
   first: string;

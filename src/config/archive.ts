@@ -8,9 +8,11 @@ import { DOMAIN_ORDER } from './tik';
 import { makeId, rng } from '../lib/util';
 
 /** School years, oldest first. A cohort that finished ט׳ in YEARS[g] was in ז׳ in YEARS[g - 2]. */
-export const YEARS = ['תשע״ט', 'תש״ף', 'תשפ״א', 'תשפ״ב', 'תשפ״ג', 'תשפ״ד', 'תשפ״ה', 'תשפ״ו', 'תשפ״ז'];
+export const YEARS = ['תשע״ט', 'תש״ף', 'תשפ״א', 'תשפ״ב', 'תשפ״ג', 'תשפ״ד', 'תשפ״ה', 'תשפ״ו', 'תשפ״ז', 'תשפ״ח', 'תשפ״ט', 'תש״ץ', 'תשצ״א', 'תשצ״ב', 'תשצ״ג', 'תשצ״ד', 'תשצ״ה'];
 /** The Gregorian year a school year ends in (תשע״ט → 2019). */
 export const gregOf = (year: string) => 2019 + YEARS.indexOf(year);
+/** The school year that starts in this Gregorian year (2026 → תשפ״ז). */
+export const yearLabel = (start: number) => YEARS[start + 1 - 2019] ?? String(start);
 
 export type Grade = 'ז׳' | 'ח׳' | 'ט׳';
 export const GRADES: Grade[] = ['ז׳', 'ח׳', 'ט׳'];
@@ -28,7 +30,8 @@ export interface ArchivedFile {
   first: string;
   last: string;
   id: string;
-  gender: 'בן' | 'בת';
+  /** unknown for files closed by the system (the demo's students have no gender) */
+  gender?: 'בן' | 'בת';
   /** dd.mm.yyyy */
   birth: string;
   city: string;

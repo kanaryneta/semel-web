@@ -1,5 +1,5 @@
 import { DOMAINS } from '../config/tik';
-import { HOMEROOM, STUDENTS } from '../config/demoSchool';
+import { STUDENTS } from '../config/demoSchool';
 import { analyze, lowCount, studentProgress } from '../lib/logic';
 import { useStore } from '../store';
 import { Crumbs, StatusChip } from './common';
@@ -12,6 +12,7 @@ export function MeetingView() {
   const s = useStore();
   const u = s.curUnit();
   const cls = u.cls!;
+  const hr = s.homeroomOf(cls);
   const rows = u.ids
     .map((i) => {
       const r = s.rec(i);
@@ -21,7 +22,7 @@ export function MeetingView() {
         strong: a.strong.map((x) => DOMAINS[x.d].title),
         weak: a.weak.map((x) => DOMAINS[x.d].title),
         // the homeroom teacher's part of the file
-        hr: studentProgress(r, STUDENTS[i], 'mechanech', { person: HOMEROOM[cls] }),
+        hr: studentProgress(r, STUDENTS[i], 'mechanech', { secs: s.fillersOf(i).find((f) => f.hat === 'homeroom')?.secs, person: hr || '—' }),
       };
     })
     .sort((a, b) => b.low.n - a.low.n);
@@ -34,7 +35,7 @@ export function MeetingView() {
         <div className="stack" style={{ gap: '.4rem' }}>
           <h1>ישיבה פדגוגית · {u.label}</h1>
           <p className="muted">
-            מחנך/ת: {HOMEROOM[cls]} · <span className="num">{u.ids.length}</span> תלמידים עם תיק סמ״ל ·{' '}
+            מחנך/ת: {hr || 'לא שובץ/ה'} · <span className="num">{u.ids.length}</span> תלמידים עם תיק סמ״ל ·{' '}
             <b className="num">{toDiscuss}</b> לדיון ({DISCUSS} היגדים ומעלה בדירוג 1–2). הם מופיעים ראשונים.
           </p>
         </div>

@@ -15,6 +15,8 @@ export function App() {
   useEffect(() => {
     const touch = () => { s.lastActive = Date.now(); };
     const tick = setInterval(() => {
+      // 1.7: the school year moves up by itself, even with the app open
+      s.catchUp();
       if (s.ui.user && Date.now() - s.lastActive > IDLE_MS) s.logout('נותקת אוטומטית אחרי 15 דקות בלי פעילות. היכנסו שוב כדי להמשיך.');
     }, 30_000);
     window.addEventListener('pointerdown', touch);

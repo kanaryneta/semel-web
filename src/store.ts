@@ -3,15 +3,18 @@
  * In the real system the files live on a server; only this module would change.
  */
 import { useSyncExternalStore } from 'react';
-import type { ByEntry, DomainKey, FormSectionKey, FormValues, ListSectionKey, RemovedEntry, RoleKey, SectionKey, SemelEntry, StudentRecord, Unit, View } from './types';
+import type { ByEntry, DomainKey, FormSectionKey, FormValues, ListSectionKey, RemovedEntry, Role, RoleKey, SectionKey, SemelEntry, StudentRecord, Unit, User, View } from './types';
 import { BASE_TAGS, DOMAINS, DOMAIN_ORDER, appliesTo, periodOf } from './config/tik';
 import { LISTS } from './config/forms';
-import { CLASSES, HATS, HOME_CLASS, LIST_MANAGERS, ROLES, SEED_ASSIGN, SEED_REMOVED, SEED_SEMEL, STUDENTS, SEED_MY_TAGS, unitsFor, type Assignment, type HatKey } from './config/demoSchool';
+import {
+  ALL_CLASSES, BASE_SCHOOL, CLASSES, GRADE_ROLES, HATS, applySchool, classUp, gradeOf, type School, LIST_MANAGERS, ROLES, ROLE_LABEL, SEED_ASSIGN, SEED_MY_TAGS, SEED_REMOVED, SEED_SEMEL, SEED_USERS,
+  SHORT_M, STAFF_ADMINS, STUDENTS, assignedIn, groupName, titleOf, unitsFor, type Assignment, type HatKey,
+} from './config/demoSchool';
 import { analyze, byPerson, draftLine, draftStrengths, inFileOrder, sectionState, studentProgress } from './lib/logic';
 import { seed } from './lib/seed';
-import { byName, fmtDate, stem, todayISO, yearAfter, yearBefore } from './lib/util';
+import { byName, fmtDate, stem, todayISO, validId, yearAfter, yearBefore } from './lib/util';
 import { clearFiles, delFile, putFile } from './lib/files';
-import { ARCHIVE, type ArchivedFile } from './config/archive';
+import { ARCHIVE, yearLabel, type ArchiveYear, type ArchivedFile, type Grade } from './config/archive';
 
 // v8: every page of the תשפ"ו file (development, מעק"ב, interventions, meetings...); older saved data starts fresh
 const LS = 'semel-web-v8';
@@ -19,17 +22,28 @@ const LS = 'semel-web-v8';
 interface Persisted {
   recs: StudentRecord[];
   scale: number;
-  myTags: Partial<Record<RoleKey, string[]>>;
-  /** subject teachers per class, set by the grade coordinator */
+  /** each teacher's own page-5 options, by תעודת זהות */
+  myTags: Record<string, string[]>;
+  /** the staff: everyone who can sign in */
+  users: User[];
+  /** who does what in each class and group, set by the inclusion coordinator */
   assign: Assignment[];
   /** the students who get a Semel file; the others have no file to fill */
   semel: SemelEntry[];
   /** students taken off the list in the last year: their files can be restored */
   removed?: RemovedEntry[];
-  /** where each teacher last filled, for "continue where you left off" */
-  last?: Partial<Record<RoleKey, Place>>;
-  /** the help boxes each teacher folded with "הבנתי" */
-  seenHelp?: Partial<Record<RoleKey, string[]>>;
+  /** where each teacher last filled, for "continue where you left off" (by תעודת זהות) */
+  last?: Record<string, Place>;
+  /** the help boxes each teacher folded with "הבנתי" (by תעודת זהות) */
+  seenHelp?: Record<string, string[]>;
+  /** the school year: classes, and how far the students moved up since the demo began */
+  school?: School;
+  /** each student's past years in the school (class and homeroom teacher), for the archive */
+  past?: Record<number, ArchiveYear[]>;
+  /** the files of students who finished ט׳ since the demo began (closed on 1.7, read only) */
+  graduates?: ArchivedFile[];
+  /** the last move up a year: when, and whether it ran by itself on 1.7 or from the demo button */
+  rolled?: { on: string; year: string; auto: boolean };
 }
 
 /** A place a teacher fills in: one student's section, or quick fill on one statement. */
@@ -38,7 +52,8 @@ export type Place =
   | { view: 'bulk'; unit: string; cls: string | null; dom: DomainKey | null; idx: number };
 
 interface Ui {
-  user: RoleKey | null;
+  /** the signed-in teacher's תעודת זהות */
+  user: string | null;
   auth: { step: 'id' | 'code'; id: string; err: string };
   view: View;
   unit: string | null;
@@ -55,17 +70,58 @@ interface Ui {
 }
 
 const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
-const freshData = (): Persisted => ({ recs: seed(), scale: 1, myTags: clone(SEED_MY_TAGS), assign: clone(SEED_ASSIGN), semel: clone(SEED_SEMEL), removed: clone(SEED_REMOVED) });
+/** "3 תיקים" */
+const tikim = (n: number) => (n === 1 ? 'תיק אחד' : `${n} תיקים`);
+
+const freshData = (): Persisted => (applySchool(BASE_SCHOOL), {
+  school: clone(BASE_SCHOOL),
+  recs: seed(), scale: 1, myTags: clone(SEED_MY_TAGS), users: clone(SEED_USERS), assign: clone(SEED_ASSIGN), semel: clone(SEED_SEMEL), removed: clone(SEED_REMOVED),
+});
+
+/**
+ * Assignments saved by earlier versions: maths and English were one teacher per class (now two ability groups in each class),
+ * the groups were one per grade (now one per class), and there were לשון and היסטוריה places (no longer assigned).
+ */
+function migrateAssign(old: { cls: string; hat: string; who: string }[]): Assignment[] {
+  const out: Assignment[] = [];
+  const put = (cls: string, hat: HatKey, who: string) => { if (!out.some((a) => a.cls === cls && a.hat === hat)) out.push({ cls, hat, who }); };
+  old.forEach((a) => {
+    const split: Partial<Record<string, HatKey[]>> = { math: ['mathA', 'mathB'], english: ['engA', 'engB'] };
+    if (split[a.hat]) split[a.hat]!.forEach((h) => put(a.cls, h, a.who));
+    else if (a.hat in HATS && ALL_CLASSES.includes(a.cls)) put(a.cls, a.hat as HatKey, a.who);
+  });
+  // a group for the whole grade: its teacher, in each class of the grade that has nobody yet
+  old.filter((a) => a.hat in HATS && !ALL_CLASSES.includes(a.cls))
+    .forEach((a) => ALL_CLASSES.filter((c) => c.startsWith(a.cls)).forEach((c) => put(c, a.hat as HatKey, a.who)));
+  return out;
+}
+
+/** Data saved before there were users kept per-teacher things by role: they belonged to the person the demo seeds in that role. */
+function byPersonId<T>(m: Record<string, T> | undefined): Record<string, T> | undefined {
+  if (!m) return m;
+  return Object.fromEntries(Object.entries(m).map(([k, v]) => [k in ROLES ? ROLES[k as RoleKey].id : k, v]));
+}
 
 function load(): Persisted | null {
   try {
     const saved = JSON.parse(localStorage.getItem(LS) ?? 'null') as Persisted | null;
     if (saved?.recs?.length) {
+      // the classes and the students' classes of the saved school year, before anything reads them
+      const school = saved.school ?? clone(BASE_SCHOOL);
+      applySchool(school);
       // removal used to wait for the coordinator's approval: a request still waiting just goes away
       const semel = (saved.semel ?? clone(SEED_SEMEL)).map(({ sid, by, date }) => ({ sid, by, date }));
       const cutoff = yearBefore(todayISO());
       const removed = (saved.removed ?? []).filter((e) => e.removedOn > cutoff);
-      return { ...saved, scale: saved.scale ?? 1, myTags: saved.myTags ?? clone(SEED_MY_TAGS), assign: saved.assign ?? clone(SEED_ASSIGN), semel, removed };
+      // assignments saved before homeroom teachers, groups and the new roles were assignable: add the start-of-year ones that are missing
+      const assign = migrateAssign(saved.assign ?? clone(SEED_ASSIGN));
+      // data from before the yearly move up: fill the start-of-year places that are missing (after a move up, empty places are meant to be empty)
+      if (!saved.school) SEED_ASSIGN.forEach((a) => { if (!assign.some((x) => x.cls === a.cls && x.hat === a.hat)) assign.push({ ...a }); });
+      const users = saved.users ?? clone(SEED_USERS);
+      return {
+        ...saved, school, scale: saved.scale ?? 1, myTags: byPersonId(saved.myTags) ?? clone(SEED_MY_TAGS), users, assign, semel, removed,
+        last: byPersonId(saved.last), seenHelp: byPersonId(saved.seenHelp),
+      };
     }
   } catch { /* storage blocked or corrupt: start fresh */ }
   return null;
@@ -78,6 +134,7 @@ class Store {
     bulk: { dom: null, idx: 0 }, filter: 'all', cls: null, q: '', editTags: false, resetArm: false, toast: null,
   };
   lastSave: Date | null = null;
+  constructor() { this.catchUp(); }
   /** whether the last change really reached storage (null: nothing changed yet) */
   saveOk: boolean | null = null;
   lastActive = Date.now();
@@ -105,7 +162,7 @@ class Store {
   }
   /** The teacher's last place, if it is still one of theirs. */
   lastPlace(): Place | null {
-    const p = this.data.last?.[this.roleKey];
+    const p = this.data.last?.[this.me.tz];
     const u = p && this.units().find((x) => x.key === p.unit);
     if (!p || !u) return null;
     if (p.view === 'student') return u.ids.includes(p.sid) ? { ...p, sec: p.sec && this.secsFor(p.sid).includes(p.sec) ? p.sec : null } : null;
@@ -130,20 +187,41 @@ class Store {
   }
 
   rec(sid: number) { return this.data.recs[sid]; }
-  get roleKey(): RoleKey { return this.ui.user!; }
-  get role() { return ROLES[this.roleKey]; }
-  units(): Unit[] { return this.unitsOf(this.roleKey); }
+  /* ---- the staff ---- */
+  userByTz(tz: string) { return this.data.users.find((u) => u.tz === tz); }
+  userByName(name: string) { return this.data.users.find((u) => u.name === name); }
+  /** The signed-in teacher. */
+  get me(): User { return this.userByTz(this.ui.user!)!; }
+  get roleKey(): RoleKey { return this.me.role; }
+  /** The role, with the signed-in person's name, title and short name. */
+  get role(): Role {
+    const u = this.me;
+    const R = ROLES[u.role];
+    return { ...R, name: u.name, first: u.first, id: u.tz, phone: u.phone, title: this.titleOf(u), short: (u.male && SHORT_M[u.role]) || R.short };
+  }
+  titleOf(u: User) { return titleOf(u, this.data.assign); }
+  /** Whoever holds a grade-wide role now (the counsellor, for alerts). */
+  holder(rk: RoleKey) { return this.data.users.find((u) => u.role === rk); }
+  /** Everyone in a role (a school can have two counsellors). */
+  holders(rk: RoleKey) { return this.data.users.filter((u) => u.role === rk); }
+  units(): Unit[] { return this.unitsOf(this.me); }
   /**
    * A teacher's classes and groups, with only the students on the Semel list: nobody fills a file for the others.
    * In alphabetical order, so "next student" follows the list on screen.
    */
-  unitsOf(rk: RoleKey): Unit[] {
-    return unitsFor(rk, this.data.assign).map((u) => ({ ...u, ids: this.listed(u.ids).sort((a, b) => byName(STUDENTS[a], STUDENTS[b])) }));
+  unitsOf(u: User): Unit[] {
+    return unitsFor(u, this.data.assign).map((x) => ({ ...x, ids: this.listed(x.ids).sort((a, b) => byName(STUDENTS[a], STUDENTS[b])) }));
   }
-  /** The grade coordinator follows the grade; she doesn't fill files. */
-  get fills() { return this.role.sections.length > 0; }
+  /** The grade coordinator follows the grade, and a teacher not yet assigned anywhere has nothing to fill. */
+  get fills() { return this.units().some((u) => this.unitSecs(u).length > 0); }
+  /** Assigns teachers to classes: the inclusion coordinator and the grade coordinator. */
+  get managesStaff() { return STAFF_ADMINS.includes(this.roleKey); }
+  /** Adds new teachers to the system, and hands over the grade-wide roles: the inclusion coordinator. */
+  get addsStaff() { return this.roleKey === 'hachala'; }
+  /** Sees and edits every page of every file. */
+  get editsAll() { return this.roleKey === 'hachala'; }
   curUnit(): Unit { const us = this.units(); return us.find((u) => u.key === this.ui.unit) ?? us[0]; }
-  homeLabel() { const us = this.units(); return us.length === 1 ? 'הכיתה שלי' : us[0].group ? 'הקבוצות שלי' : 'הכיתות שלי'; }
+  homeLabel() { const us = this.units(); return this.editsAll ? 'כל התיקים' : us.length === 1 ? 'הכיתה שלי' : us[0]?.group ? 'הקבוצות שלי' : 'הכיתות שלי'; }
 
   /* ---- the Semel list: who gets a file ---- */
   semelOf(sid: number) { return this.data.semel.find((e) => e.sid === sid); }
@@ -153,9 +231,12 @@ class Store {
   get managesList() { return LIST_MANAGERS.includes(this.roleKey); }
   /** The classes this user can add students in: the whole grade, or a homeroom teacher's own class. */
   listClasses(): string[] {
+    if (this.roleKey === 'hachala') return ALL_CLASSES;
     if (this.managesList) return CLASSES;
-    return this.roleKey === 'mechanech' ? [HOME_CLASS] : [];
+    return this.homeClasses();
   }
+  /** The classes this teacher is homeroom teacher of. */
+  homeClasses() { return ALL_CLASSES.filter((c) => this.homeroomOf(c) === this.me.name); }
   canAddToList(sid: number) { return this.listClasses().includes(STUDENTS[sid].cls); }
   /** Whoever can add a student can take one off, with no one's approval: the file can be restored for a year. */
   canRemoveFromList(sid: number) { return this.canAddToList(sid); }
@@ -205,10 +286,12 @@ class Store {
    * A homeroom teacher sees only the files of students she was homeroom teacher of. Subject teachers don't see the archive.
    */
   get seesWholeArchive() { return LIST_MANAGERS.includes(this.roleKey); }
+  /** Whether to show the archive at all: the list managers, and homeroom teachers (now, or of a past class). */
+  get seesArchive() { return this.seesWholeArchive || this.roleKey === 'mechanech' || this.homeClasses().length > 0 || this.archiveFiles().length > 0; }
   archiveFiles(): ArchivedFile[] {
-    if (this.seesWholeArchive) return ARCHIVE;
-    if (this.roleKey !== 'mechanech') return [];
-    return ARCHIVE.filter((f) => f.years.some((y) => y.homeroom === this.role.name));
+    const all = [...(this.data.graduates ?? []), ...ARCHIVE];
+    if (this.seesWholeArchive) return all;
+    return all.filter((f) => f.years.some((y) => y.homeroom === this.role.name));
   }
 
   /* ---- what this teacher fills, per class and per student ---- */
@@ -227,10 +310,14 @@ class Store {
     return us.some((u) => !u.as) || !us.length ? undefined : us.map((u) => u.as).join(' ו');
   }
   /** Homeroom teacher of this student (sees parents' details and the other private parts). */
-  isHomeroomOf(sid: number) { return this.roleKey === 'mechanech' && this.hatFor(sid) === undefined && this.units().some((u) => u.ids.includes(sid)); }
-  isMine(b: ByEntry) { return b.role === this.roleKey && byPerson(b) === this.role.name; }
-  progress(sid: number) { return studentProgress(this.rec(sid), STUDENTS[sid], this.roleKey, { secs: this.secsFor(sid), person: this.role.name }); }
-  secState(sid: number, sec: SectionKey) { return sectionState(this.rec(sid), STUDENTS[sid], sec, this.roleKey, this.role.name); }
+  isHomeroomOf(sid: number) { return this.homeroomOf(STUDENTS[sid].cls) === this.me.name; }
+  /** Sees the pages only the homeroom teacher and the counsellor see (family, development, diagnoses, discussions). */
+  seesPrivate(sid: number) { return ['yoetzet', 'psych', 'hachala'].includes(this.roleKey) || this.isHomeroomOf(sid); }
+  isMine(b: ByEntry) { return byPerson(b) === this.me.name; }
+  /** The inclusion coordinator follows the whole file: a page counts as done when anyone completed it. */
+  private get person() { return this.editsAll ? '*' : this.me.name; }
+  progress(sid: number) { return studentProgress(this.rec(sid), STUDENTS[sid], this.roleKey, { secs: this.secsFor(sid), person: this.person }); }
+  secState(sid: number, sec: SectionKey) { return sectionState(this.rec(sid), STUDENTS[sid], sec, this.roleKey, this.person); }
 
   toast(msg: string) {
     this.setUi({ toast: msg });
@@ -243,9 +330,11 @@ class Store {
   }
 
   /* ---- session ---- */
-  login(user: RoleKey) {
-    this.ui = { ...this.ui, user, auth: { step: 'id', id: '', err: '' }, unit: null, q: '', filter: 'all', cls: null };
-    this.go(ROLES[user].dashboard ? 'dashboard' : 'home');
+  login(tz: string) {
+    const u = this.userByTz(tz);
+    if (!u) return;
+    this.ui = { ...this.ui, user: tz, auth: { step: 'id', id: '', err: '' }, unit: null, q: '', filter: 'all', cls: null };
+    this.go(ROLES[u.role].dashboard ? 'dashboard' : 'home');
   }
   logout(msg?: string) {
     this.setUi({ user: null, view: 'home', unit: null, editTags: false });
@@ -253,11 +342,12 @@ class Store {
     if (msg) this.toast(msg);
   }
   setScale(s: number) { this.update((d) => { d.scale = s; }); }
-  helpSeen(id: string) { return (this.data.seenHelp?.[this.roleKey] ?? []).includes(id); }
+  helpSeen(id: string) { return (this.data.seenHelp?.[this.me.tz] ?? []).includes(id); }
   setHelpSeen(id: string, seen: boolean) {
+    const me = this.me.tz;
     this.update((d) => {
-      const l = (d.seenHelp?.[this.roleKey] ?? []).filter((x) => x !== id);
-      d.seenHelp = { ...d.seenHelp, [this.roleKey]: seen ? [...l, id] : l };
+      const l = (d.seenHelp?.[me] ?? []).filter((x) => x !== id);
+      d.seenHelp = { ...d.seenHelp, [me]: seen ? [...l, id] : l };
     });
   }
 
@@ -273,8 +363,7 @@ class Store {
   private addBy(r: StudentRecord, d: DomainKey) {
     const by = (r.by[d] ??= []);
     if (!by.some((b) => this.isMine(b))) {
-      const as = this.hatFor(this.data.recs.indexOf(r));
-      by.push(as ? { role: this.roleKey, date: todayISO(), as } : { role: this.roleKey, date: todayISO() });
+      by.push({ role: this.roleKey, date: todayISO(), name: this.me.name, as: this.hatFor(this.data.recs.indexOf(r)) ?? this.role.short });
     }
   }
   rate(sid: number, d: DomainKey, i: number, v: number) {
@@ -293,7 +382,7 @@ class Store {
         if (val === undefined || val === 5) r.alerts = r.alerts.filter((x) => x.d !== d);
       }
     });
-    if (alerted) this.toast('בגרסה האמיתית נשלחה עכשיו התראה ליועצת השכבה.');
+    if (alerted) this.toast(`בגרסה האמיתית נשלחה עכשיו התראה ליועצת השכבה${this.holder('yoetzet') ? ` (${this.holder('yoetzet')!.name})` : ''}.`);
   }
   copyPrev(sid: number, d: DomainKey) {
     const prev = periodOf(STUDENTS[sid].cls).prev;
@@ -386,12 +475,12 @@ class Store {
       h.tags = tags.includes(t) ? tags.filter((x) => x !== t) : [...tags, t];
     });
   }
-  myTags(): string[] { return this.data.myTags[this.roleKey] ?? []; }
+  myTags(): string[] { return this.data.myTags[this.me.tz] ?? []; }
   addCustomTag(sid: number, raw: string): boolean {
     const t = raw.trim();
     if (!t) { this.toast('כתבו את התחביב או הכישור, ואז לחצו ״הוספה לרשימה שלי״.'); return false; }
     this.update((d) => {
-      const mine = (d.myTags[this.roleKey] ??= []);
+      const mine = (d.myTags[this.me.tz] ??= []);
       if (!BASE_TAGS.includes(t) && !mine.includes(t)) mine.push(t);
       const h = this.rec(sid).form.hobbies;
       h.tags = h.tags ?? [];
@@ -401,7 +490,8 @@ class Store {
     return true;
   }
   removeMyTag(t: string) {
-    this.update((d) => { d.myTags[this.roleKey] = (d.myTags[this.roleKey] ?? []).filter((x) => x !== t); });
+    const me = this.me.tz;
+    this.update((d) => { d.myTags[me] = (d.myTags[me] ?? []).filter((x) => x !== t); });
     if (!this.myTags().length) this.setUi({ editTags: false });
     this.toast(`״${t}״ הוסר מהרשימה שלך. תלמידים שכבר סומן אצלם לא השתנו.`);
   }
@@ -461,19 +551,190 @@ class Store {
   }
   approveStrengths(sid: number) { this.update(() => { this.rec(sid).strengths.ok = true; }); this.toast('העמוד אושר ונשמר.'); }
 
-  /* ---- grade coordinator: staff assignments ---- */
-  assigned(cls: string, hat: HatKey) { return this.data.assign.find((a) => a.cls === cls && a.hat === hat)?.who ?? ''; }
+  /**
+   * Everyone with pages to fill in this student's file: the teachers assigned to the class and to the student's groups,
+   * the learning-disabilities coordinator and the counsellor. (The inclusion coordinator can edit everything, but isn't asked to.)
+   */
+  fillersOf(sid: number): { name: string; rk: RoleKey; secs: SectionKey[]; hat?: HatKey }[] {
+    const st = STUDENTS[sid];
+    const out: { name: string; rk: RoleKey; secs: SectionKey[]; hat?: HatKey }[] = [];
+    this.data.assign.forEach((a) => {
+      const h = HATS[a.hat];
+      if (a.cls !== st.cls || (h.group && !h.group.of(st))) return;
+      out.push({ name: a.who, rk: this.userByName(a.who)?.role ?? 'morah', secs: h.sections, hat: a.hat });
+    });
+    this.data.users
+      .filter((u) => u.role === 'matal' || (u.role === 'yoetzet' && CLASSES.includes(st.cls)))
+      .forEach((u) => out.push({ name: u.name, rk: u.role, secs: ROLES[u.role].sections }));
+    return out;
+  }
+
+  /* ---- assigning teachers (the inclusion coordinator and the grade coordinator) ---- */
+  assigned(cls: string, hat: HatKey) { return assignedIn(this.data.assign, cls, hat); }
+  homeroomOf(cls: string) { return this.assigned(cls, 'homeroom'); }
+  /** "מתמטיקה · הקבצה א׳ ב-ח׳2", "מחנך/ת ח׳4", "מורת שילוב ב-ח׳1" */
+  slotName(cls: string, hat: HatKey) {
+    if (HATS[hat].group) return `${groupName(hat)} ב-${cls}`;
+    if (hat === 'homeroom') return `מחנך/ת ${cls}`;
+    return `${HATS[hat].as} ב-${cls}`;
+  }
+  /** The assignments of one person. */
+  assignsOf(name: string) { return this.data.assign.filter((a) => a.who === name); }
+  /** A homeroom teacher's role follows her homeroom class: a teacher given one becomes מחנך/ת, one left with none becomes a subject teacher. */
+  private fixRoles(d: Persisted) {
+    d.users.forEach((u) => {
+      const home = d.assign.some((a) => a.who === u.name && a.hat === 'homeroom');
+      if (home && u.role === 'morah') u.role = 'mechanech';
+      if (!home && u.role === 'mechanech') u.role = 'morah';
+    });
+  }
   setAssign(cls: string, hat: HatKey, who: string) {
     const was = this.assigned(cls, hat);
     if (was === who) return;
     this.update((d) => {
       d.assign = d.assign.filter((a) => !(a.cls === cls && a.hat === hat));
       if (who) d.assign.push({ cls, hat, who });
+      this.fixRoles(d);
     });
-    const what = `${HATS[hat].subject} ב${cls}`;
+    const what = this.slotName(cls, hat);
     this.toast(who
-      ? `${who} שובץ/ה ל${what}. בגרסה האמיתית ${who} מקבל/ת הודעה, והפרקים מופיעים אצלו/ה מיד.${was ? ` ${was} כבר לא ממלא/ת אותם.` : ''}`
-      : `השיבוץ ל${what} בוטל. אף מורה לא ממלא/ת עכשיו את הפרקים האלה בכיתה.`);
+      ? `${who} שובץ/ה: ${what}${was ? `, במקום ${was}` : ''}. בגרסה האמיתית ${who} מקבל/ת הודעה, והתיקים מופיעים אצלו/ה מיד.${was ? ` ${was} כבר לא רואה אותם, ומה שמילא/ה נשאר בתיק.` : ''}`
+      : `השיבוץ בוטל: ${what}. אף אחד/ת לא ממלא/ת עכשיו את הפרקים האלה.`);
+  }
+  /**
+   * A teacher who left or was replaced: everything she was assigned (and her grade-wide role, if she had one) passes to another teacher.
+   * What she filled stays in the files, under her name.
+   */
+  replacePerson(from: string, to: string) {
+    const old = this.userByName(from);
+    const next = this.userByName(to);
+    if (!old || !next || from === to) return;
+    const n = this.assignsOf(from).length;
+    const gradeRole = GRADE_ROLES.includes(old.role) ? old.role : null;
+    if (gradeRole === 'hachala' || (gradeRole && !this.addsStaff)) return;
+    this.update((d) => {
+      d.assign = d.assign.filter((a) => !(a.who === from && d.assign.some((x) => x.who === to && x.cls === a.cls && x.hat === a.hat)))
+        .map((a) => (a.who === from ? { ...a, who: to } : a));
+      const u = d.users.find((x) => x.name === to)!;
+      const o = d.users.find((x) => x.name === from)!;
+      if (gradeRole) { u.role = gradeRole; o.role = 'morah'; }
+      // the new teacher does the old one's job: a shiluv teacher's classes go to someone who is now the shiluv teacher
+      else if (u.role === 'morah' && o.role !== 'mechanech') u.role = o.role;
+      this.fixRoles(d);
+    });
+    this.toast(`${to} מחליף/ה את ${from}${gradeRole ? ` כ${ROLE_LABEL[gradeRole]}` : ''}${n === 1 ? ' בשיבוץ אחד' : n ? ` ב-${n} שיבוצים` : ''}. מה ש${from} כבר מילא/ה נשאר בתיקים בשמו/ה.`);
+  }
+  /**
+   * Hands a grade-wide role to another person, in place of `from` (or as one more, without `from`).
+   * The one who had it stays on the staff, as a teacher.
+   */
+  setGradeRole(rk: RoleKey, from: string | null, to: string) {
+    if (!this.addsStaff || !GRADE_ROLES.includes(rk) || from === to || from === this.me.name) return;
+    const u = this.userByName(to);
+    if (!u || GRADE_ROLES.includes(u.role)) return;
+    this.update((d) => {
+      if (from) { const o = d.users.find((x) => x.name === from); if (o?.role === rk) o.role = 'morah'; }
+      d.users.find((x) => x.name === to)!.role = rk;
+      this.fixRoles(d);
+    });
+    this.toast(`${to} עכשיו ${ROLE_LABEL[rk]}${from ? ` במקום ${from}` : ''}. בגרסה האמיתית ${u.first} מקבל/ת הודעה עם קישור למערכת.`);
+  }
+  /**
+   * Adds a teacher who isn't in the system yet, and assigns her where she was needed (if added from a class).
+   * Returns an error to show, or null.
+   */
+  addUser(f: { first: string; last: string; tz: string; phone: string; role: RoleKey; male: boolean }, slot?: { cls: string; hat: HatKey }): string | null {
+    if (!this.addsStaff) return 'רק רכזת ההכלה יכולה להוסיף מורים למערכת.';
+    const first = f.first.trim(), last = f.last.trim();
+    const name = `${first} ${last}`;
+    const tz = f.tz.replace(/\D/g, '');
+    const phone = f.phone.replace(/\D/g, '');
+    if (!first || !last) return 'כתבו שם פרטי ושם משפחה.';
+    if (this.userByName(name)) return `כבר יש במערכת מורה בשם ${name}. אם זו אותה מורה, בחרו אותה מהרשימה. אם לא, הוסיפו משהו שיבדיל (למשל אות של שם אמצעי).`;
+    if (!validId(tz)) return 'מספר תעודת הזהות לא תקין. בדקו שהקלדתם את כל 9 הספרות, כולל ספרת הביקורת.';
+    const tz9 = tz.padStart(9, '0');
+    if (this.userByTz(tz9)) return `תעודת הזהות הזו כבר רשומה במערכת, על שם ${this.userByTz(tz9)!.name}.`;
+    if (!/^05\d{8}$/.test(phone)) return 'מספר הטלפון הנייד לא תקין: 10 ספרות שמתחילות ב-05. אליו נשלח קוד הכניסה.';
+    const role = slot && f.role === 'morah' && HATS[slot.hat].role ? HATS[slot.hat].role! : f.role;
+    this.update((d) => {
+      d.users.push({ tz: tz9, name, first, role, phone: phone.slice(-4), ...(f.male && { male: true }), addedBy: this.me.name, addedOn: todayISO() });
+      if (slot) {
+        d.assign = d.assign.filter((a) => !(a.cls === slot.cls && a.hat === slot.hat));
+        d.assign.push({ ...slot, who: name });
+      }
+      this.fixRoles(d);
+    });
+    this.toast(`${name} נוסף/ה למערכת${slot ? ` ושובץ/ה: ${this.slotName(slot.cls, slot.hat)}` : ''}. בגרסה האמיתית ${first} מקבל/ת SMS עם קישור, ונכנס/ת עם תעודת הזהות וקוד חד-פעמי.`);
+    return null;
+  }
+
+  /* ---- the school year: everyone moves up a grade on 1.7 ---- */
+  get school(): School { return this.data.school ?? BASE_SCHOOL; }
+  /** "תשפ״ז" */
+  get yearLabel() { return yearLabel(this.school.year); }
+  /** The date of the next move up (ISO): 1.7 at the end of this school year. */
+  get nextRollover() { return `${this.school.year + 1}-07-01`; }
+  /** Runs the move up for every 1.7 that has passed (the app may not have been opened on the day). */
+  catchUp() {
+    let n = 0;
+    while (todayISO() >= this.nextRollover && n++ < 10) this.rollover(true);
+  }
+  /**
+   * The end of the school year:
+   * - students finishing ט׳: their files close and go to the archive, and they leave the Semel list;
+   * - everyone else moves up a grade, in the same class number (ז׳3 → ח׳3), with a new year of ratings in the file;
+   * - teachers move up with their classes: ז׳ teachers to ח׳, ח׳ teachers to ט׳; ט׳ teachers are free;
+   * - the ז׳ classes stay, empty, for the new ז׳ students: they need new teachers.
+   */
+  rollover(auto: boolean) {
+    const sc = this.school;
+    const year = yearLabel(sc.year);
+    const closed = `${sc.year + 1}-06-30`;
+    const gone = STUDENTS.filter((st) => gradeOf(st.cls) === 'ט׳');
+    const moving = STUDENTS.filter((st) => st.cls && gradeOf(st.cls) !== 'ט׳');
+    const zClasses = sc.classes.filter((c) => gradeOf(c) === 'ז׳');
+    const holderName = (rk: RoleKey) => this.holder(rk)?.name ?? '';
+    let archived = 0;
+    this.update((d) => {
+      // this year, in everyone's history
+      const past = (d.past ??= {});
+      STUDENTS.filter((st) => st.cls).forEach((st) => {
+        (past[st.i] ??= []).push({ grade: gradeOf(st.cls) as Grade, year, cls: st.cls, homeroom: assignedIn(d.assign, st.cls, 'homeroom') });
+      });
+      // finished ט׳: the file closes (only students who had a Semel file)
+      const files = gone.filter((st) => d.semel.some((e) => e.sid === st.i)).map((st): ArchivedFile => {
+        const r = d.recs[st.i];
+        const a = analyze(r);
+        const diag = r.lists.diagnoses[r.lists.diagnoses.length - 1]?.v.type;
+        const recs = (r.form.tzabamT.recs ?? '').split('|').filter(Boolean);
+        return {
+          key: `g${st.i}-${sc.year}`, first: st.first, last: st.last, id: st.id, birth: st.birth, city: st.city,
+          years: past[st.i] ?? [], grad: year, counsellor: holderName('yoetzet'), matal: holderName('matal'),
+          weak: a.weak.map((x) => x.d), strong: a.strong.map((x) => x.d), ...(diag && { diagnosis: diag }),
+          interventions: r.lists.interventions.length, decision: recs[0] ?? 'לא נרשמה החלטה', next: 'לא נרשם',
+          files: r.lists.files.length, closed,
+        };
+      });
+      archived = files.length;
+      d.graduates = [...files, ...(d.graduates ?? [])];
+      const out = new Set(gone.map((st) => st.i));
+      d.semel = d.semel.filter((e) => !out.has(e.sid));
+      d.removed = (d.removed ?? []).filter((e) => !out.has(e.sid));
+      // a new year in the file of everyone moving up: this year's ratings become "last year"
+      moving.forEach((st) => {
+        const r = d.recs[st.i];
+        if (Object.keys(r.cur).length) r.prev = r.cur;
+        Object.assign(r, { cur: {}, notes: {}, by: {}, opening: {}, force: {}, alerts: [], strengths: { s: '', w: '', ok: false } });
+      });
+      // teachers go up with their classes; the ז׳ classes start the year with nobody
+      d.assign = d.assign.filter((a) => gradeOf(a.cls) !== 'ט׳').map((a) => ({ ...a, cls: classUp(a.cls) }));
+      d.school = { year: sc.year + 1, shift: sc.shift + 1, classes: [...zClasses, ...sc.classes.map(classUp).filter(Boolean)] };
+      applySchool(d.school);
+      this.fixRoles(d);
+      d.rolled = { on: auto ? `${sc.year + 1}-07-01` : todayISO(), year: yearLabel(sc.year + 1), auto };
+    });
+    if (this.ui.user && !auto) this.go(this.ui.view === 'staff' ? 'staff' : 'home', { unit: null, cls: null, q: '' });
+    this.toast(`שנת ${yearLabel(this.school.year)} התחילה: ${archived ? `${tikim(archived)} של תלמידי ט׳ נסגרו ועברו לארכיון, ` : ''}כל השאר עלו שכבה, והמורים עלו עם הכיתות שלהם. כיתות ז׳ מחכות לשיבוץ מורים.`);
   }
 
   /* ---- demo ---- */

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { ROLES, ROLE_ORDER, roleById } from '../config/demoSchool';
+import { ROLE_ORDER } from '../config/demoSchool';
 import { validId } from '../lib/util';
 import { useStore } from '../store';
 
@@ -17,20 +17,23 @@ export function Login() {
     e.preventDefault();
     const clean = id.replace(/\D/g, '');
     if (!validId(clean)) s.setUi({ auth: { ...a, err: 'מספר תעודת הזהות לא תקין. בדקו שהקלדתם את כל 9 הספרות, כולל ספרת הביקורת.' } });
-    else if (!roleById(clean.padStart(9, '0'))) s.setUi({ auth: { ...a, err: 'תעודת הזהות הזו לא רשומה במערכת. פנו למזכירות בית הספר.' } });
+    else if (!s.userByTz(clean.padStart(9, '0'))) s.setUi({ auth: { ...a, err: 'תעודת הזהות הזו לא רשומה במערכת. פנו למזכירות בית הספר.' } });
     else { setCode(''); s.setUi({ auth: { step: 'code', id: clean.padStart(9, '0'), err: '' } }); }
   };
   const submitCode = (e: FormEvent) => {
     e.preventDefault();
-    const user = roleById(a.id);
+    const user = s.userByTz(a.id);
     if (code.trim() !== '123456' || !user) {
       s.setUi({ auth: { ...a, err: 'הקוד לא נכון. בדקו את ההודעה האחרונה שקיבלתם, או בקשו קוד חדש.' } });
       return;
     }
     setId(''); setCode('');
-    s.login(user);
+    s.login(user.tz);
   };
-  const phone = ROLE_ORDER.map((k) => ROLES[k]).find((r) => r.id === a.id)?.phone ?? '';
+  const phone = s.userByTz(a.id)?.phone ?? '';
+  // one person per role, and anyone the inclusion coordinator added (the rest sign in with their ID)
+  const demo = s.data.users.filter((u) => u.demo || u.addedBy)
+    .sort((x, y) => ROLE_ORDER.indexOf(x.role) - ROLE_ORDER.indexOf(y.role) || (x.addedOn ?? '').localeCompare(y.addedOn ?? ''));
 
   return (
     <main className="login wrap">
@@ -69,9 +72,9 @@ export function Login() {
           <div className="demo">
             <div><b>כניסה מהירה להדגמה</b><p className="small muted">בוחרים מורה מומצא/ת. מספר הת״ז ימולא, ואז מקלידים את הקוד.</p></div>
             <div className="demo-roles">
-              {ROLE_ORDER.map((k) => (
-                <button key={k} className="btn quiet" id={`demo-${k}`} onClick={() => { setCode(''); s.setUi({ auth: { step: 'code', id: ROLES[k].id, err: '' } }); }}>
-                  {ROLES[k].name}<small>{ROLES[k].title}</small>
+              {demo.map((u) => (
+                <button key={u.tz} className="btn quiet" id={`demo-${u.tz}`} onClick={() => { setCode(''); s.setUi({ auth: { step: 'code', id: u.tz, err: '' } }); }}>
+                  {u.name}<small>{s.titleOf(u)}{u.addedBy && ' · נוסף/ה עכשיו'}</small>
                 </button>
               ))}
             </div>

@@ -1,5 +1,5 @@
 import { DOMAINS, DOMAIN_ORDER, PERIOD, SECTIONS } from '../config/tik';
-import { CLASSES, GRADE_STUDENTS, HATS, HAT_ORDER, HOMEROOM, ROLES, ROLE_ORDER, STUDENTS, idsOf, inGrade, type Assignment, type HatKey } from '../config/demoSchool';
+import { CLASSES, CLASS_HATS, GRADE_STUDENTS, HATS, ROLES, STUDENTS, hatAs, idsOf, studentsIn } from '../config/demoSchool';
 import { byPerson, isSkipped, lowCount, studentProgress } from '../lib/logic';
 import { fmtDate, pctOf } from '../lib/util';
 import { useStore } from '../store';
@@ -7,24 +7,22 @@ import type { DomainKey, RoleKey, SectionKey } from '../types';
 import { Bar } from './common';
 
 /** The pages the file asks two teachers to fill. */
-/** Only this grade's classes: a teacher may also teach in other grades. */
-const gradeAssign = (a: Assignment[]) => a.filter((x) => CLASSES.includes(x.cls));
 const NEED_TWO = DOMAIN_ORDER.filter((d) => DOMAINS[d].who.startsWith('שני')) as DomainKey[];
 
-/** Grade overview. The counsellor sees students who need attention; the coordinator sees staff and gaps. */
+/** Grade overview. The counsellor sees students who need attention; the coordinators see staff and gaps. */
 export function Dashboard() {
   const s = useStore();
+  // the grade coordinator only follows; the inclusion coordinator and the counsellor also open files
   const coord = !s.fills;
-  const assign = gradeAssign(s.data.assign);
 
-  // only students on the Semel list have a file
+  // only students on the Semel list have a file; every teacher with pages in it counts
   const classes = CLASSES.map((c) => {
     const ids = s.listed(idsOf((x) => x.cls === c));
     let d = 0, t = 0;
-    const add = (p: { done: number; total: number }) => { d += p.done; t += p.total; };
-    ROLE_ORDER.forEach((rk) => ids.forEach((i) => add(studentProgress(s.rec(i), STUDENTS[i], rk))));
-    // subject teachers' sections count too
-    assign.filter((a) => a.cls === c).forEach((a) => ids.forEach((i) => add(studentProgress(s.rec(i), STUDENTS[i], 'mechanech', { secs: HATS[a.hat].sections, person: a.who }))));
+    ids.forEach((i) => s.fillersOf(i).forEach((f) => {
+      const p = studentProgress(s.rec(i), STUDENTS[i], f.rk, { secs: f.secs, person: f.name });
+      d += p.done; t += p.total;
+    }));
     return { c, pct: pctOf(d, t), n: ids.length, all: idsOf((x) => x.cls === c).length };
   });
 
@@ -33,30 +31,32 @@ export function Dashboard() {
       <div className="stack" style={{ gap: '.4rem' }}>
         <h1>תמונת מצב: שכבת ח׳</h1>
         <p className="muted">
-          <span className="num">{s.listed(GRADE_STUDENTS.map((x) => x.i)).length}</span> תיקי סמ״ל מתוך {GRADE_STUDENTS.length} תלמידים ב-{CLASSES.length} כיתות.{' '}
+          <span className="num">{s.listed(GRADE_STUDENTS.map((x) => x.i)).length}</span> תיקי סמ״ל מתוך {GRADE_STUDENTS.length} תלמידים {CLASSES.length === 1 ? 'בכיתה אחת' : `ב-${CLASSES.length} כיתות`}.{' '}
           {coord
             ? 'כאן רואים מי ממלא את התיקים ומה עוד חסר. את תוכן התיקים אפשר לקרוא, אבל לא לשנות. כל צפייה נרשמת ביומן הגישה.'
-            : 'המסך הזה גלוי רק ליועצת ולרכזת השכבה, וכל צפייה נרשמת ביומן הגישה.'}
+            : 'המסך הזה גלוי רק לרכזת ההכלה, ליועצת ולרכזת השכבה, וכל צפייה נרשמת ביומן הגישה.'}
         </p>
       </div>
       <div className="kpis">
         {classes.map((x) => (
           <div className="card kpi" key={x.c}>
-            <span className="muted small"><b>כיתה {x.c}</b> · <span className="num">{x.n}</span> תיקי סמ״ל מתוך {x.all} תלמידים · מחנך/ת: {HOMEROOM[x.c]}</span>
+            <span className="muted small"><b>כיתה {x.c}</b> · <span className="num">{x.n}</span> תיקי סמ״ל מתוך {x.all} תלמידים · מחנך/ת: {s.homeroomOf(x.c) || 'לא שובץ/ה'}</span>
             <span className="v num">{x.n ? `${x.pct}%` : '—'}</span>
             <Bar pct={x.pct} />
             <span className="small muted">{x.n ? `מהפרקים מולאו לקראת ${fmtDate(PERIOD.deadline)}` : 'אין עדיין תלמידים ברשימה'}</span>
-            <div>
+            <div className="row">
               {!x.n
                 ? <button className="btn sm quiet" onClick={() => s.go('semel', { cls: x.c, q: '' })}>הוספת תלמידים לרשימה</button>
-                : coord
-                  ? <button className="btn sm quiet" onClick={() => s.go('meeting', { unit: 'c' + x.c })}>הכנה לישיבה פדגוגית</button>
-                  : <button className="btn sm quiet" onClick={() => s.openUnit('c' + x.c)}>לרשימת הכיתה</button>}
+                : <>
+                  {!coord && <button className="btn sm quiet" onClick={() => s.openUnit('c' + x.c)}>לרשימת הכיתה</button>}
+                  {s.managesStaff && <button className="btn sm quiet" onClick={() => s.go('meeting', { unit: 'c' + x.c })}>הכנה לישיבה פדגוגית</button>}
+                </>}
             </div>
           </div>
         ))}
       </div>
-      {coord ? <><StaffProgress /><SecondFiller /></> : <AttentionList />}
+      {!coord && <AttentionList />}
+      {s.managesStaff && <><StaffProgress /><SecondFiller /></>}
     </div>
   );
 }
@@ -94,38 +94,42 @@ function AttentionList() {
   );
 }
 
-type Person = { key: string; name: string; title: string; rk: RoleKey; ids: number[]; secs?: SectionKey[] };
+type Person = { key: string; name: string; title: string; rk: RoleKey; ids: number[]; secs: SectionKey[] };
 
-/** Coordinator: every teacher who fills files in the grade, and how far they got. */
+/** Coordinators: every teacher who fills files in the grade, and how far they got. */
 function StaffProgress() {
   const s = useStore();
-  const assign = gradeAssign(s.data.assign);
-  // one row per teacher and subject, e.g. "רונית לוי · מורה למתמטיקה ח׳1, ח׳2"
-  const teaching: Person[] = [];
-  HAT_ORDER.forEach((hat) => {
-    const who = [...new Set(assign.filter((a) => a.hat === hat).map((a) => a.who))];
-    who.forEach((w) => {
+  const assign = s.data.assign.filter((a) => CLASSES.includes(a.cls));
+  const male = (name: string) => s.userByName(name)?.male;
+  const rk = (name: string): RoleKey => s.userByName(name)?.role ?? 'morah';
+  const people: Person[] = [];
+  // homeroom teachers, one row per class
+  CLASSES.forEach((c) => {
+    const who = s.homeroomOf(c);
+    if (who) people.push({ key: `hr-${c}`, name: who, title: `${hatAs('homeroom', male(who))} ${c}`, rk: rk(who), ids: s.listed(idsOf((x) => x.cls === c)), secs: HATS.homeroom.sections });
+  });
+  // one row per teacher and job, e.g. "רונית לוי · מורה למתמטיקה · הקבצה א׳ ח׳1, ח׳2"
+  CLASS_HATS.filter((h) => h !== 'homeroom').forEach((hat) => {
+    [...new Set(assign.filter((a) => a.hat === hat).map((a) => a.who))].forEach((w) => {
       const cls = assign.filter((a) => a.hat === hat && a.who === w).map((a) => a.cls).sort();
-      teaching.push({
-        key: `${hat}-${w}`, name: w, title: `${HATS[hat].as} ${cls.join(', ')}`, rk: 'mechanech',
-        ids: s.listed(idsOf((x) => cls.includes(x.cls))), secs: HATS[hat].sections,
-      });
+      const group = HATS[hat].group ? ` · ${HATS[hat].group!.label}` : '';
+      people.push({ key: `${hat}-${w}`, name: w, title: `${hatAs(hat, male(w))}${group} ${cls.join(', ')}`, rk: rk(w), ids: s.listed(cls.flatMap((c) => studentsIn(c, hat))), secs: HATS[hat].sections });
     });
   });
-  const people: Person[] = [
-    ...CLASSES.map((c) => ({ key: c, name: HOMEROOM[c], title: `מחנך/ת ${c}`, rk: 'mechanech' as RoleKey, ids: s.listed(idsOf((x) => x.cls === c)) })),
-    ...teaching,
-    ...(['english', 'matal'] as RoleKey[]).map((rk) => ({ key: rk, name: ROLES[rk].name, title: ROLES[rk].title, rk, ids: [...new Set(s.unitsOf(rk).flatMap((u) => u.ids))].filter((i) => inGrade(STUDENTS[i])) })),
+  s.data.users.filter((u) => u.role === 'matal' || u.role === 'yoetzet').forEach((u) => {
+    people.push({ key: u.tz, name: u.name, title: s.titleOf(u), rk: u.role, ids: s.listed(GRADE_STUDENTS.map((x) => x.i)), secs: ROLES[u.role].sections });
+  });
+  const missing: string[] = [
+    ...CLASSES.flatMap((cls) => CLASS_HATS.filter((hat) => !s.assigned(cls, hat)).map((hat) => s.slotName(cls, hat))),
   ];
-  const missing: { cls: string; hat: HatKey }[] = CLASSES.flatMap((cls) => HAT_ORDER.filter((hat) => !s.assigned(cls, hat)).map((hat) => ({ cls, hat })));
 
   return (
     <div className="card stack">
-      <div className="spread"><h2>מי עוד צריך למלא</h2><button className="btn sm quiet" onClick={() => s.go('staff')}>לשיבוץ הצוות</button></div>
+      <div className="spread"><h2>מי עוד צריך למלא</h2><button className="btn sm quiet" onClick={() => s.go('staff')}>לשיבוץ המורים</button></div>
       {missing.length > 0 && (
         <div className="note alert">
           <b>יש פרקים שאף מורה לא משובץ/ת למלא:</b>
-          <p>{missing.map((m) => `${HATS[m.hat].subject} ב${m.cls}`).join(' · ')}</p>
+          <p>{missing.join(' · ')}</p>
           <div><button className="btn sm" onClick={() => s.go('staff')}>לשיבוץ מורה</button></div>
         </div>
       )}
@@ -134,7 +138,7 @@ function StaffProgress() {
           <thead><tr><th>בעל/ת תפקיד</th><th>הפרקים</th><th>תיקים שהושלמו</th><th>התקדמות</th><th /></tr></thead>
           <tbody>
             {people.map((pp) => {
-              const secs = pp.secs ?? ROLES[pp.rk].sections;
+              const secs = pp.secs;
               const c = pp.ids.filter((i) => studentProgress(s.rec(i), STUDENTS[i], pp.rk, { secs, person: pp.name }).status === 'done').length;
               return (
                 <tr key={pp.key}>
@@ -170,7 +174,7 @@ function SecondFiller() {
       });
       return { d, one, none };
     });
-    return { c, cells, n: ids.length, lashon: s.assigned(c, 'lashon') };
+    return { c, cells, n: ids.length };
   });
   return (
     <div className="card stack">
@@ -180,7 +184,7 @@ function SecondFiller() {
       </div>
       <div className="tbl-wrap">
         <table className="tbl">
-          <thead><tr><th>כיתה</th>{NEED_TWO.map((d) => <th key={d}>{DOMAINS[d].title}</th>)}<th>מורה ללשון (ממלא/ת שני/ה)</th></tr></thead>
+          <thead><tr><th>כיתה</th>{NEED_TWO.map((d) => <th key={d}>{DOMAINS[d].title}</th>)}</tr></thead>
           <tbody>
             {rows.map((row) => (
               <tr key={row.c}>
@@ -192,7 +196,6 @@ function SecondFiller() {
                       : <>{x.one > 0 && <div><span className="num">{x.one}</span> עם ממלא/ת אחד/ת</div>}{x.none > 0 && <div className="muted"><span className="num">{x.none}</span> עוד לא מולאו</div>}</>}
                   </td>
                 ))}
-                <td>{row.lashon || <span className="chip bad">לא שובץ/ה</span>}</td>
               </tr>
             ))}
           </tbody>

@@ -477,4 +477,32 @@ select.input{cursor:pointer}
 .picks{display:flex;flex-direction:column;align-items:flex-start;gap:.4rem;margin-bottom:.4rem}
 .picks .checklist{align-self:stretch}
 .picks .checklist .opt{font-weight:500}
+/* staff assignments: one row per place in a class or group */
+.slots{display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:center;gap:.5rem .75rem}
+.slot{display:contents}
+.slot-l{display:flex;flex-direction:column;line-height:1.25}
+/* a teacher picker: type to search the staff */
+.picker{position:relative;min-width:0}
+.picker .input{width:100%;min-height:2.6rem;padding-inline-end:2rem}
+.picker .input.gap{border-color:var(--bad);background:var(--bad-soft)}
+.picker .input.gap::placeholder{color:var(--bad)}
+.picker .input:not(:focus)::placeholder{color:var(--ink)}
+.picker-caret{position:absolute;inset-inline-end:.7rem;top:.55rem;color:var(--muted);pointer-events:none;font-size:1.1rem;line-height:1}
+.picker-list{position:absolute;inset-inline-end:0;width:max(100%,min(21rem,calc(100vw - 2.5rem)));top:calc(100% + 4px);z-index:40;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(10,25,30,.18);max-height:min(19rem,55vh);overflow:auto;padding:.3rem}
+.picker.inline .picker-list{position:static;width:auto;box-shadow:none;margin-top:.35rem;max-height:15rem}
+.picker-h{font-size:.78rem;color:var(--muted);font-weight:800;padding:.45rem .6rem .15rem}
+.picker-o{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:.1rem .6rem;padding:.45rem .6rem;border-radius:6px;cursor:pointer}
+.picker-o[aria-selected="true"]{background:var(--accent-soft)}
+.picker-o.cur{font-weight:800}
+.picker-o.cur::after{content:"✓";color:var(--accent);margin-inline-start:auto}
+.picker-o .sub{color:var(--muted);font-size:.85rem}
+.picker-o.new{color:var(--accent);font-weight:700;margin-top:.2rem;border-top:1px solid var(--line);border-radius:0 0 6px 6px}
+/* staff page: one tab per grade, and headings inside a class card */
+.grade-tabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:.75rem}
+.grade-tab{display:flex;flex-direction:column;align-items:flex-start;gap:.3rem;text-align:start;cursor:pointer;font:inherit;color:inherit;border-width:2px}
+.grade-tab b{font-size:1.15rem;font-family:var(--display)}
+.grade-tab:hover{border-color:var(--accent)}
+.grade-tab[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
+.slot-h{grid-column:1/-1;font-weight:800;font-size:.9rem;color:var(--muted);border-top:1px solid var(--line);padding-top:.55rem;margin-top:.15rem}
 .req-note{color:var(--bad);font-weight:600}
+.year-end{margin:0;padding-inline-start:1.2rem;display:flex;flex-direction:column;gap:.35rem}

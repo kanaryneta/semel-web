@@ -2,12 +2,17 @@
  * Invented school data for the demo: teachers, classes, groups and students.
  * In the real system this comes from Mashov and the school's admin screen.
  */
-import type { RemovedEntry, Role, RoleKey, SectionKey, SemelEntry, Student, Unit } from '../types';
+import type { RemovedEntry, Role, RoleKey, SectionKey, SemelEntry, Student, Unit, User } from '../types';
+import { PERIOD, SECTIONS } from './tik';
 import { makeId, rng } from '../lib/util';
 
+/** Every page of the file, for the inclusion coordinator. */
+const ALL_PAGES = Object.keys(SECTIONS) as SectionKey[];
+
+/** Each role, and the person the demo seeds in it. The titles of teachers come from their assignments (titleOf). */
 export const ROLES: Record<RoleKey, Role> = {
   mechanech: {
-    name: 'רונית לוי', first: 'רונית', title: 'מחנכת ח׳3 ומורה למתמטיקה', short: 'מחנכת', id: makeId('31278454'), phone: '4521',
+    name: 'רונית לוי', first: 'רונית', title: 'מחנכת', short: 'מחנכת', id: makeId('31278454'), phone: '4521',
     sections: [
       'personal', 'hobbies', 'development', 'opening', 'listen', 'oral', 'attention', 'motivation', 'emotional', 'social', 'behavior', 'strengths',
       'interventions', 'discussions', 'files', 'teamEnd', 'midH',
@@ -16,6 +21,18 @@ export const ROLES: Record<RoleKey, Role> = {
   english: {
     name: 'דוד כהן', first: 'דוד', title: 'מורה לאנגלית', short: 'מורה לאנגלית', id: makeId('02233445'), phone: '7730',
     sections: ['attention', 'motivation', 'english'],
+  },
+  shiluv: {
+    name: 'ליאת פלג', first: 'ליאת', title: 'מורת שילוב', short: 'מורת שילוב', id: makeId('20918734'), phone: '2247',
+    sections: ['reading', 'writing', 'attention', 'motivation', 'interventions', 'files'],
+  },
+  sal: {
+    name: 'הדס נוי', first: 'הדס', title: 'מורת סל אישי', short: 'מורת סל אישי', id: makeId('31540927'), phone: '4093',
+    sections: ['attention', 'motivation', 'emotional', 'social', 'behavior', 'interventions', 'files'],
+  },
+  psych: {
+    name: 'ענת שגב', first: 'ענת', title: 'פסיכולוגית חינוכית', short: 'פסיכולוגית', id: makeId('03619258'), phone: '8835',
+    sections: ['development', 'diagnoses', 'emotional', 'social', 'behavior', 'interventions', 'discussions'],
   },
   matal: {
     name: 'מיכל אברהם', first: 'מיכל', title: 'מת״לית חטיבת הביניים', short: 'מת״לית', id: makeId('20456781'), phone: '1189',
@@ -30,16 +47,56 @@ export const ROLES: Record<RoleKey, Role> = {
     name: 'אורנה גל', first: 'אורנה', title: 'רכזת שכבת ח׳', short: 'רכזת', id: makeId('03345672'), phone: '5604',
     sections: [], dashboard: true,
   },
+  // can do everything: every page of every file (מבדקי עמי״ת too), the Semel list, assigning teachers, adding new ones
+  hachala: {
+    name: 'בשמת כנרי', first: 'בשמת', title: 'רכזת הכלה', short: 'רכזת הכלה', id: makeId('02871346'), phone: '6618',
+    sections: ALL_PAGES, dashboard: true,
+  },
+  // a subject teacher: the subjects the file asks a subject teacher for are maths and English (English has its own role)
+  morah: {
+    name: 'אבי רז', first: 'אבי', title: 'מורה למתמטיקה', short: 'מורה למתמטיקה', id: makeId('04412783'), phone: '3371',
+    sections: [],
+  },
 };
-export const ROLE_ORDER: RoleKey[] = ['mechanech', 'english', 'matal', 'yoetzet', 'rakezet'];
-export const roleById = (id: string) => ROLE_ORDER.find((k) => ROLES[k].id === id);
+/** The role's short name for a man ("מחנך" for "מחנכת"). */
+export const SHORT_M: Partial<Record<RoleKey, string>> = {
+  mechanech: 'מחנך', shiluv: 'מורה שילוב', sal: 'מורה סל אישי', psych: 'פסיכולוג', matal: 'מת״ל', yoetzet: 'יועץ', rakezet: 'רכז', hachala: 'רכז הכלה',
+};
+/** The roles in the order they are listed (sign-in, the staff pool). */
+export const ROLE_ORDER: RoleKey[] = ['hachala', 'rakezet', 'yoetzet', 'matal', 'psych', 'mechanech', 'english', 'morah', 'shiluv', 'sal'];
+/** One person each, for the whole grade: changed in "תפקידים בשכבה", not per class. */
+export const GRADE_ROLES: RoleKey[] = ['hachala', 'rakezet', 'yoetzet', 'matal'];
+/** What a new teacher can be added as: every role (a second counsellor joins the first one). */
+export const NEW_ROLES: RoleKey[] = ['mechanech', 'morah', 'english', 'shiluv', 'sal', 'psych', 'yoetzet', 'matal', 'rakezet', 'hachala'];
+/** The role's name in the staff pool and the "new teacher" form. */
+export const ROLE_LABEL: Record<RoleKey, string> = {
+  hachala: 'רכזת הכלה', rakezet: 'רכזת שכבה', yoetzet: 'יועצת', matal: 'מת״לית', psych: 'פסיכולוגית',
+  mechanech: 'מחנך/ת', english: 'מורה לאנגלית', morah: 'מורה למתמטיקה', shiluv: 'מורת שילוב', sal: 'מורת סל אישי',
+};
+/** Who manages the staff: assigns teachers to classes. Only the inclusion coordinator adds new people. */
+export const STAFF_ADMINS: RoleKey[] = ['hachala', 'rakezet'];
 
-/** The grade this demo follows (the counsellor, the coordinator, the English groups). */
+/**
+ * The grade this demo follows (the counsellor, the grade coordinator): its classes this school year.
+ * The class lists and the students' classes change every 1.7, when everyone moves up a grade (applySchool):
+ * these arrays are updated in place, so whatever reads them sees the current year.
+ */
 export const CLASSES = ['ח׳1', 'ח׳2', 'ח׳3', 'ח׳4'];
+export const FOLLOWED_GRADE = 'ח׳';
 /** "ח׳2" → "ח׳" */
 export const gradeOf = (cls: string) => cls.replace(/\d+$/, '');
-/** The demo homeroom teacher's own class. */
-export const HOME_CLASS = 'ח׳3';
+/** Every class in the demo: the grade, and one class each from ז׳ and ט׳ (the middle school's coordinators work with them too). */
+export const ALL_CLASSES = ['ז׳3', ...CLASSES, 'ט׳1'];
+/** The classes in the demo's first year (תשפ״ז). */
+export const BASE_CLASSES = [...ALL_CLASSES];
+export const GRADE_ORDER = ['ז׳', 'ח׳', 'ט׳'];
+/** The same class a grade up: ז׳3 → ח׳3 (ט׳ has none: they finish). */
+export const classUp = (cls: string) => {
+  const k = GRADE_ORDER.indexOf(gradeOf(cls));
+  return k < 0 || k >= GRADE_ORDER.length - 1 ? '' : GRADE_ORDER[k + 1] + cls.slice(gradeOf(cls).length);
+};
+const byGradeThenName = (a: string, b: string) => GRADE_ORDER.indexOf(gradeOf(a)) - GRADE_ORDER.indexOf(gradeOf(b)) || a.localeCompare(b);
+/** The homeroom teachers at the start of the year. Who it is now is in the assignments (hat "homeroom"). */
 export const HOMEROOM: Record<string, string> = {
   'ח׳1': 'יעל שושן', 'ח׳2': 'אורי בן דוד', 'ח׳3': 'רונית לוי', 'ח׳4': 'מורן אלקיים', 'ז׳3': 'גלית אשכנזי', 'ט׳1': 'שי נחמיאס',
 };
@@ -96,79 +153,174 @@ export const STUDENTS: Student[] = NAMES.map(([first, last], i) => {
 export const idsOf = (f: (s: Student) => boolean) => STUDENTS.filter(f).map((s) => s.i);
 export const inGrade = (s: Student) => CLASSES.includes(s.cls);
 export const GRADE_STUDENTS = STUDENTS.filter(inGrade);
-const classUnit = (c: string): Unit => ({ key: 'c' + c, label: `כיתה ${c}`, sub: `מחנך/ת: ${HOMEROOM[c]}`, ids: idsOf((s) => s.cls === c), cls: c, grade: gradeOf(c), group: false });
-const MIXED = `תלמידים מכיתות ${CLASSES.join(', ')}`;
+/** Each student's class in the first year. */
+const BASE_CLS = STUDENTS.map((s) => s.cls);
 
-/* ---- subject teachers: who teaches what in which class. The grade coordinator edits this. ---- */
-export type HatKey = 'math' | 'lashon' | 'ravmelel';
-/** Pages 10–14: the language teacher and the teacher of a text-heavy subject (תשפ"ו table, page 1). */
-const LANGUAGE_PAGES: SectionKey[] = ['listen', 'oral', 'reading', 'writing', 'attention', 'motivation'];
-export const HATS: Record<HatKey, { subject: string; as: string; sections: SectionKey[] }> = {
-  math: { subject: 'מתמטיקה', as: 'מורה למתמטיקה', sections: ['attention', 'motivation', 'math'] },
-  // the file asks for a second teacher on the language pages: these are usually the ones
-  lashon: { subject: 'לשון', as: 'מורה ללשון', sections: LANGUAGE_PAGES },
-  ravmelel: { subject: 'מקצוע רב מלל', as: 'מורה למקצוע רב מלל', sections: LANGUAGE_PAGES },
-};
-export const HAT_ORDER: HatKey[] = ['math', 'lashon', 'ravmelel'];
-export interface Assignment { cls: string; hat: HatKey; who: string }
-/** Teachers who don't log in to the demo, but can be assigned. */
-export const STAFF = ['רונית לוי', 'יעל שושן', 'אורי בן דוד', 'מורן אלקיים', 'אבי רז', 'נעמה פרידמן', 'עדי מור'];
-export const SEED_ASSIGN: Assignment[] = [
-  // רונית teaches maths in ח׳1–ח׳3, her own homeroom class included, and in two classes outside the grade
-  ...CLASSES.map((cls): Assignment => ({ cls, hat: 'math', who: cls === 'ח׳4' ? 'אבי רז' : 'רונית לוי' })),
-  { cls: 'ז׳3', hat: 'math', who: 'רונית לוי' }, { cls: 'ט׳1', hat: 'math', who: 'רונית לוי' },
-  ...CLASSES.map((cls): Assignment => ({ cls, hat: 'lashon', who: 'נעמה פרידמן' })),
-  // היסטוריה: a text-heavy subject; ח׳4 has nobody yet, so the coordinator sees the gap
-  ...CLASSES.filter((cls) => cls !== 'ח׳4').map((cls): Assignment => ({ cls, hat: 'ravmelel', who: 'עדי מור' })),
-];
-
-/** A class the teacher teaches a subject in, without being its homeroom teacher. */
-const teachUnit = (a: Assignment): Unit => {
-  const h = HATS[a.hat];
-  return { ...classUnit(a.cls), key: `t${a.cls}-${a.hat}`, label: `${h.subject} · ${a.cls}`, sections: h.sections, as: h.as };
-};
-
-/** What each teacher works with, given the current subject assignments. */
-export function unitsFor(rk: RoleKey, assign: Assignment[]): Unit[] {
-  switch (rk) {
-    case 'mechanech': {
-      // the homeroom class comes first; in the other classes she is only a subject teacher
-      const HOME = HOME_CLASS;
-      const mine = assign.filter((a) => a.who === ROLES.mechanech.name)
-        .sort((x, y) => x.cls.localeCompare(y.cls) || HAT_ORDER.indexOf(x.hat) - HAT_ORDER.indexOf(y.hat));
-      // a subject she teaches in her own homeroom class joins that class's card instead of a second one
-      const atHome = mine.filter((a) => a.cls === HOME).map((a) => HATS[a.hat]);
-      const home: Unit = {
-        ...classUnit(HOME), sub: 'כיתת החינוך שלך',
-        ...(atHome.length && {
-          sections: [...new Set([...ROLES.mechanech.sections, ...atHome.flatMap((h) => h.sections)])],
-          also: atHome.map((h) => h.subject).join(' ו'),
-        }),
-      };
-      return [home, ...mine.filter((a) => a.cls !== HOME).map(teachUnit)];
-    }
-    case 'english':
-      return [
-        { key: 'ga', label: 'אנגלית · הקבצה א׳', sub: MIXED, ids: idsOf((s) => inGrade(s) && s.eng === 'a'), grade: 'ח׳', group: true },
-        { key: 'gb', label: 'אנגלית · הקבצה ב׳', sub: MIXED, ids: idsOf((s) => inGrade(s) && s.eng === 'b'), grade: 'ח׳', group: true },
-      ];
-    // the learning-disabilities coordinator works with the whole middle school, so she also has ז׳ and ט׳
-    case 'matal':
-      return ['ז׳3', ...CLASSES, 'ט׳1'].map(classUnit);
-    default:
-      return CLASSES.map(classUnit);
-  }
+/** The school as it is this year: which year, how many years since the demo began, and the classes. */
+export interface School {
+  /** the Gregorian year the school year starts in (2026 for תשפ״ז) */
+  year: number;
+  /** years moved up since the first year */
+  shift: number;
+  classes: string[];
+}
+export const BASE_SCHOOL: School = { year: 2026, shift: 0, classes: BASE_CLASSES };
+/**
+ * Puts a school year in place: every student's class (a grade up for each year; '' once they finished ט׳),
+ * the class lists, and the filling deadline (31.12 of the school year).
+ */
+export function applySchool(sc: School) {
+  STUDENTS.forEach((st, i) => {
+    let c = BASE_CLS[i];
+    for (let k = 0; k < sc.shift && c; k++) c = classUp(c);
+    st.cls = c;
+  });
+  const all = [...sc.classes].sort(byGradeThenName);
+  ALL_CLASSES.splice(0, ALL_CLASSES.length, ...all);
+  CLASSES.splice(0, CLASSES.length, ...all.filter((c) => gradeOf(c) === FOLLOWED_GRADE));
+  GRADE_STUDENTS.splice(0, GRADE_STUDENTS.length, ...STUDENTS.filter(inGrade));
+  PERIOD.deadline = new Date(sc.year, 11, 31);
 }
 
-/** Each teacher's own page-5 options, seen only by that teacher. */
-export const SEED_MY_TAGS: Partial<Record<RoleKey, string[]>> = { mechanech: ['רובוטיקה', 'שחייה'] };
+/* ---- assignments: who does what in each class and group. The inclusion coordinator (and the grade coordinator) edit this. ---- */
+export type HatKey =
+  | 'homeroom' | 'mathA' | 'mathB' | 'engA' | 'engB' | 'shiluv' | 'sal' | 'psych';
+export interface Hat {
+  /** the subject or job, e.g. "מתמטיקה", "שילוב" */
+  subject: string;
+  /** what the teacher is there, e.g. "מורה למתמטיקה" (asM: for a man, where it differs) */
+  as: string;
+  asM?: string;
+  sections: SectionKey[];
+  /** the role whose own job this is (no "as" on the class card, e.g. the homeroom teacher in her class) */
+  role?: RoleKey;
+  /** an ability group (הקבצה) in the class: its name, and which of the class's students are in it */
+  group?: { label: string; of: (s: Student) => boolean };
+}
+const MATH_PAGES: SectionKey[] = ['attention', 'motivation', 'math'];
+/** Maths and English are taught in two ability groups in each class: the students split by level (invented for the demo). */
+const mathA = (s: Student) => s.level >= 3.2;
+export const HATS: Record<HatKey, Hat> = {
+  homeroom: { subject: 'חינוך', as: 'מחנכת', asM: 'מחנך', sections: ROLES.mechanech.sections, role: 'mechanech' },
+  shiluv: { subject: 'שילוב', as: 'מורת שילוב', asM: 'מורה שילוב', sections: ROLES.shiluv.sections, role: 'shiluv' },
+  sal: { subject: 'סל אישי', as: 'מורת סל אישי', asM: 'מורה סל אישי', sections: ROLES.sal.sections, role: 'sal' },
+  psych: { subject: 'פסיכולוגיה', as: 'פסיכולוגית', asM: 'פסיכולוג', sections: ROLES.psych.sections, role: 'psych' },
+  mathA: { subject: 'מתמטיקה', as: 'מורה למתמטיקה', sections: MATH_PAGES, group: { label: 'הקבצה א׳', of: mathA } },
+  mathB: { subject: 'מתמטיקה', as: 'מורה למתמטיקה', sections: MATH_PAGES, group: { label: 'הקבצה ב׳', of: (s) => !mathA(s) } },
+  engA: { subject: 'אנגלית', as: 'מורה לאנגלית', sections: ROLES.english.sections, role: 'english', group: { label: 'הקבצה א׳', of: (s) => s.eng === 'a' } },
+  engB: { subject: 'אנגלית', as: 'מורה לאנגלית', sections: ROLES.english.sections, role: 'english', group: { label: 'הקבצה ב׳', of: (s) => s.eng === 'b' } },
+};
+/** One per class, in the order of the staff page. */
+export const CLASS_HATS: HatKey[] = ['homeroom', 'mathA', 'mathB', 'engA', 'engB', 'shiluv', 'sal', 'psych'];
+export const byHat = (a: HatKey, b: HatKey) => CLASS_HATS.indexOf(a) - CLASS_HATS.indexOf(b);
+/** The students of a class in one of its places: the whole class, or one ability group. */
+export const studentsIn = (cls: string, h: HatKey) => idsOf((s) => s.cls === cls && (!HATS[h].group || HATS[h].group.of(s)));
+/** "מתמטיקה · הקבצה א׳" */
+export const groupName = (h: HatKey) => `${HATS[h].subject} · ${HATS[h].group!.label}`;
+export const hatAs = (h: HatKey, male?: boolean) => (male && HATS[h].asM) || HATS[h].as;
+
+export interface Assignment { cls: string; hat: HatKey; who: string }
+
+/** The staff at the start of the year: the people the demo seeds in each role, and the other teachers. */
+const person = (name: string, role: RoleKey, id8: string, phone: string, more: Partial<User> = {}): User =>
+  ({ tz: makeId(id8), name, first: name.split(' ')[0], role, phone, ...more });
+export const SEED_USERS: User[] = [
+  ...ROLE_ORDER.filter((rk) => rk !== 'morah').map((rk): User => ({ tz: ROLES[rk].id, name: ROLES[rk].name, first: ROLES[rk].first, role: rk, phone: ROLES[rk].phone, demo: true })),
+  // homeroom teacher of ח׳1 (she also teaches history; history isn't assigned in the system)
+  person('יעל שושן', 'mechanech', '30125847', '5512', { demo: true }),
+  person('אורי בן דוד', 'mechanech', '03984512', '6120', { male: true }),
+  person('מורן אלקיים', 'mechanech', '20763495', '7084'),
+  person('גלית אשכנזי', 'mechanech', '31029476', '2391'),
+  person('שי נחמיאס', 'mechanech', '04275193', '9015', { male: true }),
+  { tz: ROLES.morah.id, name: ROLES.morah.name, first: ROLES.morah.first, role: 'morah', phone: ROLES.morah.phone, male: true },
+  person('נעמה פרידמן', 'morah', '20591834', '3368'),
+  person('עדי מור', 'morah', '30847215', '1876'),
+  person('שני קדוש', 'morah', '05138264', '4427'),
+  person('טלי ורד', 'english', '20384617', '5093'),
+];
+
+export const SEED_ASSIGN: Assignment[] = [
+  ...ALL_CLASSES.map((cls): Assignment => ({ cls, hat: 'homeroom', who: HOMEROOM[cls] })),
+  // maths: רונית teaches group א׳ in ח׳1–ח׳3 (her own homeroom class included) and in two classes outside the grade
+  ...ALL_CLASSES.map((cls): Assignment => ({ cls, hat: 'mathA', who: cls === 'ח׳4' ? 'אבי רז' : 'רונית לוי' })),
+  ...ALL_CLASSES.map((cls): Assignment => ({ cls, hat: 'mathB', who: ['ח׳1', 'ח׳2'].includes(cls) ? 'אבי רז' : 'שני קדוש' })),
+  // English: דוד teaches both groups in the grade, טלי in ז׳ and ט׳
+  ...ALL_CLASSES.flatMap((cls): Assignment[] => (['engA', 'engB'] as HatKey[]).map((hat) => ({ cls, hat, who: CLASSES.includes(cls) ? ROLES.english.name : 'טלי ורד' }))),
+  ...ALL_CLASSES.map((cls): Assignment => ({ cls, hat: 'shiluv', who: ROLES.shiluv.name })),
+  ...ALL_CLASSES.map((cls): Assignment => ({ cls, hat: 'sal', who: ROLES.sal.name })),
+  // ח׳4 has no psychologist yet, so the coordinator sees the gap
+  ...ALL_CLASSES.filter((cls) => cls !== 'ח׳4').map((cls): Assignment => ({ cls, hat: 'psych', who: ROLES.psych.name })),
+];
+
+/** Who is assigned there now ('' when nobody). */
+export const assignedIn = (assign: Assignment[], cls: string, hat: HatKey) => assign.find((a) => a.cls === cls && a.hat === hat)?.who ?? '';
+
+/** The classes a grade-wide role works in (the others get their classes from the assignments). */
+const ROLE_CLASSES: Partial<Record<RoleKey, string[]>> = { hachala: ALL_CLASSES, matal: ALL_CLASSES, yoetzet: CLASSES, rakezet: CLASSES };
+export const HOME_SUB = 'כיתת החינוך שלך';
+
+/**
+ * What each teacher works with, given the current assignments: one card per class,
+ * and one per ability group she teaches (across the classes of a grade, e.g. "אנגלית · הקבצה א׳" in ח׳1–ח׳4).
+ */
+export function unitsFor(u: User, assign: Assignment[]): Unit[] {
+  const R = ROLES[u.role];
+  const mine = assign.filter((a) => a.who === u.name);
+  const own = (h: HatKey) => HATS[h].role === u.role;
+  const home: Unit[] = [];
+  const rest: Unit[] = [];
+  ALL_CLASSES.forEach((c) => {
+    const wide = !!ROLE_CLASSES[u.role]?.includes(c);
+    const hats = mine.filter((a) => a.cls === c && !HATS[a.hat].group).map((a) => a.hat).sort(byHat);
+    if (!wide && !hats.length) return;
+    const isHome = hats.includes('homeroom');
+    // a subject she teaches in a class that is hers anyway (her homeroom class) joins that class's card instead of a second one
+    const foreign = hats.filter((h) => !own(h));
+    const secs = [...new Set([...(wide ? R.sections : []), ...hats.flatMap((h) => HATS[h].sections)])];
+    const base: Unit = {
+      key: 'c' + c, label: `כיתה ${c}`, sub: isHome ? HOME_SUB : `מחנך/ת: ${assignedIn(assign, c, 'homeroom') || 'לא שובץ/ה'}`,
+      ids: idsOf((s) => s.cls === c), cls: c, grade: gradeOf(c), group: false, sections: secs,
+    };
+    if (wide || hats.some(own)) (isHome ? home : rest).push(foreign.length ? { ...base, also: foreign.map((h) => HATS[h].subject).join(' ו') } : base);
+    // in the other classes she is only a subject teacher
+    else rest.push({ ...base, key: 't' + c, label: `${foreign.map((h) => HATS[h].subject).join(' ו')} · ${c}`, as: foreign.map((h) => hatAs(h, u.male)).join(' ו') });
+  });
+  const groups = mine.filter((a) => HATS[a.hat].group);
+  const keys = [...new Set(groups.map((a) => `${a.hat}|${gradeOf(a.cls)}`))];
+  // the grade is named only when she has the same group in two grades
+  const twoGrades = (h: HatKey) => keys.filter((k) => k.startsWith(`${h}|`)).length > 1;
+  keys.sort((x, y) => byHat(x.split('|')[0] as HatKey, y.split('|')[0] as HatKey) || x.localeCompare(y)).forEach((k) => {
+    const [hat, grade] = k.split('|') as [HatKey, string];
+    const cls = groups.filter((a) => a.hat === hat && gradeOf(a.cls) === grade).map((a) => a.cls).sort();
+    rest.push({
+      key: `g${hat}-${grade}`, label: `${groupName(hat)}${twoGrades(hat) ? ` · ${grade}` : ''}`,
+      sub: `תלמידים ${cls.length > 1 ? 'מכיתות' : 'מכיתה'} ${cls.join(', ')}`, ids: cls.flatMap((c) => studentsIn(c, hat)), grade, group: true,
+      sections: HATS[hat].sections, ...(!own(hat) && { as: hatAs(hat, u.male) }),
+    });
+  });
+  return [...home, ...rest];
+}
+
+/** "מחנכת ח׳1 ומורה להיסטוריה": the grade-wide roles by name, the others from what they are assigned. */
+export function titleOf(u: User, assign: Assignment[]): string {
+  if (GRADE_ROLES.includes(u.role)) return ROLES[u.role].title;
+  const mine = assign.filter((a) => a.who === u.name).sort((x, y) => byHat(x.hat, y.hat) || x.cls.localeCompare(y.cls));
+  const homes = mine.filter((a) => a.hat === 'homeroom').map((a) => a.cls);
+  const parts = [...new Set(mine.filter((a) => a.hat !== 'homeroom').map((a) => hatAs(a.hat, u.male)))];
+  if (homes.length) parts.unshift(`${hatAs('homeroom', u.male)} ${homes.join(', ')}`);
+  if (!parts.length) return u.role === 'morah' ? 'מורה · עוד לא שובץ/ה' : u.male ? (SHORT_M[u.role] ?? ROLES[u.role].title) : ROLES[u.role].title;
+  return parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} ו${parts[parts.length - 1]}`;
+}
+
+/** Each teacher's own page-5 options, seen only by that teacher (by תעודת זהות). */
+export const SEED_MY_TAGS: Record<string, string[]> = { [ROLES.mechanech.id]: ['רובוטיקה', 'שחייה'] };
 
 /**
  * Who can put students on the Semel list. A homeroom teacher adds students of her own class;
- * the coordinator, the learning-disabilities coordinator and the counsellor add in every class of the grade,
- * and only they can take a student off the list.
+ * the coordinators, the learning-disabilities coordinator and the counsellor add in every class of the grade
+ * (the inclusion coordinator in every class of the school).
  */
-export const LIST_MANAGERS: RoleKey[] = ['rakezet', 'matal', 'yoetzet'];
+export const LIST_MANAGERS: RoleKey[] = ['hachala', 'rakezet', 'matal', 'yoetzet'];
 
 /** The students who start on the list in the demo: a few per class, among them everyone the demo already has work on. */
 export const SEED_SEMEL: SemelEntry[] = [

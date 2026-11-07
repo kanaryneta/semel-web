@@ -54,6 +54,18 @@ function unitStats(ids: number[]) {
 export function HomeView() {
   const s = useStore();
   const units = s.units();
+  // a teacher just added, not yet assigned to a class
+  if (!units.length) return (
+    <div className="stack" style={{ gap: '1.5rem' }}>
+      <h1>שלום, {s.role.first}</h1>
+      <div className="card stack">
+        <b>עוד לא שובצת לאף כיתה</b>
+        <p className="muted">
+          כשרכזת ההכלה תשבץ אותך לכיתה או להקבצה, התלמידים שלך עם תיק סמ״ל יופיעו כאן, ובכל תיק רק הפרקים שבאחריותך.
+        </p>
+      </div>
+    </div>
+  );
   if (units.length === 1) return <UnitView />;
 
   const grp = units[0].group;
@@ -194,7 +206,7 @@ export function UnitView() {
             תיק סמ״ל נפתח רק לתלמידים שברשימה.{' '}
             {canAdd
               ? 'מסמנים את התלמידים שצריכים תיק, והם יופיעו כאן ואצל כל המורים שלהם.'
-              : 'כשהמחנך/ת, הרכזת, היועצת או המת״לית יוסיפו תלמידים לרשימה, הם יופיעו כאן.'}
+              : 'כשהמחנך/ת, רכזת ההכלה, רכזת השכבה, היועצת או המת״לית יוסיפו תלמידים לרשימה, הם יופיעו כאן.'}
           </p>
           {addBtn && <div>{addBtn}</div>}
         </div>

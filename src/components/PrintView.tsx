@@ -1,7 +1,7 @@
 import type { DomainKey, FieldDef, FormSectionKey, FormValues, ListSectionKey, SectionKey, Student } from '../types';
 import { DOMAINS, DOMAIN_ORDER, PERIOD, SECTIONS, appliesTo, isDomain, periodOf } from '../config/tik';
 import { FORM, LISTS, parts } from '../config/forms';
-import { HOMEROOM, STUDENTS } from '../config/demoSchool';
+import { STUDENTS } from '../config/demoSchool';
 import { inFileOrder, isSkipped, visible } from '../lib/logic';
 import { filled, fmtDate } from '../lib/util';
 import { useStore } from '../store';
@@ -42,7 +42,7 @@ export function PrintView() {
   const sid = s.ui.sid;
   const st = STUDENTS[sid];
   const r = s.rec(sid);
-  const seesPrivate = s.roleKey === 'yoetzet' || s.isHomeroomOf(sid);
+  const seesPrivate = s.seesPrivate(sid);
   // the file's table covers two school years; ז׳ fills the first year's columns, later grades the second's
   const per = periodOf(st.cls);
   const [y1, y2] = per.prev ? [per.prev.split(' ')[0], per.grade] : [per.grade, 'ח׳'];
@@ -149,7 +149,7 @@ export function PrintView() {
         <div className="tbl-wrap">
           <table><tbody>
             <tr><th>שם התלמיד/ה</th><td>{st.first} {st.last}</td><th>ת״ז</th><td className="num">{st.id}</td></tr>
-            <tr><th>כיתה</th><td>{st.cls}</td><th>מחנך/ת</th><td>{HOMEROOM[st.cls]}</td></tr>
+            <tr><th>כיתה</th><td>{st.cls}</td><th>מחנך/ת</th><td>{s.homeroomOf(st.cls)}</td></tr>
             <tr><th>תאריך לידה</th><td className="num">{st.birth}</td><th>ארץ לידה</th><td>{st.country}</td></tr>
           </tbody></table>
         </div>

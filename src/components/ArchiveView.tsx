@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { COHORTS, DECISIONS, GRADES, YEARS, type ArchivedFile, type Grade } from '../config/archive';
+import { DECISIONS, GRADES, YEARS, type ArchivedFile, type Grade } from '../config/archive';
 import { DOMAINS, DOMAIN_ORDER } from '../config/tik';
 import { fmtDate } from '../lib/util';
 import { useStore } from '../store';
@@ -70,13 +70,13 @@ export function ArchiveView() {
   const opts = useMemo(() => {
     const rows = all.flatMap((a) => a.years);
     return {
-      grad: COHORTS.filter((c) => all.some((a) => a.grad === c)).reverse(),
+      grad: YEARS.filter((c) => all.some((a) => a.grad === c)).reverse(),
       year: YEARS.filter((y) => rows.some((r) => r.year === y)).reverse(),
       cls: uniq(rows.map((r) => r.cls)).sort(byCls),
       teacher: uniq(rows.map((r) => r.homeroom)).sort(byHe),
       weak: DOMAIN_ORDER.filter((d) => all.some((a) => a.weak.includes(d))).map((d) => [d, DOMAINS[d].title] as [string, string]),
       diagnosis: [ANY_DIAGNOSIS, ...uniq(all.flatMap((a) => (a.diagnosis ? [a.diagnosis] : []))).sort(byHe), NO_DIAGNOSIS],
-      decision: DECISIONS.filter((d) => all.some((a) => a.decision === d)),
+      decision: [...DECISIONS.filter((d) => all.some((a) => a.decision === d)), ...uniq(all.map((a) => a.decision)).filter((d) => !DECISIONS.includes(d))],
       city: uniq(all.map((a) => a.city)).sort(byHe),
       birth: uniq(all.map((a) => a.birth.slice(-4))).sort().reverse(),
       gender: ['בת', 'בן'],
@@ -220,7 +220,7 @@ function ArchiveEntry({ a, open, onToggle }: { a: ArchivedFile; open: boolean; o
         <div className="entry-body stack" id={id}>
           <div className="facts">
             <span>תאריך לידה <b className="num">{a.birth}</b></span>
-            <span>{a.gender === 'בת' ? 'תלמידה' : 'תלמיד'}</span>
+            <span>{a.gender === 'בת' ? 'תלמידה' : a.gender === 'בן' ? 'תלמיד' : 'תלמיד/ה'}</span>
             <span>יישוב <b>{a.city}</b></span>
             <span>המשך לימודים <b>{a.next}</b></span>
           </div>

@@ -20,13 +20,15 @@ export function Shell() {
   const R = s.role;
   type Tab = 'home' | 'dashboard' | 'staff' | 'semel' | 'archive';
   // the grade coordinator fills nothing: her screens are the overview and the staff assignments
-  const nav: [Tab, string][] = s.fills ? [['home', s.homeLabel()]] : [['staff', 'שיבוץ צוות']];
-  if (R.dashboard) nav.unshift(['dashboard', 'תמונת מצב שכבתית']);
+  const nav: [Tab, string][] = [];
+  if (R.dashboard) nav.push(['dashboard', 'תמונת מצב שכבתית']);
+  if (s.fills || !s.managesStaff) nav.push(['home', s.homeLabel()]);
+  if (s.managesStaff) nav.push(['staff', 'שיבוץ מורים']);
   // whoever can add students to the Semel list (an English teacher only fills)
   if (s.listClasses().length) nav.push(['semel', 'רשימת תיקי סמ״ל']);
   // closed files of students who finished ט׳: the whole archive for the list managers, a homeroom teacher's own former students
-  if (s.seesWholeArchive || s.roleKey === 'mechanech') nav.push(['archive', 'ארכיון']);
-  const cur: Tab = s.ui.view === 'staff' || s.ui.view === 'semel' || s.ui.view === 'archive' ? s.ui.view : s.ui.view === 'dashboard' || !s.fills ? 'dashboard' : 'home';
+  if (s.seesArchive) nav.push(['archive', 'ארכיון']);
+  const cur: Tab = s.ui.view === 'staff' || s.ui.view === 'semel' || s.ui.view === 'archive' ? s.ui.view : s.ui.view === 'dashboard' || (!s.fills && R.dashboard) ? 'dashboard' : 'home';
   const View = {
     home: HomeView, unit: UnitView, student: StudentView, bulk: BulkView, dashboard: Dashboard, print: PrintView, staff: StaffView, meeting: MeetingView, semel: SemelView, archive: ArchiveView,
   }[s.ui.view];
@@ -45,7 +47,7 @@ export function Shell() {
     <>
       <header className="topbar">
         <div className="wrap">
-          <div className="brand">מערכת סמ״ל<small>חטיבת הביניים · שכבת ח׳ · תשפ״ז</small></div>
+          <div className="brand">מערכת סמ״ל<small>חטיבת הביניים · שכבת ח׳ · {s.yearLabel}</small></div>
           <nav className="mainnav" aria-label="ניווט ראשי">
             {nav.map(([v, l]) => (
               <button key={v} aria-current={cur === v ? 'page' : undefined} onClick={() => s.go(v, { q: '' })}>{l}</button>
@@ -68,7 +70,7 @@ export function Shell() {
             ))}
           </nav>
           <div className="menu-sec"><span className="small muted">גודל הטקסט</span>{fontCtl}</div>
-          <div className="menu-sec"><span className="small muted">חטיבת הביניים · שכבת ח׳ · תשפ״ז</span><span className="small muted">{DEMO}</span></div>
+          <div className="menu-sec"><span className="small muted">חטיבת הביניים · שכבת ח׳ · {s.yearLabel}</span><span className="small muted">{DEMO}</span></div>
           <button className="btn quiet menu-out" onClick={() => s.logout()}>יציאה</button>
         </Drawer>
       )}

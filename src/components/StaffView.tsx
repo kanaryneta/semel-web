@@ -1,66 +1,334 @@
-import { SECTIONS } from '../config/tik';
-import { CLASSES, HATS, HAT_ORDER, HOMEROOM, ROLES, STAFF } from '../config/demoSchool';
+import { useState, type FormEvent } from 'react';
+import {
+  ALL_CLASSES, CLASSES, CLASS_HATS, GRADE_ROLES, HATS, NEW_ROLES, ROLE_LABEL, ROLE_ORDER, STUDENTS, gradeOf, idsOf, studentsIn, type HatKey,
+} from '../config/demoSchool';
+import { yearLabel } from '../config/archive';
+import { fmtDate } from '../lib/util';
 import { useStore } from '../store';
+import type { RoleKey, User } from '../types';
+import { ConfirmDialog, Drawer } from './common';
+import { TeacherPicker, type PickOpt } from './TeacherPicker';
 
-/** Grade coordinator: who teaches what in each class, and so who fills which pages. */
+const NONE = 'לא שובץ/ה';
+type Slot = { cls: string; hat: HatKey };
+/** The new-teacher form: from a place to fill (or not), with what was typed in the search. */
+type Adding = { slot?: Slot; typed?: string };
+
+/**
+ * The inclusion coordinator (and the grade coordinator): who does what in each class.
+ * One tab per grade; each class has its homeroom teacher, two maths groups, two English groups and the support staff.
+ * The staff pool opens on request. A teacher who left is replaced from it, everywhere at once; a teacher not in the system yet is added.
+ */
 export function StaffView() {
   const s = useStore();
+  // the inclusion coordinator works with the whole middle school; the grade coordinator with her grade
+  const classes = s.addsStaff ? ALL_CLASSES : CLASSES;
+  const grades = [...new Set(classes.map(gradeOf))].sort((x, y) => x.localeCompare(y, 'he'));
+  const [grade, setGrade] = useState<string | null>(grades.length === 1 ? grades[0] : null);
+  const [pool, setPool] = useState(false);
+  const [adding, setAdding] = useState<Adding | null>(null);
+  const [swap, setSwap] = useState<string | null>(null);
+  const gapsIn = (c: string) => CLASS_HATS.filter((h) => !s.assigned(c, h)).length;
+  const onNew = (slot: Slot, typed: string) => setAdding({ slot, typed });
+
   return (
     <div className="stack" style={{ gap: '1.5rem' }}>
-      <div className="stack" style={{ gap: '.4rem' }}>
-        <h1>שיבוץ צוות · שכבת ח׳</h1>
-        <p className="muted">
-          מי ממלא את התיק בכל כיתה. המחנכים והמורים לאנגלית מגיעים ממשוב. את המורים המקצועיים משבצים כאן,
-          וכל מורה רואה במערכת רק את הכיתות והפרקים שלו/ה.
-        </p>
-      </div>
-      <div className="card stack">
-        <div className="tbl-wrap">
-          <table className="tbl">
-            <thead>
-              <tr>
-                <th>כיתה</th>
-                <th>מחנך/ת</th>
-                {HAT_ORDER.map((h) => (
-                  <th key={h}>{HATS[h].as}<div className="small muted" style={{ fontWeight: 400 }}>{HATS[h].sections.map((x) => SECTIONS[x].title).join(' · ')}</div></th>
-                ))}
-                <th>אנגלית</th>
-                <th>מת״לית</th>
-              </tr>
-            </thead>
-            <tbody>
-              {CLASSES.map((c) => (
-                <tr key={c}>
-                  <td><b>{c}</b></td>
-                  <td>{HOMEROOM[c]} <span className="chip mashov">ממשוב</span></td>
-                  {HAT_ORDER.map((h) => {
-                    const who = s.assigned(c, h);
-                    return (
-                      <td key={h}>
-                        <select className="input" style={{ minHeight: '2.6rem', minWidth: '10rem' }} aria-label={`${HATS[h].as} ב${c}`}
-                          value={who} onChange={(e) => s.setAssign(c, h, e.target.value)}>
-                          <option value="">לא שובץ/ה</option>
-                          {STAFF.map((n) => <option key={n} value={n}>{n}{n === HOMEROOM[c] ? ' (המחנך/ת)' : ''}</option>)}
-                        </select>
-                      </td>
-                    );
-                  })}
-                  <td className="small">{ROLES.english.name} · לפי הקבצות</td>
-                  <td className="small">{ROLES.matal.name}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      <div className="stack" style={{ gap: '.75rem' }}>
+        <div className="stack" style={{ gap: '.4rem' }}>
+          <h1>שיבוץ מורים</h1>
+          <p className="muted">
+            בוחרים שכבה, ובכל כיתה משבצים מחנך/ת, מורים למתמטיקה ולאנגלית בכל הקבצה, ואת צוות השילוב והליווי.
+            כל מורה רואה במערכת רק את התלמידים שלו/ה. מורה שהתחלף/ה: מקלידים את שם המחליף/ה במקומו/ה. מה שכבר מולא נשאר בתיק, בשם מי שמילא/ה.
+          </p>
+        </div>
+        <div className="row">
+          <button className="btn" aria-expanded={pool} aria-controls="staff-pool" onClick={() => setPool(!pool)}>
+            {pool ? 'הסתרת מאגר המורים' : `צפייה במאגר המורים (${s.data.users.length})`}
+          </button>
+          {s.addsStaff && <button className="btn primary" onClick={() => setAdding({})}>+ הוספת מורה חדש/ה</button>}
         </div>
       </div>
-      <div className="note info">
-        <b>מי ממלא/ת שני/ה?</b>
-        <p>
-          את הבנת הנשמע, הבעה בעל פה, קריאה וכתיבה התיק מבקש ממלאים שני מורים. המורה ללשון הוא/היא בדרך כלל הממלא/ת השני/ה,
-          לצד המחנך/ת (בהבנת הנשמע ובהבעה בעל פה) או המת״לית (בקריאה ובכתיבה).
-        </p>
-        <p>מחנך/ת יכול/ה להיות משובץ/ת גם כמורה מקצועי/ת בכיתות אחרות. בכל כיתה יופיעו אצלו/ה רק הפרקים של התפקיד שלו/ה שם.</p>
+
+      {pool && <Pool onSwap={setSwap} onClose={() => setPool(false)} />}
+
+      <div className="grade-tabs" role="group" aria-label="בחירת שכבה">
+        {grades.map((g) => {
+          const cs = classes.filter((c) => gradeOf(c) === g);
+          const gaps = cs.reduce((n, c) => n + gapsIn(c), 0);
+          return (
+            <button key={g} className="card grade-tab" aria-pressed={grade === g} onClick={() => setGrade(grade === g ? null : g)}>
+              <b>שיבוץ שכבת {g}</b>
+              <span className="small muted">{cs.length === 1 ? `כיתה ${cs[0]}` : `${cs.length} כיתות: ${cs.join(', ')}`}</span>
+              {gaps ? <span className="chip bad">{gaps} מקומות לא שובצו</span> : <span className="chip done">הכול משובץ</span>}
+            </button>
+          );
+        })}
+      </div>
+
+      {grade ? (
+        <section className="stack" aria-label={`שיבוץ שכבת ${grade}`}>
+          <div className="units">
+            {classes.filter((c) => gradeOf(c) === grade).map((c) => <ClassCard key={c} cls={c} onNew={onNew} />)}
+          </div>
+        </section>
+      ) : <p className="muted">בחרו שכבה כדי לראות את הכיתות שלה ולשבץ בהן מורים.</p>}
+
+      <GradeRoles />
+
+      {s.addsStaff && <YearEnd />}
+
+      {adding && <NewTeacher slot={adding.slot} typed={adding.typed} onClose={() => setAdding(null)} />}
+      {swap && <SwapDialog from={swap} onClose={() => setSwap(null)} />}
+    </div>
+  );
+}
+
+/**
+ * What happens on 1.7, by itself. The demo can't wait for July: the button runs it now.
+ */
+function YearEnd() {
+  const s = useStore();
+  const [ask, setAsk] = useState(false);
+  const next = s.nextRollover;
+  const t = STUDENTS.filter((st) => gradeOf(st.cls) === 'ט׳');
+  const tFiles = t.filter((st) => s.inSemel(st.i)).length;
+  const rolled = s.data.rolled;
+  const z = ALL_CLASSES.filter((c) => gradeOf(c) === 'ז׳');
+  return (
+    <section className="card stack" aria-label="סוף שנה">
+      <div className="stack" style={{ gap: '.1rem' }}>
+        <h2>סוף שנה: עולים שכבה</h2>
+        <p className="small muted">קורה מעצמו בכל שנה ב-1.7. הפעם הבאה: <b>{fmtDate(next)}</b>, בסוף שנת {s.yearLabel}.</p>
+      </div>
+      <ul className="year-end">
+        <li><b>תלמידי ט׳</b> מסיימים: התיקים שלהם נסגרים ועוברים לארכיון, לקריאה בלבד.</li>
+        <li><b>כל שאר התלמידים</b> עולים שכבה באותו מספר כיתה (ז׳3 ← ח׳3, ח׳1 ← ט׳1), עם התיק שלהם. הדירוגים של השנה נשמרים כ״השנה הקודמת״, ומתחילים שנה חדשה.</li>
+        <li><b>המורים עולים עם הכיתות:</b> מי שמשובץ/ת בשכבת ז׳ עובר/ת לח׳, ומי שבח׳ עובר/ת לט׳. השיבוצים של ט׳ מתפנים.</li>
+        <li><b>כיתות ז׳ מתרוקנות</b> ומחכות לשיבוץ מחדש של כל המורים.</li>
+      </ul>
+      {rolled && <p className="small">מעבר השנה האחרון: {fmtDate(rolled.on)}, לשנת {rolled.year}{rolled.auto ? ' (אוטומטית)' : ' (מכפתור ההדגמה)'}.</p>}
+      <div className="row">
+        <button className="btn" onClick={() => setAsk(true)}>הדגמה: מעבר שנה עכשיו</button>
+        <span className="small muted">כדי לראות מה יקרה ב-{fmtDate(next)}, בלי לחכות. ״איפוס נתוני ההדגמה״ למטה מחזיר הכול.</span>
+      </div>
+      {ask && (
+        <ConfirmDialog title={`לעבור לשנת ${yearLabel(s.school.year + 1)}?`} yes="מעבר שנה" onYes={() => s.rollover(false)} onClose={() => setAsk(false)}>
+          <ul className="year-end">
+            <li>{t.length} תלמידי ט׳ מסיימים{tFiles ? `, ו-${tFiles} תיקי סמ״ל עוברים לארכיון` : ''}.</li>
+            <li>כל שאר התלמידים עולים שכבה, והמורים עולים איתם.</li>
+            <li>כיתות ז׳ ({z.join(', ') || 'אין'}) נשארות בלי מורים, לשיבוץ מחדש.</li>
+          </ul>
+          <p className="small muted">בגרסה האמיתית זה קורה רק ב-1.7, ואין כפתור כזה.</p>
+        </ConfirmDialog>
+      )}
+    </section>
+  );
+}
+
+/** The people who cover the whole grade (there can be more than one, e.g. two counsellors). Only the inclusion coordinator hands these over. */
+function GradeRoles() {
+  const s = useStore();
+  const candidates: PickOpt[] = s.data.users.filter((u) => !GRADE_ROLES.includes(u.role)).sort(byRole)
+    .map((u) => ({ name: u.name, sub: s.titleOf(u), group: 'להעביר את התפקיד ל:' }));
+  return (
+    <div className="card stack" style={{ gap: '.75rem' }}>
+      <div className="stack" style={{ gap: '.1rem' }}>
+        <h2>תפקידים בכל השכבה</h2>
+        <p className="small muted">רואים את כל הכיתות. {s.addsStaff ? 'כשמחליפים, מי שהיה/הייתה בתפקיד נשאר/ת בצוות כמורה. יועצת או מת״לית נוספת: ״הוספת מורה חדש/ה״ למעלה.' : 'רק רכזת ההכלה מחליפה אותם.'}</p>
+      </div>
+      <div className="slots">
+        {GRADE_ROLES.flatMap((rk) => {
+          const hs = s.holders(rk);
+          return (hs.length ? hs : [null]).map((h, k) => {
+            const self = h?.tz === s.me.tz;
+            return (
+              <div className="slot" key={`${rk}-${h?.tz ?? 'none'}`}>
+                <span className="slot-l">{k === 0 && <b>{ROLE_LABEL[rk]}</b>}</span>
+                {s.addsStaff && !self ? (
+                  <TeacherPicker label={`${ROLE_LABEL[rk]}${h ? `: ${h.name}` : ''}`} value={h?.name ?? ''} empty={h ? undefined : 'לא שובץ/ה'} gap={!h}
+                    opts={candidates} onPick={(name) => name && s.setGradeRole(rk, h?.name ?? null, name)} />
+                ) : <span>{h?.name ?? '—'}{self && <span className="small muted"> (את/ה)</span>}</span>}
+              </div>
+            );
+          });
+        })}
       </div>
     </div>
+  );
+}
+
+/** The places in a class card, under their headings. */
+const PARTS: { title?: string; hats: HatKey[] }[] = [
+  { hats: ['homeroom'] },
+  { title: 'מתמטיקה', hats: ['mathA', 'mathB'] },
+  { title: 'אנגלית', hats: ['engA', 'engB'] },
+  { title: 'שילוב וליווי', hats: ['shiluv', 'sal', 'psych'] },
+];
+const SLOT_LABEL: Record<HatKey, string> = {
+  homeroom: 'מחנך/ת', mathA: 'הקבצה א׳', mathB: 'הקבצה ב׳', engA: 'הקבצה א׳', engB: 'הקבצה ב׳', shiluv: 'מורת שילוב', sal: 'מורת סל אישי', psych: 'פסיכולוגית',
+};
+
+function ClassCard({ cls, onNew }: { cls: string; onNew: (slot: Slot, typed: string) => void }) {
+  const s = useStore();
+  const n = s.listed(idsOf((x) => x.cls === cls)).length;
+  const gaps = CLASS_HATS.filter((h) => !s.assigned(cls, h)).length;
+  return (
+    <div className="card stack" style={{ gap: '.75rem' }}>
+      <div className="spread">
+        <h3>כיתה {cls}</h3>
+        <span className="small muted"><span className="num">{n}</span> תיקי סמ״ל{gaps > 0 && <> · <span className="chip bad">{gaps} לא שובצו</span></>}</span>
+      </div>
+      <div className="slots">
+        {PARTS.map((p) => [
+          p.title && <div className="slot-h" key={p.title}>{p.title}</div>,
+          ...p.hats.map((h) => (
+            <SlotRow key={h} slot={{ cls, hat: h }} label={SLOT_LABEL[h]}
+              sub={HATS[h].group ? `${s.listed(studentsIn(cls, h)).length} תיקי סמ״ל` : undefined} onNew={onNew} />
+          )),
+        ])}
+      </div>
+    </div>
+  );
+}
+
+const byRole = (a: User, b: User) => ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role) || a.name.localeCompare(b.name, 'he');
+
+/** One place to fill: a label, and the teacher there. Type to search the staff; a teacher not in the system yet can be added from here. */
+function SlotRow({ slot, label, sub, onNew }: { slot: Slot; label: string; sub?: string; onNew: (slot: Slot, typed: string) => void }) {
+  const s = useStore();
+  const H = HATS[slot.hat];
+  const who = s.assigned(slot.cls, slot.hat);
+  // the people whose job this is come first (the homeroom teachers for "מחנך/ת", the integration teachers for "מורת שילוב")
+  const fits = (u: User) => (H.role ? u.role === H.role : u.role === 'morah' || u.role === 'mechanech');
+  const users = s.data.users.filter((u) => u.role !== 'hachala').sort(byRole);
+  const opts: PickOpt[] = [
+    ...users.filter(fits).map((u) => ({ name: u.name, sub: s.titleOf(u), group: 'מתאימים לתפקיד' })),
+    ...users.filter((u) => !fits(u)).map((u) => ({ name: u.name, sub: s.titleOf(u), group: 'שאר הצוות' })),
+  ];
+  return (
+    <div className="slot">
+      <span className="slot-l">
+        <b>{label}</b>
+        {sub && <span className="small muted">{sub}</span>}
+      </span>
+      <TeacherPicker label={s.slotName(slot.cls, slot.hat)} value={who} empty={NONE} gap={!who} opts={opts}
+        onPick={(name) => s.setAssign(slot.cls, slot.hat, name)} onNew={s.addsStaff ? (typed) => onNew(slot, typed) : undefined} />
+    </div>
+  );
+}
+
+/** Everyone on the staff, what they do, and "replace": hands all of a teacher's places to another. */
+function Pool({ onSwap, onClose }: { onSwap: (from: string) => void; onClose: () => void }) {
+  const s = useStore();
+  const users = [...s.data.users].sort(byRole);
+  return (
+    <section className="card stack" id="staff-pool" aria-label="מאגר המורים">
+      <div className="stack" style={{ gap: '.1rem' }}>
+        <div className="spread"><h2>מאגר המורים</h2><button className="btn sm quiet" onClick={onClose}>סגירה</button></div>
+        <p className="small muted">
+          כל מי שיכול/ה להיכנס למערכת. מורה שעזב/ה או התחלף/ה: ״החלפה״ מעבירה את כל השיבוצים שלו/ה למורה אחר/ת בבת אחת.
+          {s.addsStaff && ' מורה שעוד לא במערכת: ״הוספת מורה חדש/ה״ למעלה.'}
+        </p>
+      </div>
+      <div className="tbl-wrap">
+        <table className="tbl">
+          <thead><tr><th>שם</th><th>תפקיד</th><th>שיבוצים</th><th /></tr></thead>
+          <tbody>
+            {users.map((u) => {
+              const n = s.assignsOf(u.name).length;
+              const grade = GRADE_ROLES.includes(u.role);
+              const canSwap = u.role !== 'hachala' && (n > 0 || (grade && s.addsStaff)) && (!grade || s.addsStaff);
+              return (
+                <tr key={u.tz}>
+                  <td><b>{u.name}</b>{u.addedBy && <div className="small muted">נוסף/ה ע״י {u.addedBy}</div>}</td>
+                  <td className="small">{s.titleOf(u)}</td>
+                  <td className="num">{grade ? 'כל השכבה' : n || <span className="muted">אין עדיין</span>}</td>
+                  <td>{canSwap && <button className="btn sm quiet" onClick={() => onSwap(u.name)}>החלפה במורה אחר/ת</button>}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+/** Pick who takes over, then confirm: the list of places moving is shown before anything changes. */
+function SwapDialog({ from, onClose }: { from: string; onClose: () => void }) {
+  const s = useStore();
+  const old = s.userByName(from)!;
+  const [to, setTo] = useState('');
+  const places = s.assignsOf(from).sort((a, b) => a.cls.localeCompare(b.cls)).map((a) => s.slotName(a.cls, a.hat));
+  const grade = GRADE_ROLES.includes(old.role);
+  const others = s.data.users.filter((u) => u.name !== from && u.role !== 'hachala' && !(grade && GRADE_ROLES.includes(u.role))).sort(byRole);
+  return (
+    <ConfirmDialog title={`החלפה של ${from}`} yes={to ? `להעביר ל${to}` : 'בחרו מורה'} onYes={() => to && s.replacePerson(from, to)} onClose={onClose}>
+      <div className="stack">
+        <p>
+          {grade ? <>התפקיד <b>{ROLE_LABEL[old.role]}</b>{places.length > 0 && ' וכל השיבוצים'}</> : 'כל השיבוצים'} של {from} יעברו למורה שתבחרו
+          {places.length > 0 && <>: {places.join(' · ')}</>}. מה ש{from} כבר מילא/ה נשאר בתיקים.
+        </p>
+        <div className="field">
+          <span className="lbl">מי מחליף/ה? {to && <span className="chip done">{to}</span>}</span>
+          <TeacherPicker label="מי מחליף/ה" value={to} inline empty="הקלידו שם או בחרו מהמאגר"
+            opts={others.map((u) => ({ name: u.name, sub: s.titleOf(u), group: 'מאגר המורים' }))} onPick={setTo} />
+        </div>
+        {s.addsStaff && <p className="small muted">המורה החדש/ה עוד לא במערכת? הוסיפו אותו/ה קודם ב״הוספת מורה חדש/ה״, ואז חזרו לכאן.</p>}
+      </div>
+    </ConfirmDialog>
+  );
+}
+
+/** A teacher who isn't in the system yet. Added from a class's place, she is assigned there at once. */
+function NewTeacher({ slot, typed, onClose }: { slot?: Slot; typed?: string; onClose: () => void }) {
+  const s = useStore();
+  const H = slot && HATS[slot.hat];
+  // "דנה לוי" typed in the search: first name and the rest
+  const [first, ...last] = (typed ?? '').split(/\s+/);
+  const [f, setF] = useState({ first: first ?? '', last: last.join(' '), tz: '', phone: '', role: (H?.role ?? 'morah') as RoleKey, male: false });
+  const [err, setErr] = useState('');
+  const was = slot && s.assigned(slot.cls, slot.hat);
+  const set = (p: Partial<typeof f>) => { setF({ ...f, ...p }); setErr(''); };
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    const bad = s.addUser(f, slot);
+    if (bad) setErr(bad); else onClose();
+  };
+  return (
+    <Drawer label="הוספת מורה חדש/ה" title="הוספת מורה חדש/ה"
+      sub={slot ? `ישובץ/תשובץ: ${s.slotName(slot.cls, slot.hat)}${was ? `, במקום ${was}` : ''}` : 'יופיע/תופיע במאגר המורים, ואפשר יהיה לשבץ אותו/ה'} onClose={onClose}>
+      <form className="stack" onSubmit={submit}>
+        <div className="field"><label htmlFor="nt-first">שם פרטי</label><input className="input" id="nt-first" value={f.first} onChange={(e) => set({ first: e.target.value })} autoFocus /></div>
+        <div className="field"><label htmlFor="nt-last">שם משפחה</label><input className="input" id="nt-last" value={f.last} onChange={(e) => set({ last: e.target.value })} /></div>
+        <div className="field">
+          <label htmlFor="nt-tz">מספר תעודת זהות</label>
+          <input className="input" id="nt-tz" inputMode="numeric" maxLength={9} placeholder="9 ספרות" value={f.tz} onChange={(e) => set({ tz: e.target.value })} />
+          <span className="small muted">איתו/ה המורה נכנס/ת למערכת</span>
+        </div>
+        <div className="field">
+          <label htmlFor="nt-phone">טלפון נייד</label>
+          <input className="input" id="nt-phone" inputMode="tel" placeholder="05X-XXXXXXX" value={f.phone} onChange={(e) => set({ phone: e.target.value })} />
+          <span className="small muted">לשם נשלח קוד הכניסה ב-SMS</span>
+        </div>
+        <div className="field">
+          <label htmlFor="nt-role">תפקיד</label>
+          <select className="input" id="nt-role" value={f.role} onChange={(e) => set({ role: e.target.value as RoleKey })}>
+            {NEW_ROLES.map((rk) => <option key={rk} value={rk}>{ROLE_LABEL[rk]}</option>)}
+          </select>
+          {slot?.hat === 'homeroom' && <span className="small muted">מי שמשובץ/ת כמחנך/ת מקבל/ת את תפקיד המחנך/ת</span>}
+        </div>
+        <div className="field">
+          <span className="lbl" id="nt-g">לשון פנייה</span>
+          <div className="tabs" role="group" aria-labelledby="nt-g">
+            <button type="button" aria-pressed={!f.male} onClick={() => set({ male: false })}>נקבה</button>
+            <button type="button" aria-pressed={f.male} onClick={() => set({ male: true })}>זכר</button>
+          </div>
+        </div>
+        {err && <p className="err" role="alert">{err}</p>}
+        <button className="btn primary" type="submit">{slot ? 'הוספה ושיבוץ' : 'הוספה למערכת'}</button>
+        <p className="small muted">בגרסה האמיתית המורה מקבל/ת SMS עם קישור, ונכנס/ת עם תעודת הזהות וקוד חד-פעמי. בהדגמה אפשר להיכנס בשמו/ה מ״כניסה מהירה להדגמה״.</p>
+      </form>
+    </Drawer>
   );
 }

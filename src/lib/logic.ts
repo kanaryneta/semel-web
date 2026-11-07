@@ -51,7 +51,7 @@ export function listState(r: StudentRecord, sec: ListSectionKey, st: Student): S
 }
 
 /**
- * person: count a rating section as done only once this person signed it.
+ * person: count a rating section as done only once this person signed it ('*': once anyone did).
  * Without it, anyone in the role counts (the class percentages work that way).
  */
 export function sectionState(r: StudentRecord, st: Student, sec: SectionKey, roleKey: RoleKey, person?: string): Status {
@@ -59,7 +59,7 @@ export function sectionState(r: StudentRecord, st: Student, sec: SectionKey, rol
     if (isSkipped(r, sec)) return 'skipped';
     const n = DOMAINS[sec].items.length;
     const got = Object.keys(r.cur[sec] ?? {}).length;
-    const mine = (r.by[sec] ?? []).some((b) => (person ? byPerson(b) === person : b.role === roleKey));
+    const mine = (r.by[sec] ?? []).some((b) => (person === '*' ? true : person ? byPerson(b) === person : b.role === roleKey));
     if (got === n && mine) return 'done';
     return got > 0 ? 'partial' : 'empty';
   }
