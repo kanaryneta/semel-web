@@ -17,7 +17,7 @@ import { SERVER, Sync, api, type SyncData } from './lib/remote';
 import type { Snapshot } from './lib/sync';
 import { seed } from './lib/seed';
 import { byName, fmtDate, stem, todayISO, validId, yearAfter, yearBefore } from './lib/util';
-import { clearFiles, delFile, putFile } from './lib/files';
+import { clearFiles, delFile, putFile, setFilePrefix } from './lib/files';
 import { ARCHIVE, yearLabel, type ArchiveYear, type ArchivedFile, type Grade } from './config/archive';
 
 // v8: every page of the תשפ"ו file (development, מעק"ב, interventions, meetings...); older saved data starts fresh
@@ -236,6 +236,7 @@ export class Store {
     this.data = Sync.toData(r.data, () => freshData() as never, emptyRec) as unknown as Persisted;
     applySchool(this.school);
     this.demoServer = !!r.data.demo;
+    setFilePrefix(r.data.files);
     this.sync.adopt(r.data);
     this.saveOk = null;
     if (start || !this.userByTz(this.ui.user ?? '')) this.login(r.data.me);
@@ -745,14 +746,14 @@ export class Store {
   /** the last saved file is only in memory (the browser won't store files) */
   memOnly = false;
   /** Saves the file and returns the fields that point at it (name, id, size), to set on the entry. `memOnly`: it couldn't be stored, so a warning was shown. */
-  async saveFile(k: string, f: File): Promise<FormValues | null> {
+  async saveFile(k: string, f: File, sid: number, sec: ListSectionKey = 'files'): Promise<FormValues | null> {
     try {
-      const { id, kept } = await putFile(f);
+      const { id, kept } = await putFile(f, { sid, sec });
       this.memOnly = !kept;
       if (!kept) this.toast(`״${stem(f.name)}״ צורף, אבל הדפדפן הזה לא שומר קבצים (אולי גלישה פרטית). הקובץ יישאר רק עד סגירת הדף.`);
       return { [k]: f.name, [`${k}_id`]: id, [`${k}_sz`]: String(f.size) };
     } catch {
-      this.toast(`לא הצלחנו לקרוא את ״${stem(f.name)}״. נסו שוב.`);
+      this.toast(SERVER ? `לא הצלחנו להעלות את ״${stem(f.name)}״ לשרת. בדקו את החיבור לאינטרנט ונסו שוב.` : `לא הצלחנו לקרוא את ״${stem(f.name)}״. נסו שוב.`);
       return null;
     }
   }
@@ -760,7 +761,7 @@ export class Store {
   async addFiles(sid: number, sec: ListSectionKey, k: string, fs: File[]): Promise<string | null> {
     let last: string | null = null;
     for (const f of fs) {
-      const v = await this.saveFile(k, f);
+      const v = await this.saveFile(k, f, sid, sec);
       if (v) last = this.addEntry(sid, sec, v);
     }
     const n = fs.length;

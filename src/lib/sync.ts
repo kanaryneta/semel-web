@@ -51,6 +51,8 @@ export interface Snapshot {
   prefs?: Partial<Record<PrefKey, Json>>;
   /** the server is in demo mode: the demo reset is allowed */
   demo?: boolean;
+  /** where this environment keeps the students' files ("semel/preview/") */
+  files?: string;
 }
 
 const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);

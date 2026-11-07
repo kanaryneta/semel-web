@@ -170,7 +170,7 @@ function Field({ f, vals, set, setMany, st, r, sid, idp }: FieldsProps & { f: Fi
     case 'file': {
       const old = vals[`${f.k}_id`];
       const put = async (fl: File) => {
-        const nv = await s.saveFile(f.k!, fl);
+        const nv = await s.saveFile(f.k!, fl, sid);
         if (!nv) return;
         if (old) delFile(old);
         setMany(nv);

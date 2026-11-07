@@ -7,6 +7,7 @@ import type { StudentRecord } from '../src/types';
 import { accessFor, type Access } from './access';
 import { prisma } from './db';
 import type { Prisma } from './generated/prisma/client';
+import { PREFIX } from './files';
 import { SCHOOL, ensureSeeded } from './school';
 
 export { Denied } from './access';
@@ -30,7 +31,12 @@ async function current(tz: string) {
   return { school, data, files, recs, access: accessFor(data, recs, tz) };
 }
 
-const recsFor = (access: Access, rows: { sid: number; data: unknown }[]) =>
+/** This person's permissions, with the school's data as it is now. */
+export async function accessOf(tz: string): Promise<Access> {
+  return (await current(tz)).access;
+}
+
+const recsFor =(access: Access, rows: { sid: number; data: unknown }[]) =>
   Object.fromEntries(rows.map((r) => [String(r.sid), access.recFor(r.sid, r.data as StudentRecord)]));
 
 /** Everything this person may see, or (with `since`) what changed since then. */
@@ -48,6 +54,7 @@ export async function load(tz: string, since: Date | null): Promise<Snapshot> {
     ...(rows.length && { recs: recsFor(access, rows) }),
     ...(!since && { prefs: (prefs?.data as Record<string, unknown>) ?? {} }),
     ...(process.env.SEMEL_DEMO === '1' && { demo: true }),
+    ...(!since && { files: PREFIX }),
   };
 }
 

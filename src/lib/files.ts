@@ -1,11 +1,14 @@
 /**
  * The files attached to a student's folder: scans and uploads.
- * For the demo they are kept in this browser (IndexedDB, which holds far more than localStorage);
- * the entry itself keeps only the file's id, name and size. In the real system only this module changes:
- * putFile/getFile/delFile talk to the school's secure server instead.
+ * The entry itself keeps only the file's id, name and size.
+ * - On the server (NEXT_PUBLIC_SERVER=1): the file goes straight from the browser to private storage (Vercel Blob),
+ *   with a permission from the server for that student's page; it is opened and deleted through /api/files,
+ *   which checks who asks (server/files.ts).
+ * - In the demo: kept in this browser (IndexedDB, which holds far more than localStorage).
  */
 // (the namespace, not the named hook: the server imports this module for its rules, and has no such hook)
 import * as React from 'react';
+import { SERVER } from './remote';
 
 const DB = 'semel-web-files';
 const OS = 'files';
@@ -47,8 +50,37 @@ interface Stored { buf: ArrayBuffer; type: string }
  */
 const mem = new Map<string, Blob>();
 
-/** Saves the file and returns its id, and whether it really reached storage (false: only in memory). */
-export async function putFile(f: Blob): Promise<{ id: string; kept: boolean }> {
+/** The file's type from its name, where the browser gave none (some phones, for Word files). */
+function typeOf(f: Blob): string {
+  if (f.type) return f.type;
+  const ext = (f as File).name?.split('.').pop()?.toLowerCase();
+  return ext === 'pdf' ? 'application/pdf' : ext === 'doc' ? 'application/msword'
+    : ext === 'docx' ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' : 'application/octet-stream';
+}
+
+/** This environment's folder on the server (from the server, with the data). */
+let prefix = 'semel/development/';
+export const setFilePrefix = (p: string | undefined) => { if (p) prefix = p; };
+
+/** Where a file is kept on the server: the student's page, under a random name (with the file's extension). */
+const serverPath = (f: Blob, at: { sid: number; sec: string }) => {
+  const ext = ((f as File).name?.match(/\.([A-Za-z0-9]{1,5})$/)?.[1] ?? (typeOf(f).includes('pdf') ? 'pdf' : 'jpg')).toLowerCase();
+  return `${prefix}${at.sid}/${at.sec}/f.${ext}`;
+};
+
+/**
+ * Saves the file and returns its id, and whether it really reached storage (false: only in memory).
+ * `at`: the student and page it belongs to (needed on the server, which checks it).
+ */
+export async function putFile(f: Blob, at?: { sid: number; sec: string }): Promise<{ id: string; kept: boolean }> {
+  if (SERVER) {
+    if (!at) throw new Error('a file on the server needs its student and page');
+    const { upload } = await import('@vercel/blob/client');
+    const b = await upload(serverPath(f, at), f, {
+      access: 'private', handleUploadUrl: '/api/files/upload', contentType: typeOf(f), multipart: f.size > 5 * 1024 * 1024,
+    });
+    return { id: b.pathname, kept: true };
+  }
   const id = newFileId();
   const v: Stored = { buf: await f.arrayBuffer(), type: f.type };
   try {
@@ -60,18 +92,40 @@ export async function putFile(f: Blob): Promise<{ id: string; kept: boolean }> {
     return { id, kept: false };
   }
 }
+const fileUrl = (id: string, name = '') => `/api/files?id=${encodeURIComponent(id)}${name ? `&name=${encodeURIComponent(name)}` : ''}`;
+
 export async function getFile(id: string): Promise<Blob | undefined> {
+  if (SERVER) {
+    const r = await fetch(fileUrl(id), { credentials: 'same-origin', cache: 'no-store' }).catch(() => null);
+    return r?.ok ? r.blob() : undefined;
+  }
   const m = mem.get(id);
   if (m) return m;
   const v = await tx<Stored | Blob | undefined>('readonly', (s) => s.get(id));
   if (!v || v instanceof Blob) return v;
   return new Blob([v.buf], { type: v.type });
 }
-export const delFile = (id: string) => { mem.delete(id); return tx('readwrite', (s) => s.delete(id)).catch(() => undefined); };
-export const clearFiles = () => { mem.clear(); return tx('readwrite', (s) => s.clear()).catch(() => undefined); };
+export const delFile = (id: string) => {
+  if (SERVER) return fetch(fileUrl(id), { method: 'DELETE', credentials: 'same-origin' }).then(() => undefined, () => undefined);
+  mem.delete(id);
+  return tx('readwrite', (s) => s.delete(id)).catch(() => undefined);
+};
+/** The demo reset (on the server, the reset itself deletes the files). */
+export const clearFiles = () => {
+  if (SERVER) return Promise.resolve(undefined);
+  mem.clear();
+  return tx('readwrite', (s) => s.clear()).catch(() => undefined);
+};
 
 /** Opens a saved file in a new tab (a PDF or photo opens in the browser's own viewer). */
 export async function openFile(id: string, name: string): Promise<boolean> {
+  if (SERVER) {
+    // the server sends the file itself (after checking who asks): the browser's viewer opens it
+    if (!id.startsWith('semel/')) return false; // a file kept in a browser during the demo
+    const w = window.open(fileUrl(id, name), '_blank');
+    if (!w) { const a = document.createElement('a'); a.href = fileUrl(id, name); a.download = name; a.click(); }
+    return true;
+  }
   // open the tab now, while the tap still counts as the user's: after the await, phones block pop-ups
   const w = window.open('', '_blank');
   const b = await getFile(id).catch(() => undefined);

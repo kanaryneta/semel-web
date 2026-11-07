@@ -1,3 +1,5 @@
+import { del, list } from '@vercel/blob';
+import { PREFIX, blobReady } from '../../../../server/files';
 import { fail, json, sameOrigin } from '../../../../server/http';
 import { resetDemo, schoolData, staffMember } from '../../../../server/school';
 import { audit, currentTz } from '../../../../server/session';
@@ -10,6 +12,15 @@ export async function POST(req: Request) {
   if (!tz) return fail(401, 'צריך להיכנס שוב.');
   if (staffMember(await schoolData(), tz)?.role !== 'hachala') return fail(403, 'רק רכזת ההכלה יכולה לאפס את נתוני ההדגמה.');
   await resetDemo(tz);
+  // and the files in the students' folders, of this environment only
+  if (blobReady()) {
+    let cursor: string | undefined;
+    do {
+      const page = await list({ prefix: PREFIX, cursor, limit: 1000 });
+      if (page.blobs.length) await del(page.blobs.map((b) => b.url));
+      cursor = page.hasMore ? page.cursor : undefined;
+    } while (cursor);
+  }
   await audit(req, tz, 'demo-reset');
   return json({ ok: true });
 }

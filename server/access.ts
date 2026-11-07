@@ -74,6 +74,18 @@ export class Access {
   /** She may see this student's file. */
   sees(sid: number) { return this.seen.has(sid); }
 
+  /** She may see this page in this student's file (e.g. to open a file attached to it). */
+  seesPage(sid: number, sec: SectionKey) { return this.sees(sid) && this.s.seesPage(sid, sec); }
+
+  /**
+   * The file is still in this page of the student's file. A file is opened only while it is listed:
+   * a deleted entry's file can't be opened even for the moment storage still has a copy.
+   */
+  lists(sid: number, sec: SectionKey, id: string) {
+    const entries = (this.s.data.recs[sid]?.lists as Record<string, { v: Record<string, unknown> }[]> | undefined)?.[sec] ?? [];
+    return entries.some((e) => Object.values(e.v ?? {}).includes(id));
+  }
+
   /** She fills this page in this student's file. */
   edits(sid: number, sec: SectionKey) {
     if (!this.mine.has(sid)) return false;
