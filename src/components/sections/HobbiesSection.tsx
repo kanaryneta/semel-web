@@ -75,7 +75,7 @@ export function HobbiesSection({ sid }: { sid: number }) {
               ) : chip(t))}
             </div>
           ) : <p className="small muted">עדיין לא הוספת אפשרויות משלך.</p>}
-          <div className="row">
+          <div className="row hob-add">
             <input className="input" id="hob-custom" placeholder="למשל: טיפוס קירות" style={{ flex: '1 1 14rem', width: 'auto' }}
               aria-label="תחביב או כישור להוספה לרשימה שלך" value={custom} onChange={(e) => setCustom(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} />
