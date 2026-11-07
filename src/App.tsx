@@ -10,6 +10,11 @@ export function App() {
 
   // text size control
   useEffect(() => { document.documentElement.style.setProperty('--scale', String(s.data.scale)); }, [s.data.scale]);
+  // light / dark display: unset follows the device (styles.css reads data-theme)
+  useEffect(() => {
+    const el = document.documentElement;
+    if (s.data.theme) el.dataset.theme = s.data.theme; else delete el.dataset.theme;
+  }, [s.data.theme]);
 
   // sign out after 15 minutes without activity
   useEffect(() => {

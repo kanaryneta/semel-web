@@ -38,7 +38,7 @@ export function Login() {
   return (
     <main className="login wrap">
       <div className="login-card">
-        <div><div className="brand">מערכת סמ״ל</div><p className="muted">תיק סמ״ל: סיכום, מעקב, למידה · חטיבת הביניים</p></div>
+        <div><div className="brand">מערכת סמ״ל</div><p className="muted">סיכום · מעקב · למידה</p></div>
         <div className="card stack">
           {a.step === 'id' ? (
             <form className="stack" onSubmit={submitId}>

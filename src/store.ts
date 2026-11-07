@@ -4,7 +4,7 @@
  */
 import { useSyncExternalStore } from 'react';
 import type { ByEntry, DomainKey, FormSectionKey, FormValues, ListSectionKey, RemovedEntry, Role, RoleKey, SectionKey, SemelEntry, StudentRecord, Unit, User, View } from './types';
-import { BASE_TAGS, DOMAINS, DOMAIN_ORDER, appliesTo, periodOf } from './config/tik';
+import { BASE_TAGS, DOMAINS, DOMAIN_ORDER, PERIOD, appliesTo, periodOf } from './config/tik';
 import { LISTS } from './config/forms';
 import {
   ALL_CLASSES, BASE_SCHOOL, CLASSES, GRADE_ORDER, GRADE_ROLES, HATS, applySchool, classUp, gradeOf, type School, LIST_MANAGERS, ROLES, ROLE_LABEL, SEED_ASSIGN, SEED_MY_TAGS, SEED_REMOVED, SEED_SEMEL, SEED_USERS,
@@ -19,9 +19,23 @@ import { ARCHIVE, yearLabel, type ArchiveYear, type ArchivedFile, type Grade } f
 // v8: every page of the תשפ"ו file (development, מעק"ב, interventions, meetings...); older saved data starts fresh
 const LS = 'semel-web-v8';
 
+/** One line in the bell. */
+export interface Notif {
+  id: string;
+  kind: 'alert' | 'added' | 'removed' | 'deadline';
+  /** ISO date */
+  date: string;
+  text: string;
+  sub: string;
+  /** the student it is about, to open the file */
+  sid?: number;
+}
+
 interface Persisted {
   recs: StudentRecord[];
   scale: number;
+  /** light or dark display, chosen in the accessibility menu; unset follows the device */
+  theme?: 'light' | 'dark';
   /** each teacher's own page-5 options, by תעודת זהות */
   myTags: Record<string, string[]>;
   /** the staff: everyone who can sign in */
@@ -36,6 +50,10 @@ interface Persisted {
   last?: Record<string, Place>;
   /** the help boxes each teacher folded with "הבנתי" (by תעודת זהות) */
   seenHelp?: Record<string, string[]>;
+  /** the notifications each teacher has already seen in the bell (by תעודת זהות) */
+  notifSeen?: Record<string, string[]>;
+  /** who turned on notifications to the phone (by תעודת זהות); in the demo nothing is sent */
+  push?: Record<string, boolean>;
   /** the quick actions each teacher keeps on the home page, in order (by תעודת זהות); unset: their role's usual ones */
   quick?: Record<string, string[]>;
   /** the school year: classes, and how far the students moved up since the demo began */
@@ -233,6 +251,64 @@ class Store {
   curUnit(): Unit { const us = this.units(); return us.find((u) => u.key === this.ui.unit) ?? us[0]; }
   homeLabel() { const us = this.units(); return this.editsAll ? 'כל התיקים' : us.length === 1 ? 'הכיתה שלי' : us[0]?.group ? 'הקבוצות שלי' : 'הכיתות שלי'; }
 
+  /* ---- the bell ---- */
+  /**
+   * What the signed-in teacher should hear about, newest first: alerts from a sensitive statement (to whoever sees the
+   * student's private pages), students added to or taken off the list by someone else, and the filling deadline.
+   */
+  notifications(): Notif[] {
+    const out: Notif[] = [];
+    const today = todayISO();
+    const daysAgo = (iso: string) => Math.round((new Date(today).getTime() - new Date(iso).getTime()) / 86400000);
+    const name = (sid: number) => `${STUDENTS[sid].first} ${STUDENTS[sid].last} (${STUDENTS[sid].cls})`;
+    const mineCls = new Set(this.viewClasses());
+    const mineIds = new Set(this.units().flatMap((u) => u.ids));
+    // an alert from a sensitive statement: the counsellor, the inclusion coordinator, the psychologist and the homeroom teacher
+    this.data.recs.forEach((r, sid) => {
+      if (!this.inSemel(sid) || !mineCls.has(STUDENTS[sid].cls) || !this.seesPrivate(sid)) return;
+      r.alerts.forEach((a) => {
+        if (a.by === this.roleKey && !['yoetzet', 'hachala'].includes(this.roleKey)) return;
+        out.push({ id: `alert-${sid}-${a.d}-${a.date}`, kind: 'alert', date: a.date, text: `התראה מהיגד רגיש: ${name(sid)}`, sub: `${DOMAINS[a.d].title} · סומן ע״י ${ROLE_LABEL[a.by] ?? ROLES[a.by].short}`, sid });
+      });
+    });
+    // students added to the list by someone else, in the last 60 days, whose file this teacher fills
+    // (not the inclusion coordinator: she can open every file, and follows the list on its own screen)
+    if (!this.editsAll) this.data.semel.forEach((e) => {
+      if (e.by === this.me.name || daysAgo(e.date) > 60 || !mineIds.has(e.sid)) return;
+      out.push({ id: `added-${e.sid}-${e.date}`, kind: 'added', date: e.date, text: `תיק חדש למילוי: ${name(e.sid)}`, sub: `צורף לרשימת תיקי סמ״ל ע״י ${e.by}`, sid: e.sid });
+    });
+    // students taken off the list, in the last 30 days
+    this.recentlyRemoved().forEach((e) => {
+      if (e.removedBy === this.me.name || daysAgo(e.removedOn) > 30 || !mineCls.has(STUDENTS[e.sid].cls)) return;
+      out.push({ id: `removed-${e.sid}-${e.removedOn}`, kind: 'removed', date: e.removedOn, text: `יציאה מרשימת תיקי סמ״ל: ${name(e.sid)}`, sub: `ע״י ${e.removedBy} · התיק נשמר ואפשר להחזיר אותו` });
+    });
+    // the filling deadline: once at 60, 30, 14 and 7 days before, while files are still open
+    const left = Math.ceil((PERIOD.deadline.getTime() - new Date(today).getTime()) / 86400000);
+    const open = [...mineIds].filter((sid) => this.progress(sid).status !== 'done').length;
+    if (this.fills && open && left >= 0 && left <= 60) {
+      const stage = [7, 14, 30, 60].find((x) => left <= x)!;
+      out.push({ id: `deadline-${PERIOD.date}-${PERIOD.deadline.getFullYear()}-${stage}`, kind: 'deadline', date: today, text: left ? `נשארו ${left} ימים למילוי התיקים (עד ${PERIOD.date})` : `היום היום האחרון למילוי התיקים`, sub: open === 1 ? 'תיק אחד עוד לא הושלם' : `${open} תיקים עוד לא הושלמו` });
+    }
+    return out.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+  }
+  notifSeen(): string[] { return this.data.notifSeen?.[this.me.tz] ?? []; }
+  unread(): Notif[] { const seen = new Set(this.notifSeen()); return this.notifications().filter((n) => !seen.has(n.id)); }
+  markAllSeen() {
+    const ids = this.notifications().map((n) => n.id);
+    if (ids.every((id) => this.notifSeen().includes(id))) return;
+    this.update((d) => { (d.notifSeen ??= {})[this.me.tz] = ids; });
+  }
+  openNotif(n: Notif) {
+    if (n.sid !== undefined) this.openStudent(n.sid);
+    else if (n.kind === 'removed') this.go('semel', { q: '', grade: null });
+    else this.go('home', { q: '', grade: null });
+  }
+  get pushOn() { return !!this.data.push?.[this.me.tz]; }
+  setPush(on: boolean) {
+    this.update((d) => { (d.push ??= {})[this.me.tz] = on; });
+    this.toast(on ? 'בגרסה האמיתית תקבלו מעכשיו התראות גם לטלפון.' : 'ההתראות לטלפון כבויות. הן ימשיכו להופיע בפעמון.');
+  }
+
   /* ---- the Semel list: who gets a file ---- */
   semelOf(sid: number) { return this.data.semel.find((e) => e.sid === sid); }
   inSemel(sid: number) { return this.data.semel.some((e) => e.sid === sid); }
@@ -362,6 +438,7 @@ class Store {
     if (msg) this.toast(msg);
   }
   setScale(s: number) { this.update((d) => { d.scale = s; }); }
+  setTheme(t: 'light' | 'dark') { this.update((d) => { d.theme = t; }); }
   /** The teacher's quick actions on the home page, or undefined when she never changed them (her role's usual ones). */
   myQuick(): string[] | undefined { return this.data.quick?.[this.me.tz]; }
   /** Adds a quick action (at the end) or takes it off; `cur` is what the teacher sees now. */
