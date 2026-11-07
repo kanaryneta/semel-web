@@ -234,6 +234,8 @@ export interface User {
   /** who added this person to the system, and when (people added by the inclusion coordinator) */
   addedBy?: string;
   addedOn?: string;
+  /** the grades she covers in a per-grade role (the grade coordinator, the counsellor), e.g. { yoetzet: ['ח׳'] } */
+  grades?: Partial<Record<RoleKey, string[]>>;
 }
 
 /** A role, and the person the demo seeds in it. */

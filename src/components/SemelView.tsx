@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CLASSES, STUDENTS } from '../config/demoSchool';
+import { STUDENTS } from '../config/demoSchool';
 import { byName, fmtDate, yearAfter } from '../lib/util';
 import { useStore } from '../store';
 import { ConfirmDialog, SearchBox } from './common';
@@ -28,7 +28,7 @@ export function SemelView() {
   return (
     <div className="stack" style={{ gap: '1.5rem' }}>
       <div className="stack" style={{ gap: '.4rem' }}>
-        <h1>רשימת תיקי סמ״ל · {classes.length > CLASSES.length ? 'כל הכיתות' : s.managesList ? 'שכבת ח׳' : `כיתה ${cls}`}</h1>
+        <h1>רשימת תיקי סמ״ל · {s.editsAll ? 'כל הכיתות' : s.managesList ? s.myGradesLabel() : `כיתה ${cls}`}</h1>
         <p className="muted">
           תיק סמ״ל נפתח רק לתלמידים שברשימה. כל מורה רואה וממלא/ת רק את התלמידים שברשימה מהכיתות וההקבצות שלו/ה.{' '}
           {s.managesList ? 'לוחצים על העיגול כדי להוסיף תלמיד/ה, ' : 'לוחצים על העיגול ליד השם כדי להוסיף תלמיד/ה מכיתת החינוך שלך, '}
@@ -96,7 +96,7 @@ export function SemelView() {
       {history && <section className="stack" id="removed-list" aria-labelledby="removed-h">
         <div className="stack" style={{ gap: '.3rem' }}>
           <h2 id="removed-h">היסטוריה · נמחקו לאחרונה <span className="small muted num">· {removed.length}</span></h2>
-          <p className="small muted">תיקים שהוצאו מהרשימה בשנה האחרונה{classes.length > CLASSES.length ? ' בכל הכיתות' : s.managesList ? ' בכל השכבה' : ` בכיתה ${cls}`}. מה שמולא בהם נשמר, ושחזור מחזיר את התלמיד/ה לרשימה עם כל התיק.</p>
+          <p className="small muted">תיקים שהוצאו מהרשימה בשנה האחרונה{s.editsAll ? ' בכל הכיתות' : s.managesList ? ` ב${s.myGradesLabel()}` : ` בכיתה ${cls}`}. מה שמולא בהם נשמר, ושחזור מחזיר את התלמיד/ה לרשימה עם כל התיק.</p>
         </div>
         {removed.length ? (
           <div className="students">

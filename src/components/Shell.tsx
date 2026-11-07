@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { gradesLabel } from '../config/demoSchool';
 import { SERVER } from '../lib/remote';
 import { fmtDate, timeHM } from '../lib/util';
 import { useStore, type Notif } from '../store';
@@ -245,7 +246,7 @@ export function Shell() {
             ))}
           </nav>
           <div className="menu-sec"><b>נגישות</b><A11yControls /></div>
-          <div className="menu-sec"><span className="small muted">חטיבת הביניים · שכבת ח׳ · {s.yearLabel}</span>{demo && <span className="small muted">{DEMO}</span>}</div>
+          <div className="menu-sec"><span className="small muted">חטיבת הביניים{s.myGrades().length > 0 && ` · ${gradesLabel(s.myGrades())}`} · {s.yearLabel}</span>{demo && <span className="small muted">{DEMO}</span>}</div>
           {SERVER && <button className="btn quiet" onClick={() => { setMenu(false); setPw(true); }}>שינוי סיסמה</button>}
           <button className="btn quiet menu-out" onClick={() => s.logout()}>יציאה</button>
         </Drawer>

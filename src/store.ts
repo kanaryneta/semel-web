@@ -9,7 +9,7 @@ import type { ByEntry, DomainKey, FormSectionKey, FormValues, ListSectionKey, Re
 import { BASE_TAGS, DOMAINS, DOMAIN_ORDER, PERIOD, SECTIONS, appliesTo, periodOf } from './config/tik';
 import { LISTS } from './config/forms';
 import {
-  ALL_CLASSES, BASE_SCHOOL, CLASSES, GRADE_ORDER, GRADE_ROLES, HATS, applySchool, classUp, gradeOf, type School, LIST_MANAGERS, ROLES, ROLE_LABEL, SEED_ASSIGN, SEED_MY_TAGS, SEED_REMOVED, SEED_SEMEL, SEED_USERS,
+  ALL_CLASSES, BASE_SCHOOL, GRADE_ORDER, GRADE_ROLES, PER_GRADE, gradesOf, gradesLabel, roleClasses, HATS, applySchool, classUp, gradeOf, type School, LIST_MANAGERS, ROLES, ROLE_LABEL, SEED_ASSIGN, SEED_MY_TAGS, SEED_REMOVED, SEED_SEMEL, SEED_USERS,
   SHORT_M, STAFF_ADMINS, STAFF_FOLLOWERS, FULL_ACCESS, ALL_PAGES_ROLES, STUDENTS, assignedIn, hasRole, rolesOf, setRoles, groupName, titleOf, unitsFor, type Assignment, type HatKey,
 } from './config/demoSchool';
 import { analyze, byPerson, draftLine, draftStrengths, emptyRec, inFileOrder, sectionState, studentProgress } from './lib/logic';
@@ -366,6 +366,16 @@ export class Store {
   holder(rk: RoleKey) { return this.data.users.find((u) => hasRole(u, rk)); }
   /** Everyone in a role (a school can have two counsellors). */
   holders(rk: RoleKey) { return this.data.users.filter((u) => hasRole(u, rk)); }
+  /** Who covers this grade in a per-grade role (the counsellors of ח׳). */
+  gradeHolders(rk: RoleKey, grade: string) { return this.data.users.filter((u) => gradesOf(u, rk).includes(grade)); }
+  /** The counsellor(s) of a student's grade, by name: "שרה מזרחי" (empty when the grade has none). */
+  counsellorOf(sid: number) { return this.gradeHolders('yoetzet', gradeOf(STUDENTS[sid].cls)).map((u) => u.name).join(', '); }
+  /** The grades she covers as grade coordinator or counsellor, in order. */
+  coveredGrades(): string[] { return GRADE_ORDER.filter((g) => PER_GRADE.some((rk) => gradesOf(this.me, rk).includes(g))); }
+  /** Their classes: what the grade coordinator and the counsellor follow on the dashboard. */
+  myGradeClasses(): string[] { return ALL_CLASSES.filter((c) => PER_GRADE.some((rk) => roleClasses(this.me, rk).includes(c))); }
+  /** "שכבת ח׳", "שכבות ז׳ וח׳" */
+  myGradesLabel() { return gradesLabel(this.coveredGrades()); }
   units(): Unit[] { return this.unitsOf(this.me); }
   /**
    * A teacher's classes and groups, with only the students on the Semel list: nobody fills a file for the others.
@@ -512,7 +522,7 @@ export class Store {
   /** The classes this user can add students in: every class, the whole grade, or a homeroom teacher's own class. */
   listClasses(): string[] {
     if (this.editsAll) return ALL_CLASSES;
-    if (this.managesList) return CLASSES;
+    if (this.managesList) return roleClasses(this.me, 'yoetzet');
     return this.homeClasses();
   }
   /** The classes this user works in, for the class view: every class for the inclusion coordinator, otherwise the grade-wide ones and the assigned ones. */
@@ -714,7 +724,7 @@ export class Store {
         if (val === undefined || val === 5) r.alerts = r.alerts.filter((x) => x.d !== d);
       }
     });
-    if (alerted) this.toast(`בגרסה האמיתית נשלחה עכשיו התראה ליועצת השכבה${this.holder('yoetzet') ? ` (${this.holder('yoetzet')!.name})` : ''}.`);
+    if (alerted) this.toast(`בגרסה האמיתית נשלחה עכשיו התראה ליועצת השכבה${this.counsellorOf(sid) ? ` (${this.counsellorOf(sid)})` : ''}.`);
   }
   copyPrev(sid: number, d: DomainKey) {
     const prev = periodOf(STUDENTS[sid].cls).prev;
@@ -899,7 +909,7 @@ export class Store {
     });
     this.data.users
       .forEach((u) => (['matal', 'yoetzet'] as RoleKey[]).forEach((rk) => {
-        if (hasRole(u, rk) && (rk === 'matal' || CLASSES.includes(st.cls))) out.push({ name: u.name, rk, secs: ROLES[rk].sections });
+        if (roleClasses(u, rk).includes(st.cls)) out.push({ name: u.name, rk, secs: ROLES[rk].sections });
       }));
     return out;
   }
@@ -954,9 +964,12 @@ export class Store {
       const u = d.users.find((x) => x.name === to)!;
       const o = d.users.find((x) => x.name === from)!;
       if (gradeRole) {
+        // a per-grade role: the grades she covered go with it
+        if (PER_GRADE.includes(gradeRole)) u.grades = { ...u.grades, [gradeRole]: [...new Set([...gradesOf(u, gradeRole), ...gradesOf(o, gradeRole)])] };
         setRoles(u, [...rolesOf(u), gradeRole]);
         const left = rolesOf(o).filter((r) => r !== gradeRole);
         setRoles(o, left.length ? left : ['morah']);
+        if (o.grades) { delete o.grades[gradeRole]; if (!Object.keys(o.grades).length) delete o.grades; }
       }
       // the new teacher does the old one's job: a shiluv teacher's classes go to someone who is now the shiluv teacher
       else if (u.role === 'morah' && !u.also?.length && !hasRole(o, 'mechanech')) setRoles(u, rolesOf(o));
@@ -966,27 +979,38 @@ export class Store {
   }
   /**
    * Hands a grade-wide role to another person, in place of `from` (or as one more, without `from`).
+   * A per-grade role (the grade coordinator, the counsellor) is handed over in one grade: `from` keeps her other grades.
    * The one who had it stays on the staff, as a teacher.
    */
-  setGradeRole(rk: RoleKey, from: string | null, to: string) {
+  setGradeRole(rk: RoleKey, from: string | null, to: string, grade?: string) {
     if (!this.addsStaff || !GRADE_ROLES.includes(rk) || from === to || from === this.me.name) return;
+    const per = PER_GRADE.includes(rk);
+    if (per && !grade) return;
     const u = this.userByName(to);
-    if (!u || hasRole(u, rk, 'hachala')) return;
+    if (!u || hasRole(u, 'hachala') || (per ? gradesOf(u, rk).includes(grade!) : hasRole(u, rk))) return;
     this.update((d) => {
       const o = from ? d.users.find((x) => x.name === from) : undefined;
-      if (o && hasRole(o, rk)) { const left = rolesOf(o).filter((r) => r !== rk); setRoles(o, left.length ? left : ['morah']); }
-      // she keeps what she did until now (her classes stay hers), with the grade-wide role on top
       const t = d.users.find((x) => x.name === to)!;
+      if (per) {
+        if (o && hasRole(o, rk)) {
+          const left = gradesOf(o, rk).filter((g) => g !== grade);
+          if (left.length) o.grades = { ...o.grades, [rk]: left };
+          else { const rest = rolesOf(o).filter((r) => r !== rk); setRoles(o, rest.length ? rest : ['morah']); if (o.grades) { delete o.grades[rk]; if (!Object.keys(o.grades).length) delete o.grades; } }
+        }
+        t.grades = { ...t.grades, [rk]: GRADE_ORDER.filter((g) => g === grade || gradesOf(t, rk).includes(g)) };
+      } else if (o && hasRole(o, rk)) { const left = rolesOf(o).filter((r) => r !== rk); setRoles(o, left.length ? left : ['morah']); }
+      // she keeps what she did until now (her classes stay hers), with the grade-wide role on top
       setRoles(t, [...rolesOf(t), rk]);
       this.fixRoles(d);
     });
-    this.toast(`${to} עכשיו ${ROLE_LABEL[rk]}${from ? ` במקום ${from}` : ''}. בגרסה האמיתית ${u.first} מקבל/ת הודעה עם קישור למערכת.`);
+    const what = per ? `${ROLE_LABEL[rk]} של שכבת ${grade}` : ROLE_LABEL[rk];
+    this.toast(`${to} עכשיו ${what}${from ? ` במקום ${from}` : ''}. בגרסה האמיתית ${u.first} מקבל/ת הודעה עם קישור למערכת.`);
   }
   /**
    * Adds a teacher who isn't in the system yet, and assigns her where she was needed (if added from a class).
    * Returns an error to show, or null.
    */
-  addUser(f: { first: string; last: string; tz: string; phone: string; roles: RoleKey[]; male: boolean }, slot?: { cls: string; hat: HatKey }): string | null {
+  addUser(f: { first: string; last: string; tz: string; phone: string; roles: RoleKey[]; male: boolean; grades?: string[] }, slot?: { cls: string; hat: HatKey }): string | null {
     if (!this.addsStaff) return 'רק רכזת ההכלה יכולה להוסיף מורים למערכת.';
     const first = f.first.trim(), last = f.last.trim();
     const name = `${first} ${last}`;
@@ -997,14 +1021,18 @@ export class Store {
     if (!validId(tz)) return 'מספר תעודת הזהות לא תקין. בדקו שהקלדתם את כל 9 הספרות, כולל ספרת הביקורת.';
     const tz9 = tz.padStart(9, '0');
     if (this.userByTz(tz9)) return `תעודת הזהות הזו כבר רשומה במערכת, על שם ${this.userByTz(tz9)!.name}.`;
-    if (!/^05\d{8}$/.test(phone)) return 'מספר הטלפון הנייד לא תקין: 10 ספרות שמתחילות ב-05. אליו נשלח קוד הכניסה.';
+    if (!/^05\d{8}$/.test(phone)) return `מספר הטלפון הנייד לא תקין: 10 ספרות שמתחילות ב-05.${SERVER ? '' : ' אליו נשלח קוד הכניסה.'}`;
     if (!f.roles.length) return 'בחרו לפחות תפקיד אחד.';
+    const per = f.roles.filter((r) => PER_GRADE.includes(r));
+    const gs = GRADE_ORDER.filter((g) => f.grades?.includes(g));
+    if (per.length && !gs.length) return `בחרו את השכבה של ${per.map((r) => ROLE_LABEL[r]).join(' ושל ')}.`;
     // added to a class's place: she also has the role of that place (a homeroom teacher, an integration teacher)
     const slotRole = slot && HATS[slot.hat].role;
     const roles = slotRole && !f.roles.includes(slotRole) ? [...f.roles.filter((r) => r !== 'morah'), slotRole] : f.roles;
     this.update((d) => {
       const u: User = { tz: tz9, name, first, role: 'morah', phone: phone.slice(-4), ...(f.male && { male: true }), addedBy: this.me.name, addedOn: todayISO() };
       setRoles(u, roles);
+      if (per.length) u.grades = Object.fromEntries(per.map((r) => [r, gs]));
       d.users.push(u);
       if (slot) {
         d.assign = d.assign.filter((a) => !(a.cls === slot.cls && a.hat === slot.hat));
@@ -1073,6 +1101,7 @@ export class Store {
     const moving = STUDENTS.filter((st) => st.cls && gradeOf(st.cls) !== 'ט׳');
     const zClasses = sc.classes.filter((c) => gradeOf(c) === 'ז׳');
     const holderName = (rk: RoleKey) => this.holder(rk)?.name ?? '';
+    const gradeHolder = (rk: RoleKey, g: string) => this.gradeHolders(rk, g).map((u) => u.name).join(', ');
     let archived = 0;
     this.update((d) => {
       // this year, in everyone's history
@@ -1088,7 +1117,7 @@ export class Store {
         const recs = (r.form.tzabamT.recs ?? '').split('|').filter(Boolean);
         return {
           key: `g${st.i}-${sc.year}`, first: st.first, last: st.last, id: st.id, birth: st.birth, city: st.city,
-          years: past[st.i] ?? [], grad: year, counsellor: holderName('yoetzet'), matal: holderName('matal'),
+          years: past[st.i] ?? [], grad: year, counsellor: gradeHolder('yoetzet', 'ט׳'), matal: holderName('matal'),
           weak: a.weak.map((x) => x.d), strong: a.strong.map((x) => x.d), ...(diag && { diagnosis: diag }),
           interventions: r.lists.interventions.length, decision: recs[0] ?? 'לא נרשמה החלטה', next: 'לא נרשם',
           files: r.lists.files.length, closed,
@@ -1107,13 +1136,18 @@ export class Store {
       });
       // teachers go up with their classes; the ז׳ classes start the year with nobody
       d.assign = d.assign.filter((a) => gradeOf(a.cls) !== 'ט׳').map((a) => ({ ...a, cls: classUp(a.cls) }));
+      // the grade coordinators and the counsellors go up with their grade; whoever had ט׳ starts again with the new ז׳
+      const up = (g: string) => GRADE_ORDER[(GRADE_ORDER.indexOf(g) + 1) % GRADE_ORDER.length];
+      d.users.forEach((u) => PER_GRADE.forEach((rk) => {
+        if (hasRole(u, rk)) u.grades = { ...u.grades, [rk]: GRADE_ORDER.filter((g) => gradesOf(u, rk).map(up).includes(g)) };
+      }));
       d.school = { year: sc.year + 1, shift: sc.shift + 1, classes: [...zClasses, ...sc.classes.map(classUp).filter(Boolean)] };
       applySchool(d.school);
       this.fixRoles(d);
       d.rolled = { on: auto ? `${sc.year + 1}-07-01` : todayISO(), year: yearLabel(sc.year + 1), auto };
     });
     if (this.ui.user && !auto) this.go(this.ui.view === 'staff' ? 'staff' : 'home', { unit: null, cls: null, q: '' });
-    this.toast(`שנת ${yearLabel(this.school.year)} התחילה: ${archived ? `${tikim(archived)} של תלמידי ט׳ נסגרו ועברו לארכיון, ` : ''}כל השאר עלו שכבה, והמורים עלו עם הכיתות שלהם. כיתות ז׳ מחכות לשיבוץ מורים.`);
+    this.toast(`שנת ${yearLabel(this.school.year)} התחילה: ${archived ? `${tikim(archived)} של תלמידי ט׳ נסגרו ועברו לארכיון, ` : ''}כל השאר עלו שכבה, והמורים עלו עם הכיתות שלהם (רכזות השכבה והיועצות עם השכבה שלהן). כיתות ז׳ מחכות לשיבוץ מורים.`);
   }
 
   /* ---- demo ---- */

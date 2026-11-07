@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { PERIOD, SECTIONS } from '../config/tik';
-import { ALL_CLASSES, CLASSES, FOLLOWED_GRADE, GRADE_STUDENTS, STUDENTS, idsOf } from '../config/demoSchool';
+import { ALL_CLASSES, STUDENTS, idsOf } from '../config/demoSchool';
 import { lowCount, studentProgress } from '../lib/logic';
 import { byName, fmtDate, pctOf } from '../lib/util';
 import { useStore } from '../store';
@@ -16,8 +16,8 @@ export function Dashboard() {
   const coord = !s.fills;
   // the inclusion coordinator works with every grade in the school; the counsellor and the grade coordinator with theirs
   const wide = s.is('hachala');
-  const scope = wide ? [...ALL_CLASSES] : [...CLASSES];
-  const pupils = wide ? STUDENTS.filter((st) => scope.includes(st.cls)) : GRADE_STUDENTS;
+  const scope = wide ? [...ALL_CLASSES] : s.myGradeClasses();
+  const pupils = STUDENTS.filter((st) => scope.includes(st.cls));
   // only students on the Semel list have a file; every teacher with pages in it counts
   const classes = scope.map((c) => {
     const ids = s.listed(idsOf((x) => x.cls === c));
@@ -37,7 +37,7 @@ export function Dashboard() {
   return (
     <div className="stack" style={{ gap: '1.5rem' }}>
       <div className="stack" style={{ gap: '.4rem' }}>
-        <h1>{wide ? 'תמונת מצב: כל בית הספר' : `תמונת מצב: שכבת ${FOLLOWED_GRADE}`}</h1>
+        <h1>{wide ? 'תמונת מצב: כל בית הספר' : `תמונת מצב: ${s.myGradesLabel()}`}</h1>
         <p className="muted">
           <span className="num">{s.listed(pupils.map((x) => x.i)).length}</span> תיקי סמ״ל מתוך {pupils.length} תלמידים {scope.length === 1 ? 'בכיתה אחת' : `ב-${scope.length} כיתות`}.{' '}
           {coord
@@ -65,7 +65,7 @@ export function Dashboard() {
         ))}
       </div>
       )}
-      {!coord && (wide ? <MyAttentionList scope={scope} /> : <AttentionList />)}
+      {!coord && (wide ? <MyAttentionList scope={scope} /> : <AttentionList scope={scope} />)}
       {s.followsStaff && <StaffProgress scope={scope} />}
     </div>
   );
@@ -169,9 +169,9 @@ function MyAttentionList({ scope }: { scope: string[] }) {
 }
 
 /** Counsellor: students with many low ratings or an alert from a sensitive statement. */
-function AttentionList() {
+function AttentionList({ scope }: { scope: string[] }) {
   const s = useStore();
-  const attnAll = GRADE_STUDENTS
+  const attnAll = STUDENTS.filter((st) => scope.includes(st.cls))
     .filter((st) => s.inSemel(st.i))
     .map((st) => ({ st, r: s.rec(st.i), l: lowCount(s.rec(st.i)) }))
     .filter((x) => x.l.n >= 3 || x.r.alerts.length)

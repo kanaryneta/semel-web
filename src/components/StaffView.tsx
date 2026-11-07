@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
-  ALL_CLASSES, CLASSES, CLASS_HATS, GRADE_ROLES, HATS, NEW_ROLES, ROLE_LABEL, ROLE_ORDER, STUDENTS, gradeOf, hasRole, idsOf, rolesOf, studentsIn, type HatKey,
+  ALL_CLASSES, CLASS_HATS, GRADE_ROLES, HATS, NEW_ROLES, PER_GRADE, ROLE_LABEL, ROLE_ORDER, SCHOOL_ROLES, STUDENTS, allGrades, gradeOf, gradesLabel, gradesOf, hasRole, idsOf,
+  rolesOf, studentsIn, type HatKey,
 } from '../config/demoSchool';
 import { yearLabel } from '../config/archive';
 import { SERVER } from '../lib/remote';
@@ -23,7 +24,7 @@ type Adding = { slot?: Slot; typed?: string };
 export function StaffView() {
   const s = useStore();
   // the inclusion coordinator works with the whole middle school; the grade coordinator with her grade
-  const classes = s.addsStaff ? ALL_CLASSES : CLASSES;
+  const classes = s.addsStaff ? ALL_CLASSES : s.myGradeClasses();
   const grades = [...new Set(classes.map(gradeOf))].sort((x, y) => x.localeCompare(y, 'he'));
   const [grade, setGrade] = useState<string | null>(grades.length === 1 ? grades[0] : null);
   const [pool, setPool] = useState(false);
@@ -34,6 +35,8 @@ export function StaffView() {
   /** the teacher whose password is being reset (to a temporary one) */
   const [resetFor, setResetFor] = useState<User | null>(null);
   const gapsIn = (c: string) => CLASS_HATS.filter((h) => !s.assigned(c, h)).length;
+  // the grade's own coordinator and counsellor count as places too
+  const teamGaps = (g: string) => PER_GRADE.filter((rk) => !s.gradeHolders(rk, g).length).length;
   const onNew = (slot: Slot, typed: string) => setAdding({ slot, typed });
 
   return (
@@ -65,7 +68,7 @@ export function StaffView() {
       <div className="grade-tabs" role="group" aria-label="בחירת שכבה">
         {grades.map((g) => {
           const cs = classes.filter((c) => gradeOf(c) === g);
-          const gaps = cs.reduce((n, c) => n + gapsIn(c), 0);
+          const gaps = cs.reduce((n, c) => n + gapsIn(c), teamGaps(g));
           return (
             <button key={g} className="card grade-tab" aria-pressed={grade === g} onClick={() => setGrade(grade === g ? null : g)}>
               <b>שיבוץ שכבת {g}</b>
@@ -78,13 +81,14 @@ export function StaffView() {
 
       {grade ? (
         <section className="stack" aria-label={`שיבוץ שכבת ${grade}`}>
+          <GradeTeam grade={grade} />
           <div className="units">
             {classes.filter((c) => gradeOf(c) === grade).map((c) => <ClassCard key={c} cls={c} onNew={onNew} />)}
           </div>
         </section>
       ) : <p className="muted">בחרו שכבה כדי לראות את הכיתות שלה ולשבץ בהן מורים.</p>}
 
-      <GradeRoles />
+      <SchoolRoles />
 
       {s.addsStaff && <YearEnd />}
 
@@ -116,6 +120,7 @@ function YearEnd() {
         <li><b>תלמידי ט׳</b> מסיימים: התיקים שלהם נסגרים ועוברים לארכיון, לקריאה בלבד.</li>
         <li><b>כל שאר התלמידים</b> עולים שכבה באותו מספר כיתה (ז׳3 ← ח׳3, ח׳1 ← ט׳1), עם התיק שלהם. הדירוגים של השנה נשמרים כ״השנה הקודמת״, ומתחילים שנה חדשה.</li>
         <li><b>המורים עולים עם הכיתות:</b> מי שמשובץ/ת בשכבת ז׳ עובר/ת לח׳, ומי שבח׳ עובר/ת לט׳. השיבוצים של ט׳ מתפנים.</li>
+        <li><b>רכזות השכבה והיועצות עולות עם השכבה שלהן.</b> מי שליוותה את ט׳ מקבלת את שכבת ז׳ החדשה.</li>
         <li><b>כיתות ז׳ מתרוקנות</b> ומחכות לשיבוץ מחדש של כל המורים.</li>
       </ul>
       {rolled && <p className="small">מעבר השנה האחרון: {fmtDate(rolled.on)}, לשנת {rolled.year}{rolled.auto ? ' (אוטומטית)' : ' (מכפתור ההדגמה)'}.</p>}
@@ -137,34 +142,75 @@ function YearEnd() {
   );
 }
 
-/** The people who cover the whole grade (there can be more than one, e.g. two counsellors). Only the inclusion coordinator hands these over. */
-function GradeRoles() {
-  const s = useStore();
-  // anyone who doesn't have this role yet (a teacher keeps her classes, with the grade-wide role on top)
-  const candidates = (rk: RoleKey): PickOpt[] => s.data.users.filter((u) => !hasRole(u, rk, 'hachala')).sort(byRole)
+/** Who to hand a role to: anyone who doesn't have it yet (a teacher keeps her classes, with the role on top). */
+function roleCandidates(s: ReturnType<typeof useStore>, has: (u: User) => boolean): PickOpt[] {
+  return s.data.users.filter((u) => !hasRole(u, 'hachala') && !has(u)).sort(byRole)
     .map((u) => ({ name: u.name, sub: s.titleOf(u), group: 'להעביר את התפקיד ל:' }));
+}
+
+/** One role's row(s): who has it (there can be more than one, e.g. two counsellors), and for the inclusion coordinator a picker to hand it over. */
+function RoleRows({ rk, holders, label, opts, onPick }: { rk: RoleKey; holders: User[]; label: string; opts: PickOpt[]; onPick: (from: string | null, to: string) => void }) {
+  const s = useStore();
+  return <>{(holders.length ? holders : [null]).map((h, k) => {
+    const self = h?.tz === s.me.tz;
+    return (
+      <div className="slot" key={`${rk}-${h?.tz ?? 'none'}`}>
+        <span className="slot-l">{k === 0 && <b>{ROLE_LABEL[rk]}</b>}</span>
+        {s.addsStaff && !self ? (
+          <TeacherPicker label={`${label}${h ? `: ${h.name}` : ''}`} value={h?.name ?? ''} empty={h ? undefined : NONE} gap={!h}
+            opts={opts} onPick={(name) => name && onPick(h?.name ?? null, name)} />
+        ) : <span>{h?.name ?? <span className="chip bad">{NONE}</span>}{self && <span className="small muted"> (את/ה)</span>}</span>}
+      </div>
+    );
+  })}</>;
+}
+
+/** The grade's own coordinator and counsellor, at the top of the grade. Only the inclusion coordinator hands these over. */
+function GradeTeam({ grade }: { grade: string }) {
+  const s = useStore();
   return (
     <div className="card stack" style={{ gap: '.75rem' }}>
       <div className="stack" style={{ gap: '.1rem' }}>
-        <h2>תפקידים בכל השכבה</h2>
-        <p className="small muted">רואים את כל הכיתות. {s.addsStaff ? 'כשמחליפים, מי שהיה/הייתה בתפקיד נשאר/ת בצוות כמורה. יועצת או מת״לית נוספת: ״הוספת מורה חדש/ה״ למעלה.' : 'רק רכזת ההכלה מחליפה אותם.'}</p>
+        <h3>צוות שכבת {grade}</h3>
+        <p className="small muted">
+          לכל שכבה רכזת ויועצת משלה. הן רואות את כל הכיתות של שכבת {grade}, ועולות איתה כל שנה.{' '}
+          {s.addsStaff ? 'כשמחליפים, מי שהיה/הייתה בתפקיד נשאר/ת בצוות כמורה (ובשכבות האחרות שלו/ה, אם יש).' : 'רק רכזת ההכלה מחליפה אותן.'}
+        </p>
       </div>
       <div className="slots">
-        {GRADE_ROLES.flatMap((rk) => {
-          const hs = s.holders(rk);
-          return (hs.length ? hs : [null]).map((h, k) => {
-            const self = h?.tz === s.me.tz;
-            return (
-              <div className="slot" key={`${rk}-${h?.tz ?? 'none'}`}>
-                <span className="slot-l">{k === 0 && <b>{ROLE_LABEL[rk]}</b>}</span>
-                {s.addsStaff && !self ? (
-                  <TeacherPicker label={`${ROLE_LABEL[rk]}${h ? `: ${h.name}` : ''}`} value={h?.name ?? ''} empty={h ? undefined : 'לא שובץ/ה'} gap={!h}
-                    opts={candidates(rk)} onPick={(name) => name && s.setGradeRole(rk, h?.name ?? null, name)} />
-                ) : <span>{h?.name ?? '—'}{self && <span className="small muted"> (את/ה)</span>}</span>}
-              </div>
-            );
-          });
+        {PER_GRADE.map((rk) => {
+          const hs = s.gradeHolders(rk, grade);
+          return (
+            <RoleRows key={rk} rk={rk} holders={hs} label={`${ROLE_LABEL[rk]} שכבת ${grade}`}
+              opts={roleCandidates(s, (u) => gradesOf(u, rk).includes(grade))} onPick={(from, to) => s.setGradeRole(rk, from, to, grade)} />
+          );
         })}
+        {s.addsStaff && s.gradeHolders('yoetzet', grade).length > 0 && (
+          <div className="slot">
+            <span className="slot-l" />
+            <TeacherPicker label={`יועצת נוספת לשכבת ${grade}`} value="" empty="+ יועצת נוספת" opts={roleCandidates(s, (u) => gradesOf(u, 'yoetzet').includes(grade))}
+              onPick={(name) => name && s.setGradeRole('yoetzet', null, name, grade)} />
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** The roles for the whole school: the inclusion coordinator and the learning-disabilities coordinator. */
+function SchoolRoles() {
+  const s = useStore();
+  return (
+    <div className="card stack" style={{ gap: '.75rem' }}>
+      <div className="stack" style={{ gap: '.1rem' }}>
+        <h2>תפקידים בכל בית הספר</h2>
+        <p className="small muted">רואים את כל הכיתות בכל השכבות. רכזת השכבה והיועצת של כל שכבה נמצאות בשיבוץ של השכבה, למעלה. {s.addsStaff ? 'כשמחליפים, מי שהיה/הייתה בתפקיד נשאר/ת בצוות כמורה. מת״לית נוספת: ״הוספת מורה חדש/ה״ למעלה.' : 'רק רכזת ההכלה מחליפה אותם.'}</p>
+      </div>
+      <div className="slots">
+        {SCHOOL_ROLES.map((rk) => (
+          <RoleRows key={rk} rk={rk} holders={s.holders(rk)} label={ROLE_LABEL[rk]} opts={roleCandidates(s, (u) => hasRole(u, rk))}
+            onPick={(from, to) => s.setGradeRole(rk, from, to)} />
+        ))}
       </div>
     </div>
   );
@@ -250,12 +296,14 @@ function Pool({ onSwap, onClose }: { onSwap: (from: string) => void; onClose: ()
             {users.map((u) => {
               const n = s.assignsOf(u.name).length;
               const grade = hasRole(u, ...GRADE_ROLES);
+              const perGrades = allGrades().filter((g) => PER_GRADE.some((rk) => gradesOf(u, rk).includes(g)));
+              const where = hasRole(u, ...SCHOOL_ROLES) ? 'כל בית הספר' : perGrades.length ? `כל ${gradesLabel(perGrades)}` : null;
               const canSwap = !hasRole(u, 'hachala') && (n > 0 || (grade && s.addsStaff)) && (!grade || s.addsStaff);
               return (
                 <tr key={u.tz}>
                   <td className="c-name"><b>{u.name}</b>{u.addedBy && <div className="small muted">נוסף/ה ע״י {u.addedBy}</div>}</td>
                   <td className="small">{s.titleOf(u)}</td>
-                  <td className="num" data-label="שיבוצים">{grade ? 'כל השכבה' : n || <span className="muted">אין עדיין</span>}</td>
+                  <td className="num" data-label="שיבוצים">{where ?? (n || <span className="muted">אין עדיין</span>)}</td>
                   <td className="c-act">{canSwap && <button className="btn sm quiet" onClick={() => onSwap(u.name)}>החלפה במורה אחר/ת</button>}</td>
                 </tr>
               );
@@ -300,7 +348,7 @@ function NewTeacher({ slot, typed, onClose, onAdded }: { slot?: Slot; typed?: st
   const H = slot && HATS[slot.hat];
   // "דנה לוי" typed in the search: first name and the rest
   const [first, ...last] = (typed ?? '').split(/\s+/);
-  const [f, setF] = useState({ first: first ?? '', last: last.join(' '), tz: '', phone: '', roles: [H?.role ?? 'morah'] as RoleKey[], male: false });
+  const [f, setF] = useState({ first: first ?? '', last: last.join(' '), tz: '', phone: '', roles: [H?.role ?? 'morah'] as RoleKey[], male: false, grades: [] as string[] });
   const toggle = (rk: RoleKey) => set({ roles: f.roles.includes(rk) ? f.roles.filter((r) => r !== rk) : [...f.roles, rk] });
   const [err, setErr] = useState('');
   const was = slot && s.assigned(slot.cls, slot.hat);
@@ -342,6 +390,20 @@ function NewTeacher({ slot, typed, onClose, onAdded }: { slot?: Slot; typed?: st
           </div>
           {slot?.hat === 'homeroom' && <span className="small muted">מי שמשובץ/ת כמחנך/ת מקבל/ת את תפקיד המחנך/ת</span>}
         </fieldset>
+        {f.roles.some((r) => PER_GRADE.includes(r)) && (
+          <fieldset className="field role-picks">
+            <legend className="lbl">באיזו שכבה? ({f.roles.filter((r) => PER_GRADE.includes(r)).map((r) => ROLE_LABEL[r]).join(', ')})</legend>
+            <span className="small muted">אפשר לסמן יותר משכבה אחת</span>
+            <div className="role-grid">
+              {allGrades().map((g) => (
+                <label key={g} className={`role-pick${f.grades.includes(g) ? ' on' : ''}`}>
+                  <input type="checkbox" checked={f.grades.includes(g)} onChange={() => set({ grades: f.grades.includes(g) ? f.grades.filter((x) => x !== g) : [...f.grades, g] })} />
+                  שכבת {g}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
         <div className="field">
           <span className="lbl" id="nt-g">לשון פנייה</span>
           <div className="tabs" role="group" aria-labelledby="nt-g">

@@ -9,7 +9,7 @@
  * - Changing: a change to a page she doesn't fill, a student who isn't hers, the staff or the school year is refused.
  */
 import { Store, type Persisted, type StaffMsg } from '../src/store';
-import { ALL_CLASSES, BASE_SCHOOL, CLASSES, ROLES, STUDENTS, applySchool, type School } from '../src/config/demoSchool';
+import { ALL_CLASSES, BASE_SCHOOL, ROLES, STUDENTS, applySchool, type School } from '../src/config/demoSchool';
 import { DOMAIN_ORDER, SECTIONS } from '../src/config/tik';
 import type { ArchivedFile } from '../src/config/archive';
 import { emptyRec } from '../src/lib/logic';
@@ -60,7 +60,7 @@ export class Access {
     this.mine = new Set(s.units().flatMap((u) => u.ids));
     // and the ones she follows: her classes (the class view) and, for the coordinators and the counsellor, the grade (the dashboard)
     const classes = new Set(s.viewClasses());
-    if (ROLES[s.roleKey].dashboard) (s.is('hachala') ? ALL_CLASSES : CLASSES).forEach((c) => classes.add(c));
+    if (ROLES[s.roleKey].dashboard) (s.is('hachala') ? ALL_CLASSES : s.myGradeClasses()).forEach((c) => classes.add(c));
     this.seen = new Set(
       STUDENTS.filter((st) => {
         const listed = s.inSemel(st.i) || !!s.removedOf(st.i);

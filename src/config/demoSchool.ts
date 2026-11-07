@@ -40,12 +40,12 @@ export const ROLES: Record<RoleKey, Role> = {
     sections: ['tests', 'makav', 'listen', 'oral', 'reading', 'writing', 'interventions', 'discussions', 'files', 'midH', 'tzabamT'],
   },
   yoetzet: {
-    name: 'שרה מזרחי', first: 'שרה', title: 'יועצת שכבת ח׳', short: 'יועצת', id: makeId('05567812'), phone: '3302',
+    name: 'שרה מזרחי', first: 'שרה', title: 'יועצת', short: 'יועצת', id: makeId('05567812'), phone: '3302',
     sections: ['development', 'diagnoses', 'emotional', 'interventions', 'discussions'], dashboard: true,
   },
   // fills nothing and changes nothing: reads every file of her grade, follows its progress, prepares the pedagogical meetings
   rakezet: {
-    name: 'אורנה גל', first: 'אורנה', title: 'רכזת שכבת ח׳', short: 'רכזת', id: makeId('03345672'), phone: '5604',
+    name: 'אורנה גל', first: 'אורנה', title: 'רכזת שכבה', short: 'רכזת', id: makeId('03345672'), phone: '5604',
     sections: [], dashboard: true,
   },
   // can do everything: every page of every file (מבדקי עמי״ת too), the Semel list, assigning teachers, adding new ones
@@ -65,8 +65,12 @@ export const SHORT_M: Partial<Record<RoleKey, string>> = {
 };
 /** The roles in the order they are listed (sign-in, the staff pool). */
 export const ROLE_ORDER: RoleKey[] = ['hachala', 'rakezet', 'yoetzet', 'matal', 'psych', 'mechanech', 'english', 'morah', 'shiluv', 'sal'];
-/** One person each, for the whole grade: changed in "תפקידים בשכבה", not per class. */
+/** Roles that aren't assigned per class: handed over in "תפקידים", not in a class card. */
 export const GRADE_ROLES: RoleKey[] = ['hachala', 'rakezet', 'yoetzet', 'matal'];
+/** Of those, the ones each grade has its own of: a grade coordinator and a counsellor for ז׳, for ח׳, for ט׳. */
+export const PER_GRADE: RoleKey[] = ['rakezet', 'yoetzet'];
+/** The ones for the whole school: the inclusion coordinator, the learning-disabilities coordinator. */
+export const SCHOOL_ROLES: RoleKey[] = GRADE_ROLES.filter((r) => !PER_GRADE.includes(r));
 /** What a new teacher can be added as: every role (a second counsellor joins the first one). */
 export const NEW_ROLES: RoleKey[] = ['mechanech', 'morah', 'english', 'shiluv', 'sal', 'psych', 'yoetzet', 'matal', 'rakezet', 'hachala'];
 /** The role's name in the staff pool and the "new teacher" form. */
@@ -251,7 +255,7 @@ export interface Assignment { cls: string; hat: HatKey; who: string }
 const person = (name: string, role: RoleKey, id8: string, phone: string, more: Partial<User> = {}): User =>
   ({ tz: makeId(id8), name, first: name.split(' ')[0], role, phone, ...more });
 export const SEED_USERS: User[] = [
-  ...ROLE_ORDER.filter((rk) => rk !== 'morah').map((rk): User => ({ tz: ROLES[rk].id, name: ROLES[rk].name, first: ROLES[rk].first, role: rk, phone: ROLES[rk].phone, demo: true })),
+  ...ROLE_ORDER.filter((rk) => rk !== 'morah').map((rk): User => ({ tz: ROLES[rk].id, name: ROLES[rk].name, first: ROLES[rk].first, role: rk, phone: ROLES[rk].phone, demo: true, ...(PER_GRADE.includes(rk) && { grades: { [rk]: [FOLLOWED_GRADE] } }) })),
   // homeroom teacher of ח׳1 (she also teaches history; history isn't assigned in the system)
   person('יעל שושן', 'mechanech', '30125847', '5512', { demo: true }),
   person('אורי בן דוד', 'mechanech', '03984512', '6120', { male: true }),
@@ -282,7 +286,20 @@ export const SEED_ASSIGN: Assignment[] = [
 export const assignedIn = (assign: Assignment[], cls: string, hat: HatKey) => assign.find((a) => a.cls === cls && a.hat === hat)?.who ?? '';
 
 /** The classes a grade-wide role works in (the others get their classes from the assignments). */
-const ROLE_CLASSES: Partial<Record<RoleKey, string[]>> = { hachala: ALL_CLASSES, psych: ALL_CLASSES, matal: ALL_CLASSES, yoetzet: CLASSES, rakezet: CLASSES };
+const ROLE_CLASSES: Partial<Record<RoleKey, string[]>> = { hachala: ALL_CLASSES, psych: ALL_CLASSES, matal: ALL_CLASSES };
+/** The grades there are this year, in order (ז׳, ח׳, ט׳). */
+export const allGrades = () => GRADE_ORDER.filter((g) => ALL_CLASSES.some((c) => gradeOf(c) === g));
+/**
+ * The grades she covers in a per-grade role (none if she doesn't have it).
+ * People saved before each grade had its own kept the grade the demo follows.
+ */
+export const gradesOf = (u: User | undefined, rk: RoleKey): string[] =>
+  !u || !hasRole(u, rk) ? [] : !PER_GRADE.includes(rk) ? allGrades() : (u.grades?.[rk] ?? [FOLLOWED_GRADE]);
+/** The classes she works in through a role that covers whole classes (a per-grade one: the classes of her grades). */
+export const roleClasses = (u: User, rk: RoleKey): string[] =>
+  PER_GRADE.includes(rk) ? ALL_CLASSES.filter((c) => gradesOf(u, rk).includes(gradeOf(c))) : (hasRole(u, rk) && ROLE_CLASSES[rk]) || [];
+/** "שכבת ח׳", "שכבות ז׳ וח׳" */
+export const gradesLabel = (gs: string[]) => (!gs.length ? 'עוד בלי שכבה' : gs.length === 1 ? `שכבת ${gs[0]}` : `שכבות ${gs.slice(0, -1).join(', ')} ו${gs[gs.length - 1]}`);
 export const HOME_SUB = 'כיתת החינוך שלך';
 
 /**
@@ -297,7 +314,7 @@ export function unitsFor(u: User, assign: Assignment[]): Unit[] {
   const rest: Unit[] = [];
   ALL_CLASSES.forEach((c) => {
     // the roles that cover this class whole (a grade-wide role), and the pages they fill in it
-    const wideRoles = rks.filter((r) => ROLE_CLASSES[r]?.includes(c));
+    const wideRoles = rks.filter((r) => roleClasses(u, r).includes(c));
     const wide = wideRoles.length > 0;
     const hats = mine.filter((a) => a.cls === c && !HATS[a.hat].group).map((a) => a.hat).sort(byHat);
     if (!wide && !hats.length) return;
@@ -334,7 +351,11 @@ export function titleOf(u: User, assign: Assignment[]): string {
   const rks = rolesOf(u);
   const roleTitle = (r: RoleKey) => (u.male && SHORT_M[r]) || ROLES[r].title;
   // the grade-wide roles by name, first; the others from what she is assigned
-  const named = rks.filter((r) => GRADE_ROLES.includes(r)).map((r) => ROLES[r].title);
+  const named = rks.filter((r) => GRADE_ROLES.includes(r)).map((r) => {
+    if (!PER_GRADE.includes(r)) return ROLES[r].title;
+    const gs = gradesOf(u, r);
+    return `${(u.male && SHORT_M[r]) || ROLES[r].short} ${gs.length ? gradesLabel(gs) : '· עוד בלי שכבה'}`;
+  });
   const mine = assign.filter((a) => a.who === u.name).sort((x, y) => byHat(x.hat, y.hat) || x.cls.localeCompare(y.cls));
   const homes = mine.filter((a) => a.hat === 'homeroom').map((a) => a.cls);
   const parts = [...new Set(mine.filter((a) => a.hat !== 'homeroom').map((a) => hatAs(a.hat, u.male)))];

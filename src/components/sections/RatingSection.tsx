@@ -62,7 +62,7 @@ export function RatingSection({ sid, d }: { sid: number; d: DomainKey }) {
       {alertOn && (
         <div className="note alert" role="alert">
           <b>סימנת דירוג בהיגד רגיש.</b>
-          <p>בגרסה האמיתית נשלחת מיד התראה ליועצת השכבה ({s.holder('yoetzet')?.name}), לפי נוהל בית הספר. ההתראה לא מחליפה פנייה ישירה אליה.</p>
+          <p>בגרסה האמיתית נשלחת מיד התראה ליועצת השכבה{s.counsellorOf(sid) && ` (${s.counsellorOf(sid)})`}, לפי נוהל בית הספר. ההתראה לא מחליפה פנייה ישירה אליה.</p>
         </div>
       )}
       <div className="items">

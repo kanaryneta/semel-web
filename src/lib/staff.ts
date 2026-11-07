@@ -1,4 +1,4 @@
-import { CLASSES, CLASS_HATS, HATS, ROLES, STUDENTS, hasRole, hatAs, idsOf, studentsIn } from '../config/demoSchool';
+import { CLASS_HATS, HATS, ROLES, STUDENTS, hasRole, hatAs, idsOf, roleClasses, studentsIn } from '../config/demoSchool';
 import { studentProgress } from './logic';
 import type { store } from '../store';
 import type { RoleKey, SectionKey } from '../types';
@@ -27,7 +27,7 @@ export function staffRows(s: typeof store, scope: string[]) {
   });
   // the learning-disabilities coordinator fills in every class, the counsellor in her grade
   s.data.users.forEach((u) => (['matal', 'yoetzet'] as RoleKey[]).filter((r) => hasRole(u, r)).forEach((r) => {
-    const cls = r === 'yoetzet' ? scope.filter((c) => CLASSES.includes(c)) : scope;
+    const cls = scope.filter((c) => roleClasses(u, r).includes(c));
     people.push({ key: `${u.tz}-${r}`, name: u.name, title: s.titleOf(u), rk: r, ids: s.listed(idsOf((x) => cls.includes(x.cls))), secs: ROLES[r].sections });
   }));
   const missing: string[] = [
