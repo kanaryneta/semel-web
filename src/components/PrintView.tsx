@@ -7,6 +7,8 @@ import { filled, fmtDate } from '../lib/util';
 import { useStore } from '../store';
 import { Crumbs } from './common';
 import { ByLine } from './sections/RatingSection';
+import { useRef } from 'react';
+import { downloadWord, printSheet } from '../lib/exportSheet';
 
 /** A field's value as text for the printed file. */
 function shown(f: FieldDef, v: FormValues, st: Student): string {
@@ -49,6 +51,8 @@ export function PrintView() {
   const onFirstYear = !per.prev;
   const all = inFileOrder(Object.keys(SECTIONS) as SectionKey[]).filter((x) => appliesTo(x, st.cls));
   const hidden = all.filter((x) => !s.seesPage(sid, x));
+  const sheet = useRef<HTMLElement>(null);
+  const fileName = `תיק סמל - ${st.first} ${st.last} - ${st.cls}`;
 
   const domainTable = (d: DomainKey) => {
     const D = DOMAINS[d];
@@ -142,9 +146,14 @@ export function PrintView() {
         : <Crumbs last={`${st.first} ${st.last} · התיק המלא`} />}
       <div className="note info">
         <b>כך ייראה התיק בפורמט של משרד החינוך.</b>
-        <p>בגרסה האמיתית יש כאן כפתור להורדת קובץ Word או PDF. חלקים שאין לך הרשאה לראות מוסתרים גם כאן.</p>
+        <p>אפשר לשמור אותו כקובץ Word או PDF. חלקים שאין לך הרשאה לראות מוסתרים גם בקובץ.</p>
+        <div className="row">
+          <button className="btn primary" onClick={() => sheet.current && downloadWord(sheet.current, fileName)}>הורדה כקובץ Word</button>
+          <button className="btn" onClick={() => printSheet(fileName)}>שמירה כ־PDF</button>
+        </div>
+        <p className="small muted">ב־PDF ייפתח חלון ההדפסה. בוחרים בו ״שמירה כ־PDF״ במקום מדפסת.</p>
       </div>
-      <article className="sheet">
+      <article className="sheet" ref={sheet}>
         <h2>תיק סמ״ל: סיכום, מעקב, למידה</h2>
         <div className="tbl-wrap">
           <table><tbody>

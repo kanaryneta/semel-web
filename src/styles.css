@@ -835,3 +835,17 @@ select.input{cursor:pointer}
 @media (max-width:900px){.admin-tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem}}
 @media (max-width:560px){.admin-tile{padding:.75rem .5rem}.admin-tile .v{font-size:1.8rem}.admin-tile b{font-size:.88rem}}
 .nowrap{white-space:nowrap}
+
+/* Saving the official file as PDF: only the sheet goes to the page (lib/exportSheet.ts) */
+@media print{
+  html.print-sheet{--bg:#fff;--surface:#fff;--surface-2:#EEF2F3;--ink:#000;--muted:#444;--line:#888;color-scheme:light;padding:0}
+  html.print-sheet body{background:#fff;color:#000}
+  html.print-sheet body :not(:has(.sheet)):not(.sheet):not(.sheet *){display:none!important}
+  html.print-sheet body :has(.sheet){margin:0!important;padding:0!important;border:0!important;box-shadow:none!important;background:#fff!important;max-width:none!important;width:auto!important;display:block!important;gap:0!important}
+  html.print-sheet .sheet{border:0;box-shadow:none;padding:0;gap:1rem}
+  html.print-sheet .sheet .tbl-wrap{overflow:visible}
+  html.print-sheet .sheet table{min-width:0;font-size:9.5pt}
+  html.print-sheet .sheet tr,html.print-sheet .sheet h3{break-inside:avoid}
+  html.print-sheet .sheet h3{break-after:avoid}
+  @page{size:A4;margin:1.5cm}
+}
