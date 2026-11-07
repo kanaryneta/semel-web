@@ -159,7 +159,8 @@ export interface ListDef {
   /** a new entry starts with today's date in this key */
   dateKey?: string;
   /** what the file asks to have among the entries (e.g. two tests with the teacher's comments) */
-  need?: { l: string; ok: (vs: FormValues[]) => boolean }[];
+  /** without `ok` it is only a reminder, with no tick */
+  need?: { l: string; ok?: (vs: FormValues[]) => boolean }[];
 }
 
 export interface ByEntry {

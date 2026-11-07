@@ -348,7 +348,6 @@ export const FORM: Record<FormSectionKey, FieldDef[]> = {
 const GIVERS_CLASS = ['מחנך/ת', 'מורה מקצועי/ת', 'אחר'];
 const GIVERS = ['מת״לית', 'מורת שילוב', 'מחנך/ת', 'יועץ/ת', 'מורה פרטנית', 'מורה אל״ה', 'פסיכולוג/ית', 'מטפל/ת רגשי/ת', 'קלינאית תקשורת', 'מרפא/ה בעיסוק', 'נציג/ת שח״ר', 'קב״ס', 'גורם חוץ בית ספרי', 'אחר'];
 const IN_CLASS = 'בכיתה';
-const EVIDENCE = ['גיליון ציונים', 'גיליון ציונים, סוף כיתה ו׳', 'מבחן עם הערות המורה', 'תצפית', 'פרוטוקול', 'סיכום שיחה', 'תוצר לימודי', 'אחר'];
 
 export const LISTS: Record<ListSectionKey, ListDef> = {
   diagnoses: {
@@ -405,15 +404,14 @@ export const LISTS: Record<ListSectionKey, ListDef> = {
 
   files: {
     add: 'הוספת קובץ או עדות', dateKey: 'date',
-    title: (v) => [v.kind === 'אחר' ? v.kind_o : v.kind, v.note || (v.file && stem(v.file))].filter(Boolean).join(' · ') || 'קובץ',
+    title: (v) => v.note || (v.file && stem(v.file)) || 'קובץ',
     need: [
-      { l: 'גיליונות ציונים, כולל סוף כיתה ו׳', ok: (vs) => vs.some((v) => v.kind === 'גיליון ציונים, סוף כיתה ו׳') },
-      { l: 'שני מבחנים עם הערות המורה', ok: (vs) => vs.filter((v) => v.kind === 'מבחן עם הערות המורה').length >= 2 },
-      { l: 'תצפית או פרוטוקול', ok: (vs) => vs.some((v) => v.kind === 'תצפית' || v.kind === 'פרוטוקול') },
-      { l: 'סיכום שיחה עם התלמיד/ה או ההורים', ok: (vs) => vs.some((v) => v.kind === 'סיכום שיחה') },
+      { l: 'גיליונות ציונים, כולל סוף כיתה ו׳' },
+      { l: 'שני מבחנים עם הערות המורה' },
+      { l: 'תצפית או פרוטוקול' },
+      { l: 'סיכום שיחה עם התלמיד/ה או ההורים' },
     ],
     fields: [
-      { k: 'kind', l: 'מה זה?', type: 'choice', opts: EVIDENCE, other: true, req: true, wide: true },
       { k: 'file', l: 'הקובץ', type: 'file', req: true, wide: true, hint: 'בטלפון אפשר לסרוק את המבחן או הדף במצלמה' },
       { k: 'date', l: 'תאריך', type: 'date', req: true, half: true },
       { k: 'note', l: 'תיאור קצר', half: true, ph: 'למשל: מבחן בהיסטוריה' },

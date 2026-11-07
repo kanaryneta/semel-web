@@ -345,7 +345,7 @@ class Store {
       if (v) last = this.addEntry(sid, sec, v);
     }
     const n = fs.length;
-    if (last && !this.memOnly) this.toast(n === 1 ? `הקובץ נשמר בתיק של ${STUDENTS[sid].first}. נשאר לבחור מה זה.` : `${n} קבצים נשמרו בתיק של ${STUDENTS[sid].first}. נשאר לבחור לכל אחד מה הוא.`);
+    if (last && !this.memOnly) this.toast(n === 1 ? `הקובץ נשמר בתיק של ${STUDENTS[sid].first}.` : `${n} קבצים נשמרו בתיק של ${STUDENTS[sid].first}.`);
     return last;
   }
   setNone(sid: number, sec: ListSectionKey, on: boolean) { this.update(() => { const r = this.rec(sid); if (on) r.none[sec] = true; else delete r.none[sec]; }); }

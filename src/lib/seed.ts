@@ -78,7 +78,7 @@ export function seed(): StudentRecord[] {
     { id: 'seed-i2', by: ROLES.matal.name, date: '2026-10-12', v: { kind: 'בשיעור, פרטני או קבוצתי', giver: 'מת״לית', start: '2026-10-12', freq: 'שעתיים', area: 'קריאה והבנת הנקרא|כתיבה והבעה בכתב', reason: 'פער בעמי״ת ז׳', goals: 'שיפור דיוק הקריאה והבנת טקסט עיוני', desc: 'קבוצה של 4 תלמידים, טקסטים מדורגים', measure: 'עלייה ברמת הביצוע במבדק חוזר' } },
   );
   recs[3].lists.discussions.push({ id: 'seed-c1', by: 'רונית לוי', date: '2026-10-27', v: { date: '2026-10-27', type: 'ישיבה פדגוגית', who: 'מחנך/ת|מת״לית|יועץ/ת', text: 'הוחלט על קבוצת קריאה אצל המת״לית ומעקב עד המחצית.' } });
-  recs[3].lists.files.push({ id: 'seed-f1', by: ROLES.matal.name, date: '2026-10-08', v: { kind: 'גיליון ציונים, סוף כיתה ו׳', file: 'תעודה-ו.pdf', date: '2026-10-08' } });
+  recs[3].lists.files.push({ id: 'seed-f1', by: ROLES.matal.name, date: '2026-10-08', v: { note: 'גיליון ציונים, סוף כיתה ו׳', file: 'תעודה-ו.pdf', date: '2026-10-08' } });
 
   // the two other classes, filled by their own homeroom teachers
   for (let si = 10; si < STUDENTS.length; si++) {

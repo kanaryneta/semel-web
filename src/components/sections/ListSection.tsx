@@ -14,7 +14,7 @@ const INTRO: Record<ListSectionKey, { title: string; text: string }> = {
   diagnoses: { title: 'להשלמה ע״י יועצ/ת או פסיכולוג/ית.', text: 'הפרק גלוי רק ליועצת, לפסיכולוג/ית ולמחנך/ת. כל אבחון נרשם בנפרד. אם לא ידוע על אבחון, מסמנים זאת והעמוד נסגר.' },
   interventions: { title: 'כל התערבות נרשמת פעם אחת, ובסוף התקופה מוסיפים לה את התוצאות.', text: 'התערבות בכיתה (מחנך/ת, מורה מקצועי) או בשיעור, פרטנית או קבוצתית (מת״לית, יועצת, מורה פרטנית ועוד).' },
   discussions: { title: 'לא חובה.', text: 'ישיבות פדגוגיות, ימי הורים ושיחות עם התלמיד/ה, ההורים והצוות, מעבר לשיחות שבעמוד 5.' },
-  files: { title: 'עדויות שמחזקות את המידע בתיק.', text: 'בטלפון: ״סריקה במצלמה״ פותחת את המצלמה, מצלמים עמוד אחרי עמוד, והכול נשמר כקובץ PDF אחד. במחשב: מעלים קובץ או גוררים אותו לכאן. אחרי השמירה בוחרים מה זה (מבחן, גיליון ציונים…).' },
+  files: { title: 'עדויות שמחזקות את המידע בתיק.', text: 'בטלפון: ״סריקה במצלמה״ פותחת את המצלמה, מצלמים עמוד אחרי עמוד, והכול נשמר כקובץ PDF אחד. במחשב: מעלים קובץ או גוררים אותו לכאן. אפשר להוסיף תיאור קצר בלחיצה על הקובץ.' },
 };
 
 /** A log page: a list of entries, one open at a time, each with its own fields. */
@@ -41,6 +41,7 @@ export function ListSection({ sid, sec }: { sid: number; sec: ListSectionKey }) 
           <span className="tag-group">מה התיק מבקש לצרף</span>
           <ul className="needs">
             {L.need.map((n) => {
+              if (!n.ok) return <li key={n.l}><span aria-hidden="true">•</span>{n.l}</li>;
               const ok = n.ok(es.map((e) => e.v));
               return <li key={n.l} className={ok ? 'ok' : ''}><span aria-hidden="true">{ok ? '✓' : '○'}</span>{n.l}<span className="sr-only">{ok ? ' (צורף)' : ' (חסר)'}</span></li>;
             })}
@@ -93,7 +94,7 @@ export function ListSection({ sid, sec }: { sid: number; sec: ListSectionKey }) 
           <div className="stack" style={{ gap: '.5rem' }}>
             <span className="tag-group">{L.add}</span>
             <AddFile multiple scanName={`סריקה ${st.first} ${st.last} ${fmtDate(new Date())}`}
-              onFiles={async (fs) => { const id = await s.addFiles(sid, sec, fileKey, fs); if (id) setOpen(id); }} />
+              onFiles={(fs) => { s.addFiles(sid, sec, fileKey, fs); }} />
           </div>
         )
         : <div><button className="btn primary add" onClick={() => setOpen(s.addEntry(sid, sec))}>+ {L.add}</button></div>}
