@@ -22,13 +22,26 @@ const LS = 'semel-web-v8';
 /** One line in the bell. */
 export interface Notif {
   id: string;
-  kind: 'alert' | 'added' | 'removed' | 'deadline';
+  kind: 'alert' | 'added' | 'removed' | 'deadline' | 'msg';
   /** ISO date */
   date: string;
   text: string;
   sub: string;
   /** the student it is about, to open the file */
   sid?: number;
+}
+
+/** A reminder sent to teachers from the dashboard, e.g. to finish filling the files. */
+export interface StaffMsg {
+  id: string;
+  /** ISO date */
+  date: string;
+  /** who sent it, and as what */
+  from: string;
+  fromTitle: string;
+  /** the teachers it went to, by name */
+  to: string[];
+  text: string;
 }
 
 interface Persisted {
@@ -58,6 +71,12 @@ interface Persisted {
   notifCleared?: Record<string, string[]>;
   /** the quick actions each teacher keeps on the home page, in order (by תעודת זהות); unset: their role's usual ones */
   quick?: Record<string, string[]>;
+  /** reminders sent to teachers from the dashboard; each teacher sees the ones sent to her in the bell */
+  msgs?: StaffMsg[];
+  /** each coordinator's own wording of the usual reminder to teachers (by תעודת זהות); unset: the built-in one */
+  remindText?: Record<string, string>;
+  /** the students each coordinator keeps in "תלמידים שדורשים תשומת לב", in order (by תעודת זהות) */
+  attn?: Record<string, number[]>;
   /** the school year: classes, and how far the students moved up since the demo began */
   school?: School;
   /** each student's past years in the school (class and homeroom teacher), for the archive */
@@ -300,6 +319,10 @@ class Store {
       const stage = [7, 14, 30, 60].find((x) => left <= x)!;
       out.push({ id: `deadline-${PERIOD.date}-${PERIOD.deadline.getFullYear()}-${stage}`, kind: 'deadline', date: today, text: left ? `נשארו ${left} ימים למילוי התיקים (עד ${PERIOD.date})` : `היום היום האחרון למילוי התיקים`, sub: open === 1 ? 'תיק אחד עוד לא הושלם' : `${open} תיקים עוד לא הושלמו` });
     }
+    // reminders the coordinators sent to this teacher
+    (this.data.msgs ?? []).forEach((m) => {
+      if (m.to.includes(this.me.name)) out.push({ id: m.id, kind: 'msg', date: m.date, text: m.text, sub: `הודעה מ${m.from}, ${m.fromTitle}` });
+    });
     const cleared = new Set(this.data.notifCleared?.[this.me.tz] ?? []);
     return out.filter((n) => !cleared.has(n.id)).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
   }
@@ -325,6 +348,40 @@ class Store {
     else if (n.kind === 'removed') this.go('semel', { q: '', grade: null });
     else this.go('home', { q: '', grade: null });
   }
+  /** Sends a message to the bell of each teacher named (in the real system also an SMS, if they turned it on). */
+  sendMsg(to: string[], text: string) {
+    const t = text.trim();
+    if (!to.length || !t) return;
+    const m: StaffMsg = { id: `msg-${Date.now()}`, date: todayISO(), from: this.me.name, fromTitle: this.titleOf(this.me), to: [...new Set(to)], text: t };
+    this.update((d) => { (d.msgs ??= []).push(m); });
+    this.toast(m.to.length === 1 ? `ההודעה נשלחה ל${m.to[0]} ותופיע בפעמון.` : `ההודעה נשלחה ל-${m.to.length} מורים ותופיע אצל כל אחד מהם בפעמון.`);
+  }
+
+  /** The usual reminder to teachers: the built-in wording, or the one this coordinator saved. */
+  defaultReminder() { return `תזכורת: נא להשלים את מילוי תיקי הסמ״ל של התלמידים שלך עד ${PERIOD.date}. תודה!`; }
+  reminderText() { return this.data.remindText?.[this.me.tz] || this.defaultReminder(); }
+  reminderEdited() { return !!this.data.remindText?.[this.me.tz]; }
+  setReminderText(text: string) {
+    const t = text.trim();
+    this.update((d) => {
+      d.remindText ??= {};
+      if (!t || t === this.defaultReminder()) delete d.remindText[this.me.tz];
+      else d.remindText[this.me.tz] = t;
+    });
+    this.toast('הנוסח נשמר. מעכשיו זו ההודעה שתופיע בכל תזכורת.');
+  }
+
+  /* ---- the students a coordinator chose to keep an eye on ---- */
+  attnIds(): number[] { return (this.data.attn?.[this.me.tz] ?? []).filter((i) => this.inSemel(i)); }
+  setAttn(sid: number, on: boolean) {
+    const st = STUDENTS[sid];
+    this.update((d) => {
+      const cur = (d.attn ??= {})[this.me.tz] ?? [];
+      d.attn[this.me.tz] = on ? [...cur.filter((i) => i !== sid), sid] : cur.filter((i) => i !== sid);
+    });
+    this.toast(on ? `${st.first} ${st.last} נוסף/ה לתלמידים שדורשים תשומת לב.` : `${st.first} ${st.last} הוסר/ה מהרשימה.`);
+  }
+
   get pushOn() { return !!this.data.push?.[this.me.tz]; }
   setPush(on: boolean) {
     this.update((d) => { (d.push ??= {})[this.me.tz] = on; });
@@ -464,7 +521,8 @@ class Store {
     const u = this.userByTz(tz);
     if (!u) return;
     this.ui = { ...this.ui, user: tz, auth: { step: 'id', id: '', err: '' }, unit: null, q: '', filter: 'all', cls: null, grade: null };
-    this.go(ROLES[u.role].dashboard ? 'dashboard' : 'home');
+    // the inclusion coordinator starts on all the files; the counsellor and the grade coordinator on their grade's snapshot
+    this.go(ROLES[u.role].dashboard && u.role !== 'hachala' ? 'dashboard' : 'home');
   }
   logout(msg?: string) {
     this.setUi({ user: null, view: 'home', unit: null, editTags: false });

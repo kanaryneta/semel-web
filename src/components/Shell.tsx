@@ -91,7 +91,7 @@ function BellIcon() {
   );
 }
 
-const KIND_MARK: Record<Notif['kind'], string> = { alert: 'bad', added: 'ok', removed: 'skip', deadline: 'warn' };
+const KIND_MARK: Record<Notif['kind'], string> = { alert: 'bad', added: 'ok', removed: 'skip', deadline: 'warn', msg: 'warn' };
 
 /** The bell: what changed for this teacher, and notifications to the phone. */
 function Bell() {
@@ -167,8 +167,12 @@ export function Shell() {
   type Tab = 'home' | 'dashboard' | 'classview' | 'staff' | 'semel' | 'archive';
   // the grade coordinator fills nothing: her screens are the overview, the class view and the archive
   const nav: [Tab, string][] = [];
-  if (R.dashboard) nav.push(['dashboard', 'תמונת מצב שכבתית']);
-  if (s.fills || !R.dashboard) nav.push(['home', s.homeLabel()]);
+  // the inclusion coordinator's main page is all the files; the snapshot comes second
+  if (s.roleKey === 'hachala') nav.push(['home', s.homeLabel()], ['dashboard', 'תמונת מצב']);
+  else {
+    if (R.dashboard) nav.push(['dashboard', 'תמונת מצב שכבתית']);
+    if (s.fills || !R.dashboard) nav.push(['home', s.homeLabel()]);
+  }
   // everyone: their classes, a card per student
   if (s.viewClasses().length) nav.push(['classview', 'מבט כיתתי']);
   if (s.managesStaff) nav.push(['staff', 'שיבוץ מורים']);

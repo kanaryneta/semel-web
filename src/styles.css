@@ -716,3 +716,28 @@ select.input{cursor:pointer}
   .cv-long{display:none}
   .cv-short{display:inline}
 }
+
+/* dashboard: the coordinator's own attention list, and reminders to teachers */
+.attn-add{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap}
+.attn-add .picker{flex:1 1 18rem;max-width:32rem}
+.remind-bar{display:flex;gap:.8rem;align-items:center;flex-wrap:wrap}
+.tbl .tick-col{width:2.5rem;text-align:center}
+.tick-col input{width:1.3rem;height:1.3rem;accent-color:var(--accent);cursor:pointer}
+.remind-msg{display:flex;flex-direction:column;gap:.5rem}
+.remind-msg .note{margin:0}
+.remind-msg .row{gap:.5rem}
+.pill-btn:disabled{opacity:.5;cursor:not-allowed}
+.attn-add .btn:disabled,.remind-bar .btn:disabled,dialog.confirm .btn:disabled{opacity:.5;cursor:not-allowed}
+
+/* the inclusion coordinator's admin panel: the school at a glance */
+.admin{display:flex;flex-direction:column;gap:1.1rem}
+.admin-head{display:flex;align-items:baseline;gap:.4rem 1rem;flex-wrap:wrap}
+.admin-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.9rem}
+.admin-tile{--tone:var(--accent);display:flex;flex-direction:column;align-items:center;text-align:center;gap:.2rem;padding:1rem .8rem .9rem;border-radius:12px;background:var(--surface-2);border-top:5px solid var(--tone)}
+.admin-tile .v{font-family:var(--display);font-size:2.3rem;line-height:1.1;font-weight:800;color:var(--tone)}
+.admin-tile b{font-size:.98rem}
+.admin-tile .small{line-height:1.35}
+.admin-tile.bad{--tone:var(--bad)} .admin-tile.warn{--tone:var(--warn)} .admin-tile.ok{--tone:var(--ok)}
+@media (max-width:900px){.admin-tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem}}
+@media (max-width:560px){.admin-tile{padding:.75rem .5rem}.admin-tile .v{font-size:1.8rem}.admin-tile b{font-size:.88rem}}
+.nowrap{white-space:nowrap}

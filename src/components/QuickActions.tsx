@@ -29,6 +29,18 @@ const ACT: Record<string, Action> = {
   files: { key: 'files', label: 'העלאת מסמכים', pick: 'להעלאת מסמכים לתיק של', sec: 'files', focus: 'add-files' },
 };
 
+/** A shortcut straight to a screen, no student to pick (handy on a phone, where the tabs are behind ☰). */
+interface Jump {
+  key: string;
+  label: string;
+  /** whether this teacher has the screen at all */
+  ok: (s: ReturnType<typeof useStore>) => boolean;
+  go: (s: ReturnType<typeof useStore>) => void;
+}
+const JUMPS: Jump[] = [
+  { key: 'classview', label: 'מבט כיתתי', ok: (s) => s.viewClasses().length > 0, go: (s) => s.go('classview') },
+];
+
 const BY_ROLE: Partial<Record<RoleKey, Action[]>> = {
   mechanech: [ACT.parents, ACT.student],
   matal: [ACT.tests, ACT.interventions, ACT.files],
@@ -50,11 +62,12 @@ export function QuickActions() {
     .filter((i) => s.secsFor(i).includes(a.sec))
     .map((i) => STUDENTS[i]);
   // every action this teacher can do: a page she fills for at least one student
-  const avail = Object.values(ACT).filter((a) => studentsFor(a).length);
+  const avail: (Action | Jump)[] = [...Object.values(ACT).filter((a) => studentsFor(a).length), ...JUMPS.filter((j) => j.ok(s))];
   if (!avail.length) return null;
   // her own choice, or her role's usual ones
   const cur = (s.myQuick() ?? (BY_ROLE[s.roleKey] ?? []).map((a) => a.key)).filter((k) => avail.some((a) => a.key === k));
-  const shown = cur.map((k) => ACT[k]);
+  const shown = cur.map((k) => avail.find((a) => a.key === k)!);
+  const press = (a: Action | Jump) => ('go' in a ? a.go(s) : setOpen(a));
 
   const close = () => { setOpen(null); setQ(''); setGrade(null); setCls(null); };
   const go = (sid: number) => {
@@ -121,7 +134,7 @@ export function QuickActions() {
     <section className="card quick" aria-labelledby="quick-h">
       <h2 id="quick-h" className="quick-h">פעולות מהירות</h2>
       <div className="quick-btns">
-        {shown.map((a) => <button key={a.key} className="btn" onClick={() => setOpen(a)}>{a.label}</button>)}
+        {shown.map((a) => <button key={a.key} className="btn" onClick={() => press(a)}>{a.label}</button>)}
         {!shown.length && <span className="small muted">אין פעולות שמורות. לוחצים על + כדי להוסיף.</span>}
         <button className="btn quick-add" onClick={() => setEdit(true)} aria-label="הוספה והסרה של פעולות מהירות" title="הוספה והסרה של פעולות מהירות">
           <span aria-hidden="true">+</span>
