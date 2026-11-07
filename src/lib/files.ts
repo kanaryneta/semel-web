@@ -34,15 +34,40 @@ async function tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBReq
 
 export const newFileId = () => `f${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 
-/** Saves the file and returns its id. */
-export async function putFile(f: Blob): Promise<string> {
+/**
+ * What is stored: the bytes and the type, not the File itself.
+ * iPhone Safari refuses to put a File/Blob into IndexedDB ("Error preparing Blob/File data"), but takes an ArrayBuffer.
+ */
+interface Stored { buf: ArrayBuffer; type: string }
+
+/**
+ * Where the browser won't store files at all, they are kept in memory: the file is attached and can be opened,
+ * but only until the page is closed. `putFile` says which it was.
+ */
+const mem = new Map<string, Blob>();
+
+/** Saves the file and returns its id, and whether it really reached storage (false: only in memory). */
+export async function putFile(f: Blob): Promise<{ id: string; kept: boolean }> {
   const id = newFileId();
-  await tx('readwrite', (s) => s.put(f, id));
-  return id;
+  const v: Stored = { buf: await f.arrayBuffer(), type: f.type };
+  try {
+    await tx('readwrite', (s) => s.put(v, id));
+    return { id, kept: true };
+  } catch (e) {
+    console.warn('IndexedDB put failed', e);
+    mem.set(id, f);
+    return { id, kept: false };
+  }
 }
-export const getFile = (id: string) => tx<Blob | undefined>('readonly', (s) => s.get(id));
-export const delFile = (id: string) => tx('readwrite', (s) => s.delete(id)).catch(() => undefined);
-export const clearFiles = () => tx('readwrite', (s) => s.clear()).catch(() => undefined);
+export async function getFile(id: string): Promise<Blob | undefined> {
+  const m = mem.get(id);
+  if (m) return m;
+  const v = await tx<Stored | Blob | undefined>('readonly', (s) => s.get(id));
+  if (!v || v instanceof Blob) return v;
+  return new Blob([v.buf], { type: v.type });
+}
+export const delFile = (id: string) => { mem.delete(id); return tx('readwrite', (s) => s.delete(id)).catch(() => undefined); };
+export const clearFiles = () => { mem.clear(); return tx('readwrite', (s) => s.clear()).catch(() => undefined); };
 
 /** Opens a saved file in a new tab (a PDF or photo opens in the browser's own viewer). */
 export async function openFile(id: string, name: string): Promise<boolean> {

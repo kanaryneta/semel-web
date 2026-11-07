@@ -1,7 +1,7 @@
 import type { FieldDef, FormValues, Student, StudentRecord } from '../../types';
 import { parts } from '../../config/forms';
 import { missing, visible } from '../../lib/logic';
-import { filled, fmtDate } from '../../lib/util';
+import { filled, fmtDate, stem } from '../../lib/util';
 import { delFile } from '../../lib/files';
 import { useStore } from '../../store';
 import { Saves } from '../common';
@@ -170,7 +170,7 @@ function Field({ f, vals, set, setMany, st, r, sid, idp }: FieldsProps & { f: Fi
         if (!nv) return;
         if (old) delFile(old);
         setMany(nv);
-        s.toast(`״${fl.name}״ נשמר בתיק של ${st.first}.`);
+        if (!s.memOnly) s.toast(`״${stem(fl.name)}״ נשמר בתיק של ${st.first}.`);
       };
       const remove = () => {
         if (old) delFile(old);

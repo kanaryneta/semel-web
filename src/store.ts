@@ -9,7 +9,7 @@ import { LISTS } from './config/forms';
 import { CLASSES, HATS, HOME_CLASS, LIST_MANAGERS, ROLES, SEED_ASSIGN, SEED_SEMEL, STUDENTS, SEED_MY_TAGS, unitsFor, type Assignment, type HatKey } from './config/demoSchool';
 import { analyze, byPerson, draftLine, draftStrengths, inFileOrder, sectionState, studentProgress } from './lib/logic';
 import { seed } from './lib/seed';
-import { byName, fmtDate, todayISO } from './lib/util';
+import { byName, fmtDate, stem, todayISO } from './lib/util';
 import { clearFiles, delFile, putFile } from './lib/files';
 
 // v8: every page of the תשפ"ו file (development, מעק"ב, interventions, meetings...); older saved data starts fresh
@@ -323,13 +323,17 @@ class Store {
   }
 
   /* ---- files in the student's folder (scans and uploads) ---- */
-  /** Saves the file and returns the fields that point at it (name, id, size), to set on the entry. */
+  /** the last saved file is only in memory (the browser won't store files) */
+  memOnly = false;
+  /** Saves the file and returns the fields that point at it (name, id, size), to set on the entry. `memOnly`: it couldn't be stored, so a warning was shown. */
   async saveFile(k: string, f: File): Promise<FormValues | null> {
     try {
-      const id = await putFile(f);
+      const { id, kept } = await putFile(f);
+      this.memOnly = !kept;
+      if (!kept) this.toast(`״${stem(f.name)}״ צורף, אבל הדפדפן הזה לא שומר קבצים (אולי גלישה פרטית). הקובץ יישאר רק עד סגירת הדף.`);
       return { [k]: f.name, [`${k}_id`]: id, [`${k}_sz`]: String(f.size) };
     } catch {
-      this.toast(`״${f.name}״ לא נשמר: הדפדפן חוסם שמירת קבצים (אולי גלישה פרטית, או שהאחסון מלא).`);
+      this.toast(`לא הצלחנו לקרוא את ״${stem(f.name)}״. נסו שוב.`);
       return null;
     }
   }
@@ -341,7 +345,7 @@ class Store {
       if (v) last = this.addEntry(sid, sec, v);
     }
     const n = fs.length;
-    if (last) this.toast(n === 1 ? `הקובץ נשמר בתיק של ${STUDENTS[sid].first}. נשאר לבחור מה זה.` : `${n} קבצים נשמרו בתיק של ${STUDENTS[sid].first}. נשאר לבחור לכל אחד מה הוא.`);
+    if (last && !this.memOnly) this.toast(n === 1 ? `הקובץ נשמר בתיק של ${STUDENTS[sid].first}. נשאר לבחור מה זה.` : `${n} קבצים נשמרו בתיק של ${STUDENTS[sid].first}. נשאר לבחור לכל אחד מה הוא.`);
     return last;
   }
   setNone(sid: number, sec: ListSectionKey, on: boolean) { this.update(() => { const r = this.rec(sid); if (on) r.none[sec] = true; else delete r.none[sec]; }); }
