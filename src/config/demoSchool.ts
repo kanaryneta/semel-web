@@ -22,9 +22,10 @@ export const ROLES: Record<RoleKey, Role> = {
     name: 'דוד כהן', first: 'דוד', title: 'מורה לאנגלית', short: 'מורה לאנגלית', id: makeId('02233445'), phone: '7730',
     sections: ['attention', 'motivation', 'english'],
   },
+  // sees and fills only the מבדקי עמי״ת page, nothing else in the file
   shiluv: {
     name: 'ליאת פלג', first: 'ליאת', title: 'מורת שילוב', short: 'מורת שילוב', id: makeId('20918734'), phone: '2247',
-    sections: ['reading', 'writing', 'attention', 'motivation', 'interventions', 'files'],
+    sections: ['tests'],
   },
   sal: {
     name: 'הדס נוי', first: 'הדס', title: 'מורת סל אישי', short: 'מורת סל אישי', id: makeId('31540927'), phone: '4093',
@@ -42,7 +43,7 @@ export const ROLES: Record<RoleKey, Role> = {
     name: 'שרה מזרחי', first: 'שרה', title: 'יועצת שכבת ח׳', short: 'יועצת', id: makeId('05567812'), phone: '3302',
     sections: ['development', 'diagnoses', 'emotional', 'interventions', 'discussions'], dashboard: true,
   },
-  // fills nothing herself: follows the grade's progress, assigns teachers, prepares the pedagogical meetings
+  // fills nothing and changes nothing: reads every file of her grade, follows its progress, prepares the pedagogical meetings
   rakezet: {
     name: 'אורנה גל', first: 'אורנה', title: 'רכזת שכבת ח׳', short: 'רכזת', id: makeId('03345672'), phone: '5604',
     sections: [], dashboard: true,
@@ -73,8 +74,17 @@ export const ROLE_LABEL: Record<RoleKey, string> = {
   hachala: 'רכזת הכלה', rakezet: 'רכזת שכבה', yoetzet: 'יועצת', matal: 'מת״לית', psych: 'פסיכולוגית',
   mechanech: 'מחנך/ת', english: 'מורה לאנגלית', morah: 'מורה למתמטיקה', shiluv: 'מורת שילוב', sal: 'מורת סל אישי',
 };
-/** Who manages the staff: assigns teachers to classes. Only the inclusion coordinator adds new people. */
-export const STAFF_ADMINS: RoleKey[] = ['hachala', 'rakezet'];
+/** Who manages the staff: assigns teachers to classes and adds new people. */
+export const STAFF_ADMINS: RoleKey[] = ['hachala'];
+/** Who follows the staff's progress in the grade and prepares the pedagogical meetings (reading only, for the grade coordinator). */
+export const STAFF_FOLLOWERS: RoleKey[] = ['hachala', 'rakezet'];
+/**
+ * Who sees and edits every page of every file in the school: the inclusion coordinator, and with the same access
+ * to the files the psychologist and the learning-disabilities coordinator. (Managing the staff stays with the inclusion coordinator.)
+ */
+export const FULL_ACCESS: RoleKey[] = ['hachala', 'psych', 'matal'];
+/** Who opens and edits every page of the files they see: the above, and the counsellor in her own grade. */
+export const ALL_PAGES_ROLES: RoleKey[] = [...FULL_ACCESS, 'yoetzet'];
 
 /**
  * The grade this demo follows (the counsellor, the grade coordinator): its classes this school year.
@@ -196,6 +206,8 @@ export interface Hat {
   role?: RoleKey;
   /** an ability group (הקבצה) in the class: its name, and which of the class's students are in it */
   group?: { label: string; of: (s: Student) => boolean };
+  /** only the students whose intervention log has this type (the personal-basket teacher: "סל אישי") */
+  only?: string;
 }
 const MATH_PAGES: SectionKey[] = ['attention', 'motivation', 'math'];
 /** Maths and English are taught in two ability groups in each class: the students split by level (invented for the demo). */
@@ -203,7 +215,7 @@ const mathA = (s: Student) => s.level >= 3.2;
 export const HATS: Record<HatKey, Hat> = {
   homeroom: { subject: 'חינוך', as: 'מחנכת', asM: 'מחנך', sections: ROLES.mechanech.sections, role: 'mechanech' },
   shiluv: { subject: 'שילוב', as: 'מורת שילוב', asM: 'מורה שילוב', sections: ROLES.shiluv.sections, role: 'shiluv' },
-  sal: { subject: 'סל אישי', as: 'מורת סל אישי', asM: 'מורה סל אישי', sections: ROLES.sal.sections, role: 'sal' },
+  sal: { subject: 'סל אישי', as: 'מורת סל אישי', asM: 'מורה סל אישי', sections: ROLES.sal.sections, role: 'sal', only: 'סל אישי' },
   psych: { subject: 'פסיכולוגיה', as: 'פסיכולוגית', asM: 'פסיכולוג', sections: ROLES.psych.sections, role: 'psych' },
   mathA: { subject: 'מתמטיקה', as: 'מורה למתמטיקה', sections: MATH_PAGES, group: { label: 'הקבצה א׳', of: mathA } },
   mathB: { subject: 'מתמטיקה', as: 'מורה למתמטיקה', sections: MATH_PAGES, group: { label: 'הקבצה ב׳', of: (s) => !mathA(s) } },
@@ -256,7 +268,7 @@ export const SEED_ASSIGN: Assignment[] = [
 export const assignedIn = (assign: Assignment[], cls: string, hat: HatKey) => assign.find((a) => a.cls === cls && a.hat === hat)?.who ?? '';
 
 /** The classes a grade-wide role works in (the others get their classes from the assignments). */
-const ROLE_CLASSES: Partial<Record<RoleKey, string[]>> = { hachala: ALL_CLASSES, matal: ALL_CLASSES, yoetzet: CLASSES, rakezet: CLASSES };
+const ROLE_CLASSES: Partial<Record<RoleKey, string[]>> = { hachala: ALL_CLASSES, psych: ALL_CLASSES, matal: ALL_CLASSES, yoetzet: CLASSES, rakezet: CLASSES };
 export const HOME_SUB = 'כיתת החינוך שלך';
 
 /**
@@ -276,10 +288,12 @@ export function unitsFor(u: User, assign: Assignment[]): Unit[] {
     const isHome = hats.includes('homeroom');
     // a subject she teaches in a class that is hers anyway (her homeroom class) joins that class's card instead of a second one
     const foreign = hats.filter((h) => !own(h));
-    const secs = [...new Set([...(wide ? R.sections : []), ...hats.flatMap((h) => HATS[h].sections)])];
+    const secs = [...new Set([...(wide ? (ALL_PAGES_ROLES.includes(u.role) ? ALL_PAGES : R.sections) : []), ...hats.flatMap((h) => HATS[h].sections)])];
+    // there only for some of the students (סל אישי): the store keeps just them
+    const only = !wide && hats.every((h) => HATS[h].only) ? HATS[hats[0]].only : undefined;
     const base: Unit = {
       key: 'c' + c, label: `כיתה ${c}`, sub: isHome ? HOME_SUB : `מחנך/ת: ${assignedIn(assign, c, 'homeroom') || 'לא שובץ/ה'}`,
-      ids: idsOf((s) => s.cls === c), cls: c, grade: gradeOf(c), group: false, sections: secs,
+      ids: idsOf((s) => s.cls === c), cls: c, grade: gradeOf(c), group: false, sections: secs, ...(only && { only }),
     };
     if (wide || hats.some(own)) (isHome ? home : rest).push(foreign.length ? { ...base, also: foreign.map((h) => HATS[h].subject).join(' ו') } : base);
     // in the other classes she is only a subject teacher
@@ -314,11 +328,11 @@ export function titleOf(u: User, assign: Assignment[]): string {
 export const SEED_MY_TAGS: Record<string, string[]> = { [ROLES.mechanech.id]: ['רובוטיקה', 'שחייה'] };
 
 /**
- * Who can put students on the Semel list. A homeroom teacher adds students of her own class;
- * the coordinators, the learning-disabilities coordinator and the counsellor add in every class of the grade
- * (the inclusion coordinator in every class of the school).
+ * Who can put students on the Semel list. A homeroom teacher adds students of her own class; the counsellor in every class
+ * of her grade; the inclusion coordinator, the psychologist and the learning-disabilities coordinator in every class of the school.
+ * (The grade coordinator only reads.)
  */
-export const LIST_MANAGERS: RoleKey[] = ['hachala', 'rakezet', 'matal', 'yoetzet'];
+export const LIST_MANAGERS: RoleKey[] = ['hachala', 'psych', 'matal', 'yoetzet'];
 
 /** The students who start on the list in the demo: a few per class, among them everyone the demo already has work on. */
 export const SEED_SEMEL: SemelEntry[] = [

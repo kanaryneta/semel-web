@@ -102,6 +102,9 @@ dialog.confirm p{margin:0}
 .notif-dot{flex:none;width:.6rem;height:.6rem;margin-top:.45rem;border-radius:50%;background:var(--muted)}
 .notif-dot.bad{background:var(--bad)} .notif-dot.ok{background:var(--ok)} .notif-dot.warn{background:var(--warn)} .notif-dot.skip{background:var(--skip)}
 .notif-empty{margin:0}
+.notif-head{display:flex;align-items:center;justify-content:space-between;gap:.75rem}
+.pill-btn{min-height:2rem;padding:.15rem .8rem;border:1px solid var(--line);border-radius:999px;background:var(--surface-2);color:var(--ink);font-size:.82rem;font-weight:700;cursor:pointer}
+.pill-btn:hover{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
 .push-row{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding-top:.75rem;border-top:1px solid var(--line)}
 .switch{flex:none;position:relative;width:2.9rem;height:1.6rem;padding:0;border:none;border-radius:999px;background:var(--line);cursor:pointer}
 .switch i{position:absolute;top:.2rem;inset-inline-start:.2rem;width:1.2rem;height:1.2rem;border-radius:50%;background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.25);transition:inset-inline-start .15s}
@@ -180,6 +183,7 @@ textarea.input{min-height:6.5rem;resize:vertical;line-height:1.5}
 .hero-row{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:1rem}
 .deadline{display:flex;flex-direction:column;gap:.75rem}
 .deadline .big{font-family:var(--display);font-size:2.6rem;line-height:1;color:var(--accent)}
+.prog-pct{display:none;font-family:var(--display);font-size:2.2rem;line-height:1;color:var(--accent)}
 .tabs{display:inline-flex;flex-wrap:wrap;gap:.25rem;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:.25rem}
 .tabs button{min-height:2.4rem;padding:.1rem .9rem;border:none;border-radius:7px;background:none;font-weight:700;color:var(--muted);cursor:pointer}
 .tabs button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
@@ -480,6 +484,8 @@ select.input{cursor:pointer}
   .pagebar{display:flex}
   .sec-card .sec-foot{padding-bottom:.25rem}
   .hero-row{grid-template-columns:minmax(0,1fr)}
+  /* the home page's progress and days left stay side by side */
+  .hero-row.duo{grid-template-columns:repeat(2,minmax(0,1fr))}
   .kpis{grid-template-columns:minmax(0,1fr)}
 }
 @media (max-width:640px){
@@ -504,6 +510,22 @@ select.input{cursor:pointer}
   .brow{grid-template-columns:minmax(0,1fr)}
   .convo-entry{grid-template-columns:minmax(0,1fr)}
   .demo-roles{grid-template-columns:minmax(0,1fr)}
+  /* phone: progress and days left as two small tiles, each a heading, a big number and a short line */
+  .hero-row.duo{gap:.75rem}
+  .hero-row.duo>.card{padding:.9rem;gap:.5rem}
+  .prog .spread{display:contents}
+  .prog .spread b{order:0;font-size:.88rem;line-height:1.3}
+  .prog-pct{display:block;order:1}
+  .prog .bar{order:2}
+  .prog .spread .num{order:3;font-size:.85rem}
+  .prog p{order:4;margin:0;font-size:.85rem}
+  .prog-note{display:none}
+  .deadline>span:first-child{font-size:.88rem;line-height:1.3}
+  .deadline>span:first-child b{color:var(--ink)}
+  .prog p,.deadline .row>span:last-child{line-height:1.4}
+  .deadline .big{font-size:2.2rem}
+  .deadline .row{flex-direction:column;align-items:flex-start;gap:.5rem}
+  .deadline .row>span:last-child{font-size:.85rem;color:var(--muted)}
   /* phone: the name, the bell and ☰; the navigation, accessibility and the user move to the side menu */
   .topbar .brand{font-size:1.2rem}
   .tools>.pop:not(:first-child),.ribbon-long{display:none}

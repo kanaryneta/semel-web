@@ -105,7 +105,10 @@ function Bell() {
       onOpen={() => { setFresh(new Set(unread.map((n) => n.id))); s.markAllSeen(); }}>
       {(close) => (
         <>
-          <b>התראות</b>
+          <div className="notif-head">
+            <b>התראות</b>
+            {list.length > 0 && <button className="pill-btn" onClick={() => s.clearNotifs()}>ניקוי הכל</button>}
+          </div>
           {list.length ? (
             <ul className="notif-list">
               {list.map((n) => (
@@ -162,10 +165,10 @@ export function Shell() {
   const s = useStore();
   const R = s.role;
   type Tab = 'home' | 'dashboard' | 'classview' | 'staff' | 'semel' | 'archive';
-  // the grade coordinator fills nothing: her screens are the overview and the staff assignments
+  // the grade coordinator fills nothing: her screens are the overview, the class view and the archive
   const nav: [Tab, string][] = [];
   if (R.dashboard) nav.push(['dashboard', 'תמונת מצב שכבתית']);
-  if (s.fills || !s.managesStaff) nav.push(['home', s.homeLabel()]);
+  if (s.fills || !R.dashboard) nav.push(['home', s.homeLabel()]);
   // everyone: their classes, a card per student
   if (s.viewClasses().length) nav.push(['classview', 'מבט כיתתי']);
   if (s.managesStaff) nav.push(['staff', 'שיבוץ מורים']);

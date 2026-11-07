@@ -262,6 +262,8 @@ export interface Unit {
   also?: string;
   /** what the teacher is in this class, when it isn't their role (e.g. "מורה למתמטיקה") */
   as?: string;
+  /** only the students whose intervention log has this type (the personal-basket teacher: "סל אישי") */
+  only?: string;
 }
 
 /** A student on the Semel list: only these students get a file. */

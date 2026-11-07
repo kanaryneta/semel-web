@@ -96,11 +96,12 @@ export function HomeView() {
         </p>
       </div>
       {!multi && <><ResumeCard /><QuickActions /></>}
-      <div className="hero-row">
-        <div className="card stack">
+      <div className="hero-row duo">
+        <div className="card stack prog">
           <div className="spread"><b>ההתקדמות שלך {multi ? `בשכבת ${grade}` : `בכל ה${plural}`}</b><span className="num muted">{all.done} מתוך {all.total} פרקים</span></div>
+          <span className="big num prog-pct">{pctOf(all.done, all.total)}%</span>
           <Bar pct={pctOf(all.done, all.total)} />
-          <p className="small muted"><span className="num">{all.complete}</span> מתוך {all.n} תיקים הושלמו · מופיעים רק תלמידים שברשימת תיקי הסמ״ל</p>
+          <p className="small muted"><span className="num">{all.complete}</span> מתוך {all.n} תיקים הושלמו<span className="prog-note"> · מופיעים רק תלמידים שברשימת תיקי הסמ״ל</span></p>
         </div>
         <DeadlineCard />
       </div>
@@ -151,11 +152,12 @@ function GradesView({ grades }: { grades: string[] }) {
       </div>
       <ResumeCard />
       <QuickActions />
-      <div className="hero-row">
-        <div className="card stack">
+      <div className="hero-row duo">
+        <div className="card stack prog">
           <div className="spread"><b>ההתקדמות שלך בכל השכבות</b><span className="num muted">{all.done} מתוך {all.total} פרקים</span></div>
+          <span className="big num prog-pct">{pctOf(all.done, all.total)}%</span>
           <Bar pct={pctOf(all.done, all.total)} />
-          <p className="small muted"><span className="num">{all.complete}</span> מתוך {all.n} תיקים הושלמו · מופיעים רק תלמידים שברשימת תיקי הסמ״ל</p>
+          <p className="small muted"><span className="num">{all.complete}</span> מתוך {all.n} תיקים הושלמו<span className="prog-note"> · מופיעים רק תלמידים שברשימת תיקי הסמ״ל</span></p>
         </div>
         <DeadlineCard />
       </div>

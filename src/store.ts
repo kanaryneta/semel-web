@@ -4,11 +4,11 @@
  */
 import { useSyncExternalStore } from 'react';
 import type { ByEntry, DomainKey, FormSectionKey, FormValues, ListSectionKey, RemovedEntry, Role, RoleKey, SectionKey, SemelEntry, StudentRecord, Unit, User, View } from './types';
-import { BASE_TAGS, DOMAINS, DOMAIN_ORDER, PERIOD, appliesTo, periodOf } from './config/tik';
+import { BASE_TAGS, DOMAINS, DOMAIN_ORDER, PERIOD, SECTIONS, appliesTo, periodOf } from './config/tik';
 import { LISTS } from './config/forms';
 import {
   ALL_CLASSES, BASE_SCHOOL, CLASSES, GRADE_ORDER, GRADE_ROLES, HATS, applySchool, classUp, gradeOf, type School, LIST_MANAGERS, ROLES, ROLE_LABEL, SEED_ASSIGN, SEED_MY_TAGS, SEED_REMOVED, SEED_SEMEL, SEED_USERS,
-  SHORT_M, STAFF_ADMINS, STUDENTS, assignedIn, groupName, titleOf, unitsFor, type Assignment, type HatKey,
+  SHORT_M, STAFF_ADMINS, STAFF_FOLLOWERS, FULL_ACCESS, ALL_PAGES_ROLES, STUDENTS, assignedIn, groupName, titleOf, unitsFor, type Assignment, type HatKey,
 } from './config/demoSchool';
 import { analyze, byPerson, draftLine, draftStrengths, inFileOrder, sectionState, studentProgress } from './lib/logic';
 import { seed } from './lib/seed';
@@ -54,6 +54,8 @@ interface Persisted {
   notifSeen?: Record<string, string[]>;
   /** who turned on notifications to the phone (by תעודת זהות); in the demo nothing is sent */
   push?: Record<string, boolean>;
+  /** the notifications each teacher cleared from the bell with "ניקוי הכל" (by תעודת זהות) */
+  notifCleared?: Record<string, string[]>;
   /** the quick actions each teacher keeps on the home page, in order (by תעודת זהות); unset: their role's usual ones */
   quick?: Record<string, string[]>;
   /** the school year: classes, and how far the students moved up since the demo began */
@@ -236,18 +238,27 @@ class Store {
    * In alphabetical order, so "next student" follows the list on screen.
    */
   unitsOf(u: User): Unit[] {
-    return unitsFor(u, this.data.assign).map((x) => ({ ...x, ids: this.listed(x.ids).sort((a, b) => byName(STUDENTS[a], STUDENTS[b])) }));
+    return unitsFor(u, this.data.assign).map((x) => ({
+      ...x,
+      ids: this.listed(x.ids).filter((i) => !x.only || this.hasIntervention(i, x.only)).sort((a, b) => byName(STUDENTS[a], STUDENTS[b])),
+    }));
   }
+  /** The student's intervention log has this type (e.g. "סל אישי"). */
+  hasIntervention(sid: number, itype: string) { return this.rec(sid).lists.interventions.some((e) => e.v.itype === itype); }
   /** The grades this teacher works in, in order (ז׳, ח׳, ט׳). */
   myGrades(): string[] { return [...new Set(this.units().map((u) => u.grade))].sort((a, b) => GRADE_ORDER.indexOf(a) - GRADE_ORDER.indexOf(b)); }
   /** The grade coordinator follows the grade, and a teacher not yet assigned anywhere has nothing to fill. */
   get fills() { return this.units().some((u) => this.unitSecs(u).length > 0); }
-  /** Assigns teachers to classes: the inclusion coordinator and the grade coordinator. */
+  /** Assigns teachers to classes: the inclusion coordinator. */
   get managesStaff() { return STAFF_ADMINS.includes(this.roleKey); }
+  /** Follows the staff's progress and prepares the pedagogical meetings: the inclusion coordinator and the grade coordinator. */
+  get followsStaff() { return STAFF_FOLLOWERS.includes(this.roleKey); }
   /** Adds new teachers to the system, and hands over the grade-wide roles: the inclusion coordinator. */
   get addsStaff() { return this.roleKey === 'hachala'; }
-  /** Sees and edits every page of every file. */
-  get editsAll() { return this.roleKey === 'hachala'; }
+  /** Sees and edits every page of every file in the school: the inclusion coordinator, the psychologist, the learning-disabilities coordinator. */
+  get editsAll() { return FULL_ACCESS.includes(this.roleKey); }
+  /** Edits every page of the files she sees (the counsellor too, in her grade): a page counts as done when anyone completed it. */
+  get editsAllPages() { return ALL_PAGES_ROLES.includes(this.roleKey); }
   curUnit(): Unit { const us = this.units(); return us.find((u) => u.key === this.ui.unit) ?? us[0]; }
   homeLabel() { const us = this.units(); return this.editsAll ? 'כל התיקים' : us.length === 1 ? 'הכיתה שלי' : us[0]?.group ? 'הקבוצות שלי' : 'הכיתות שלי'; }
 
@@ -289,10 +300,21 @@ class Store {
       const stage = [7, 14, 30, 60].find((x) => left <= x)!;
       out.push({ id: `deadline-${PERIOD.date}-${PERIOD.deadline.getFullYear()}-${stage}`, kind: 'deadline', date: today, text: left ? `נשארו ${left} ימים למילוי התיקים (עד ${PERIOD.date})` : `היום היום האחרון למילוי התיקים`, sub: open === 1 ? 'תיק אחד עוד לא הושלם' : `${open} תיקים עוד לא הושלמו` });
     }
-    return out.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+    const cleared = new Set(this.data.notifCleared?.[this.me.tz] ?? []);
+    return out.filter((n) => !cleared.has(n.id)).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
   }
   notifSeen(): string[] { return this.data.notifSeen?.[this.me.tz] ?? []; }
   unread(): Notif[] { const seen = new Set(this.notifSeen()); return this.notifications().filter((n) => !seen.has(n.id)); }
+  /** Empties the bell; only something new shows up there again. */
+  clearNotifs() {
+    const ids = this.notifications().map((n) => n.id);
+    if (!ids.length) return;
+    this.update((d) => {
+      const tz = this.me.tz;
+      (d.notifCleared ??= {})[tz] = [...new Set([...(d.notifCleared[tz] ?? []), ...ids])];
+      (d.notifSeen ??= {})[tz] = [...new Set([...(d.notifSeen[tz] ?? []), ...ids])];
+    });
+  }
   markAllSeen() {
     const ids = this.notifications().map((n) => n.id);
     if (ids.every((id) => this.notifSeen().includes(id))) return;
@@ -313,11 +335,11 @@ class Store {
   semelOf(sid: number) { return this.data.semel.find((e) => e.sid === sid); }
   inSemel(sid: number) { return this.data.semel.some((e) => e.sid === sid); }
   listed(ids: number[]) { return ids.filter((i) => this.inSemel(i)); }
-  /** The coordinator, the learning-disabilities coordinator and the counsellor manage the list for the whole grade. */
+  /** The counsellor manages the list for her grade; the inclusion coordinator, the psychologist and the learning-disabilities coordinator for every class. */
   get managesList() { return LIST_MANAGERS.includes(this.roleKey); }
-  /** The classes this user can add students in: the whole grade, or a homeroom teacher's own class. */
+  /** The classes this user can add students in: every class, the whole grade, or a homeroom teacher's own class. */
   listClasses(): string[] {
-    if (this.roleKey === 'hachala') return ALL_CLASSES;
+    if (this.editsAll) return ALL_CLASSES;
     if (this.managesList) return CLASSES;
     return this.homeClasses();
   }
@@ -381,7 +403,7 @@ class Store {
    * The coordinator, the counsellor and the learning-disabilities coordinator search every closed file.
    * A homeroom teacher sees only the files of students she was homeroom teacher of. Subject teachers don't see the archive.
    */
-  get seesWholeArchive() { return LIST_MANAGERS.includes(this.roleKey); }
+  get seesWholeArchive() { return LIST_MANAGERS.includes(this.roleKey) || this.roleKey === 'rakezet'; }
   /** Whether to show the archive at all: the list managers, and homeroom teachers (now, or of a past class). */
   get seesArchive() { return this.seesWholeArchive || this.roleKey === 'mechanech' || this.homeClasses().length > 0 || this.archiveFiles().length > 0; }
   archiveFiles(): ArchivedFile[] {
@@ -407,11 +429,23 @@ class Store {
   }
   /** Homeroom teacher of this student (sees parents' details and the other private parts). */
   isHomeroomOf(sid: number) { return this.homeroomOf(STUDENTS[sid].cls) === this.me.name; }
-  /** Sees the pages only the homeroom teacher and the counsellor see (family, development, diagnoses, discussions). */
-  seesPrivate(sid: number) { return ['yoetzet', 'psych', 'hachala'].includes(this.roleKey) || this.isHomeroomOf(sid); }
+  /** Sees the private pages (family, development, diagnoses, discussions): the homeroom teacher, the counsellor, the coordinators, the psychologist. */
+  seesPrivate(sid: number) { return ['yoetzet', 'psych', 'hachala', 'matal', 'rakezet'].includes(this.roleKey) || this.isHomeroomOf(sid); }
+  /** The integration teacher sees only her own pages (מבדקי עמי״ת): in the full file and in the class view. */
+  get ownPagesOnly() { return this.roleKey === 'shiluv'; }
+  /** The page shows in the full file (and its data in the class view). */
+  seesPage(sid: number, sec: SectionKey) {
+    if (this.ownPagesOnly) return this.secsFor(sid).includes(sec);
+    return !SECTIONS[sec].private || this.seesPrivate(sid);
+  }
+  /** In the class view: a teacher there only for some students (סל אישי) sees only them. */
+  seesInClassView(sid: number) {
+    const u = this.units().find((x) => !x.group && x.cls === STUDENTS[sid].cls);
+    return !u?.only || u.ids.includes(sid);
+  }
   isMine(b: ByEntry) { return byPerson(b) === this.me.name; }
   /** The inclusion coordinator follows the whole file: a page counts as done when anyone completed it. */
-  private get person() { return this.editsAll ? '*' : this.me.name; }
+  private get person() { return this.editsAllPages ? '*' : this.me.name; }
   progress(sid: number) { return studentProgress(this.rec(sid), STUDENTS[sid], this.roleKey, { secs: this.secsFor(sid), person: this.person }); }
   secState(sid: number, sec: SectionKey) { return sectionState(this.rec(sid), STUDENTS[sid], sec, this.roleKey, this.person); }
 
@@ -697,7 +731,7 @@ class Store {
   }
   setAssign(cls: string, hat: HatKey, who: string) {
     const was = this.assigned(cls, hat);
-    if (was === who) return;
+    if (was === who || !this.managesStaff) return;
     this.update((d) => {
       d.assign = d.assign.filter((a) => !(a.cls === cls && a.hat === hat));
       if (who) d.assign.push({ cls, hat, who });
@@ -715,7 +749,7 @@ class Store {
   replacePerson(from: string, to: string) {
     const old = this.userByName(from);
     const next = this.userByName(to);
-    if (!old || !next || from === to) return;
+    if (!old || !next || from === to || !this.managesStaff) return;
     const n = this.assignsOf(from).length;
     const gradeRole = GRADE_ROLES.includes(old.role) ? old.role : null;
     if (gradeRole === 'hachala' || (gradeRole && !this.addsStaff)) return;

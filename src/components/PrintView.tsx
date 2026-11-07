@@ -48,7 +48,7 @@ export function PrintView() {
   const [y1, y2] = per.prev ? [per.prev.split(' ')[0], per.grade] : [per.grade, 'ח׳'];
   const onFirstYear = !per.prev;
   const all = inFileOrder(Object.keys(SECTIONS) as SectionKey[]).filter((x) => appliesTo(x, st.cls));
-  const hidden = all.filter((x) => SECTIONS[x].private && !seesPrivate);
+  const hidden = all.filter((x) => !s.seesPage(sid, x));
 
   const domainTable = (d: DomainKey) => {
     const D = DOMAINS[d];
@@ -153,8 +153,9 @@ export function PrintView() {
             <tr><th>תאריך לידה</th><td className="num">{st.birth}</td><th>ארץ לידה</th><td>{st.country}</td></tr>
           </tbody></table>
         </div>
-        {hidden.length > 0 && (
-          <div className="locked">מוסתרים, כי אין לך הרשאה לצפות בהם: {hidden.map((x) => SECTIONS[x].title).join(' · ')}.</div>
+        {hidden.length > 0 && (s.ownPagesOnly
+          ? <div className="locked">מוצגים רק הפרקים שבאחריותך. שאר התיק מוסתר, כי אין לך הרשאה לצפות בו.</div>
+          : <div className="locked">מוסתרים, כי אין לך הרשאה לצפות בהם: {hidden.map((x) => SECTIONS[x].title).join(' · ')}.</div>
         )}
         {all.filter((x) => !hidden.includes(x)).map((x) => (
           <section key={x} className="stack" style={{ gap: '.5rem' }}>

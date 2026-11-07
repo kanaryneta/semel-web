@@ -32,7 +32,7 @@ const ACT: Record<string, Action> = {
 const BY_ROLE: Partial<Record<RoleKey, Action[]>> = {
   mechanech: [ACT.parents, ACT.student],
   matal: [ACT.tests, ACT.interventions, ACT.files],
-  shiluv: [ACT.interventions],
+  shiluv: [ACT.tests],
   sal: [ACT.interventions],
   hachala: [ACT.interventions, ACT.files],
 };

@@ -46,17 +46,17 @@ export function Dashboard() {
             <span className="small muted">{x.n ? `מהפרקים מולאו לקראת ${fmtDate(PERIOD.deadline)}` : 'אין עדיין תלמידים ברשימה'}</span>
             <div className="row">
               {!x.n
-                ? <button className="btn sm quiet" onClick={() => s.go('semel', { cls: x.c, q: '' })}>הוספת תלמידים לרשימה</button>
+                ? s.listClasses().includes(x.c) && <button className="btn sm quiet" onClick={() => s.go('semel', { cls: x.c, q: '' })}>הוספת תלמידים לרשימה</button>
                 : <>
                   {!coord && <button className="btn sm quiet" onClick={() => s.openUnit('c' + x.c)}>לרשימת הכיתה</button>}
-                  {s.managesStaff && <button className="btn sm quiet" onClick={() => s.go('meeting', { unit: 'c' + x.c })}>הכנה לישיבה פדגוגית</button>}
+                  {s.followsStaff && <button className="btn sm quiet" onClick={() => s.go('meeting', { unit: 'c' + x.c })}>הכנה לישיבה פדגוגית</button>}
                 </>}
             </div>
           </div>
         ))}
       </div>
       {!coord && <AttentionList />}
-      {s.managesStaff && <><StaffProgress /><SecondFiller /></>}
+      {s.followsStaff && <><StaffProgress /><SecondFiller /></>}
     </div>
   );
 }
@@ -125,12 +125,12 @@ function StaffProgress() {
 
   return (
     <div className="card stack">
-      <div className="spread"><h2>מי עוד צריך למלא</h2><button className="btn sm quiet" onClick={() => s.go('staff')}>לשיבוץ המורים</button></div>
+      <div className="spread"><h2>מי עוד צריך למלא</h2>{s.managesStaff && <button className="btn sm quiet" onClick={() => s.go('staff')}>לשיבוץ המורים</button>}</div>
       {missing.length > 0 && (
         <div className="note alert">
           <b>יש פרקים שאף מורה לא משובץ/ת למלא:</b>
           <p>{missing.join(' · ')}</p>
-          <div><button className="btn sm" onClick={() => s.go('staff')}>לשיבוץ מורה</button></div>
+          {s.managesStaff && <div><button className="btn sm" onClick={() => s.go('staff')}>לשיבוץ מורה</button></div>}
         </div>
       )}
       <div className="tbl-wrap">

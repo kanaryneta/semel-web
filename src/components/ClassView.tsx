@@ -47,7 +47,9 @@ export function ClassView() {
   );
   // a homeroom teacher starts on her own class
   const cls = s.ui.cls && classes.includes(s.ui.cls) ? s.ui.cls : s.homeClasses().find((c) => classes.includes(c)) ?? classes[0];
-  const all = STUDENTS.filter((x) => x.cls === cls).sort(byName);
+  // the personal-basket teacher sees only her students
+  const all = STUDENTS.filter((x) => x.cls === cls && s.seesInClassView(x.i)).sort(byName);
+  const limited = STUDENTS.some((x) => x.cls === cls && !s.seesInClassView(x.i));
   const shown = s.ui.q ? all.filter((x) => `${x.first} ${x.last}`.includes(s.ui.q)) : all;
   const withFile = all.filter((x) => s.inSemel(x.i));
   const mine = new Set(s.units().flatMap((u) => u.ids));
@@ -57,15 +59,16 @@ export function ClassView() {
     return ITYPES.filter((t) => ts.has(t));
   };
   // how many students in the class get each kind of intervention
-  const counts = ITYPES.map((t) => [t, withFile.filter((x) => types(x.i).includes(t)).length] as const).filter(([, n]) => n);
+  // the integration teacher sees only מבדקי עמי״ת: no interventions
+  const counts = !s.ownPagesOnly ? ITYPES.map((t) => [t, withFile.filter((x) => types(x.i).includes(t)).length] as const).filter(([, n]) => n) : [];
 
   return (
     <div className="stack" style={{ gap: '1.5rem' }}>
       <div className="stack" style={{ gap: '.4rem' }}>
         <h1>מבט כיתתי · כיתה {cls}</h1>
         <p className="muted">
-          כל תלמידי הכיתה במבט אחד. <span className="cv-key" aria-hidden="true" /> בצהוב: תלמידים עם תיק סמ״ל, עם הציון האחרון שלהם
-          במבדק עמי״ת וסוגי ההתערבות שתועדו בתיק.
+          {limited ? 'רק התלמידים שלך בכיתה: מי שבתיעוד מקבל/ת התערבות מסוג סל אישי.' : 'כל תלמידי הכיתה במבט אחד.'} <span className="cv-key" aria-hidden="true" /> בצהוב: תלמידים עם תיק סמ״ל, עם הציון האחרון שלהם
+          במבדק עמי״ת{!s.ownPagesOnly && ' וסוגי ההתערבות שתועדו בתיק'}.
         </p>
       </div>
       <div className="spread">
@@ -121,7 +124,7 @@ export function ClassView() {
                       </div>
                     )}
                 </div>
-                <div className="cv-part">
+                {s.seesPage(st.i, 'interventions') && <div className="cv-part">
                   <span className="cv-lbl">התערבות</span>
                   <div className="cv-chips">
                     {ts.map((t) => <span key={t} className="chip itype">{t}</span>)}
@@ -134,7 +137,7 @@ export function ClassView() {
                         aria-label={`${name}: לא תועדה התערבות, להוספה`}>לא תועדה<span className="cv-long"> · להוספה</span> ←</button>
                       : <span className="chip empty">לא תועדה</span>)}
                   </div>
-                </div>
+                </div>}
               </div>
             );
           })}
