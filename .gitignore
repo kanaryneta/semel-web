@@ -1,4 +1,14 @@
 node_modules
 dist
+.next
 .DS_Store
 *.local
+*.tsbuildinfo
+next-env.d.ts
+# secrets: the database and storage keys (never in git)
+.env
+.env*
+!.env.example
+.vercel
+# made by `prisma generate`
+server/generated

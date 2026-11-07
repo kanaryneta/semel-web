@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { SERVER } from '../lib/remote';
 import { fmtDate, timeHM } from '../lib/util';
 import { useStore, type Notif } from '../store';
 import { ArchiveView } from './ArchiveView';
@@ -205,7 +206,9 @@ export function Shell() {
     ro.observe(el);
     return () => ro.disconnect();
   }, [nav.map((x) => x[1]).join('|'), s.data.scale]);
-  const DEMO = 'גרסת הדגמה · כל התלמידים, המורים והנתונים מומצאים · הנתונים נשמרים רק בדפדפן הזה';
+  // the demo ribbon: in the browser-only demo, or on a server that keeps demo data (none with real data)
+  const demo = !SERVER || s.demoServer;
+  const DEMO = `גרסת הדגמה · כל התלמידים, המורים והנתונים מומצאים · ${SERVER ? 'הנתונים נשמרים בשרת ומשותפים לכל הצוות' : 'הנתונים נשמרים רק בדפדפן הזה'}`;
 
   return (
     <>
@@ -225,7 +228,7 @@ export function Shell() {
           </div>
         </div>
       </header>
-      <div className="ribbon"><div className="wrap"><span className="ribbon-long">{DEMO}</span><span className="ribbon-short">גרסת הדגמה · הנתונים מומצאים</span></div></div>
+      {demo && <div className="ribbon"><div className="wrap"><span className="ribbon-long">{DEMO}</span><span className="ribbon-short">גרסת הדגמה · הנתונים מומצאים</span></div></div>}
       {menu && (
         <Drawer label="תפריט" title={R.name} sub={R.title} onClose={() => setMenu(false)}>
           <nav className="menu-nav" aria-label="ניווט ראשי">
@@ -234,7 +237,7 @@ export function Shell() {
             ))}
           </nav>
           <div className="menu-sec"><b>נגישות</b><A11yControls /></div>
-          <div className="menu-sec"><span className="small muted">חטיבת הביניים · שכבת ח׳ · {s.yearLabel}</span><span className="small muted">{DEMO}</span></div>
+          <div className="menu-sec"><span className="small muted">חטיבת הביניים · שכבת ח׳ · {s.yearLabel}</span>{demo && <span className="small muted">{DEMO}</span>}</div>
           <button className="btn quiet menu-out" onClick={() => s.logout()}>יציאה</button>
         </Drawer>
       )}
@@ -242,12 +245,14 @@ export function Shell() {
       <footer className="foot">
         <div className="wrap">
           {s.saveOk === false
-            ? <span className="err">⚠ השינויים האחרונים לא נשמרו: הדפדפן חוסם שמירה</span>
+            ? <span className="err">⚠ השינויים האחרונים לא נשמרו: {SERVER ? 'אין חיבור לשרת. ננסה שוב בעוד רגע' : 'הדפדפן חוסם שמירה'}</span>
             : <span>{s.lastSave ? `נשמר אוטומטית ✓ ${timeHM(s.lastSave)}` : 'כל שינוי נשמר אוטומטית'}</span>}
           <span>ניתוק אוטומטי אחרי 15 דקות בלי פעילות · כל צפייה בתיק נרשמת ביומן הגישה</span>
-          <button className={`btn link ${s.ui.resetArm ? 'danger' : ''}`} onClick={() => s.reset()}>
-            {s.ui.resetArm ? 'לחצו שוב כדי לאפס את נתוני ההדגמה' : 'איפוס נתוני ההדגמה'}
-          </button>
+          {s.canReset && (
+            <button className={`btn link ${s.ui.resetArm ? 'danger' : ''}`} onClick={() => s.reset()}>
+              {s.ui.resetArm ? (SERVER ? 'לחצו שוב כדי לאפס את נתוני ההדגמה אצל כולם' : 'לחצו שוב כדי לאפס את נתוני ההדגמה') : 'איפוס נתוני ההדגמה'}
+            </button>
+          )}
         </div>
       </footer>
     </>

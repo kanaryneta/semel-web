@@ -1,6 +1,7 @@
 /**
- * App state: the students' files (saved in this browser for the demo) and UI state.
- * In the real system the files live on a server; only this module would change.
+ * App state: the students' files and UI state.
+ * With NEXT_PUBLIC_SERVER=1 the data is kept on the server (lib/remote.ts) and the staff sign in with
+ * their ID number and a password; otherwise it is the demo, kept in this browser.
  */
 import { useSyncExternalStore } from 'react';
 import type { ByEntry, DomainKey, FormSectionKey, FormValues, ListSectionKey, RemovedEntry, Role, RoleKey, SectionKey, SemelEntry, StudentRecord, Unit, User, View } from './types';
@@ -10,7 +11,9 @@ import {
   ALL_CLASSES, BASE_SCHOOL, CLASSES, GRADE_ORDER, GRADE_ROLES, HATS, applySchool, classUp, gradeOf, type School, LIST_MANAGERS, ROLES, ROLE_LABEL, SEED_ASSIGN, SEED_MY_TAGS, SEED_REMOVED, SEED_SEMEL, SEED_USERS,
   SHORT_M, STAFF_ADMINS, STAFF_FOLLOWERS, FULL_ACCESS, ALL_PAGES_ROLES, STUDENTS, assignedIn, groupName, titleOf, unitsFor, type Assignment, type HatKey,
 } from './config/demoSchool';
-import { analyze, byPerson, draftLine, draftStrengths, inFileOrder, sectionState, studentProgress } from './lib/logic';
+import { analyze, byPerson, draftLine, draftStrengths, emptyRec, inFileOrder, sectionState, studentProgress } from './lib/logic';
+import { SERVER, Sync, api, type SyncData } from './lib/remote';
+import type { Snapshot } from './lib/sync';
 import { seed } from './lib/seed';
 import { byName, fmtDate, stem, todayISO, validId, yearAfter, yearBefore } from './lib/util';
 import { clearFiles, delFile, putFile } from './lib/files';
@@ -174,14 +177,94 @@ function load(): Persisted | null {
   return null;
 }
 
+/** Text size and display, remembered in this browser for the sign-in page (on the server they are each person's own). */
+const DISPLAY = 'semel-display';
+function cachedDisplay(): Pick<Persisted, 'scale' | 'theme'> {
+  try { const d = JSON.parse(localStorage.getItem(DISPLAY) ?? 'null'); if (d) return { scale: d.scale ?? 1, theme: d.theme }; } catch { /* blocked */ }
+  return { scale: 1 };
+}
+/** On the server: until the data arrives, a stand-in with no one's data in it. */
+const blankData = (): Persisted => ({ ...freshData(), ...cachedDisplay() });
+
 class Store {
-  data: Persisted = load() ?? freshData();
+  data: Persisted = SERVER ? blankData() : load() ?? freshData();
   ui: Ui = {
     user: null, auth: { step: 'id', id: '', err: '' }, view: 'home', unit: null, sid: 0, sec: null,
     bulk: { dom: null, idx: 0 }, filter: 'all', cls: null, grade: null, q: '', editTags: false, resetArm: false, toast: null,
   };
   lastSave: Date | null = null;
-  constructor() { this.catchUp(); }
+  constructor() { if (!SERVER) this.catchUp(); }
+
+  /* ---- the server (NEXT_PUBLIC_SERVER=1) ---- */
+  /** checking whether this browser is already signed in */
+  booting = SERVER;
+  /** the server keeps demo data: the demo reset is allowed (for the inclusion coordinator) */
+  demoServer = false;
+  sync = new Sync(() => this.data as unknown as SyncData, {
+    saved: (ok, err) => {
+      if (ok) this.lastSave = new Date();
+      else if (this.saveOk !== false) this.toast(`השינוי לא נשמר: ${err} ננסה שוב בעוד רגע. אל תסגרו את הדף.`);
+      this.saveOk = ok;
+      this.emit();
+    },
+    signedOut: (err) => { this.endLocal(err); },
+    reload: (err) => { this.toast(err); void this.enter(false); },
+    changed: (school) => { if (school) applySchool(this.school); this.emit(); },
+  });
+  /** On opening the site: already signed in (a session cookie) goes straight in; otherwise the sign-in page. */
+  private booted = false;
+  async boot() {
+    if (!SERVER || this.booted) return;
+    this.booted = true;
+    const err = await this.enter(true);
+    if (err) this.toast(err);
+    this.booting = false;
+    this.emit();
+  }
+  /** Loads everything from the server; `start`: and opens the person's first page. Returns an error to show, or null. */
+  private async enter(start: boolean): Promise<string | null> {
+    const r = await api<Snapshot>('/api/data');
+    if (!r.ok) return r.status === 401 ? null : r.error;
+    this.data = Sync.toData(r.data, () => freshData() as never, emptyRec) as unknown as Persisted;
+    applySchool(this.school);
+    this.demoServer = !!r.data.demo;
+    this.sync.adopt(r.data);
+    this.saveOk = null;
+    if (start || !this.userByTz(this.ui.user ?? '')) this.login(r.data.me);
+    this.catchUp();
+    this.emit();
+    return null;
+  }
+  /** Sign in with ID number and password. Returns an error to show, or null. */
+  async signIn(tz: string, password: string): Promise<string | null> {
+    const r = await api('/api/auth/login', { body: { tz, password } });
+    return r.ok ? (await this.enter(true)) ?? (this.ui.user ? null : 'הכניסה נכשלה. נסו שוב.') : r.error;
+  }
+  /** The first sign-in, or after a forgotten password: the coordinator's code and a new password. */
+  async firstSignIn(tz: string, code: string, password: string): Promise<string | null> {
+    const r = await api('/api/auth/setup', { body: { tz, code, password } });
+    return r.ok ? (await this.enter(true)) ?? (this.ui.user ? null : 'הכניסה נכשלה. נסו שוב.') : r.error;
+  }
+  /** Back to the sign-in page, forgetting the data in this browser. */
+  private endLocal(msg?: string) {
+    this.sync.clear();
+    this.data = blankData();
+    this.ui = { ...this.ui, user: null, view: 'home', unit: null, editTags: false, resetArm: false };
+    this.emit();
+    window.scrollTo({ top: 0 });
+    if (msg) this.toast(msg);
+  }
+  /** A one-time sign-in code for a teacher (the inclusion coordinator gives it to her). */
+  async issueCode(tz: string): Promise<{ code: string; expires: string } | string> {
+    await this.sync.flush(); // a teacher added a moment ago must reach the server first
+    const r = await api<{ code: string; expires: string }>('/api/staff/code', { body: { tz } });
+    return r.ok ? r.data : r.error;
+  }
+  /** Who already chose a password ('password'), who has a code waiting ('code'). */
+  async accountStates(): Promise<Record<string, 'password' | 'code' | 'none'> | null> {
+    const r = await api<Record<string, 'password' | 'code' | 'none'>>('/api/staff/code');
+    return r.ok ? r.data : null;
+  }
   /** whether the last change really reached storage (null: nothing changed yet) */
   saveOk: boolean | null = null;
   lastActive = Date.now();
@@ -225,6 +308,11 @@ class Store {
   update(fn: (d: Persisted) => void) { fn(this.data); this.save(); this.emit(); }
   /** Write to storage and read it back, so "saved" is only ever shown for data that is really there. */
   private save() {
+    if (SERVER) {
+      try { localStorage.setItem(DISPLAY, JSON.stringify({ scale: this.data.scale, theme: this.data.theme })); } catch { /* blocked */ }
+      if (this.ui.user) this.sync.schedule();
+      return;
+    }
     const json = JSON.stringify(this.data);
     let ok = false;
     try { localStorage.setItem(LS, json); ok = localStorage.getItem(LS) === json; } catch { /* blocked or full */ }
@@ -525,6 +613,14 @@ class Store {
     this.go(ROLES[u.role].dashboard && u.role !== 'hachala' ? 'dashboard' : 'home');
   }
   logout(msg?: string) {
+    if (SERVER) {
+      if (!this.ui.user) return;
+      // what is still on its way is sent first; only then the session ends and the data is forgotten here
+      this.ui.user = null;
+      this.emit();
+      void this.sync.flush(true).then(() => api('/api/auth/logout', { body: {}, keepalive: true })).finally(() => this.endLocal(msg));
+      return;
+    }
     this.setUi({ user: null, view: 'home', unit: null, editTags: false });
     window.scrollTo({ top: 0 });
     if (msg) this.toast(msg);
@@ -863,7 +959,9 @@ class Store {
       }
       this.fixRoles(d);
     });
-    this.toast(`${name} נוסף/ה למערכת${slot ? ` ושובץ/ה: ${this.slotName(slot.cls, slot.hat)}` : ''}. בגרסה האמיתית ${first} מקבל/ת SMS עם קישור, ונכנס/ת עם תעודת הזהות וקוד חד-פעמי.`);
+    this.toast(`${name} נוסף/ה למערכת${slot ? ` ושובץ/ה: ${this.slotName(slot.cls, slot.hat)}` : ''}. ${SERVER
+      ? `כדי להיכנס, ${first} צריך/ה קוד כניסה ממך.`
+      : `בגרסה האמיתית ${first} מקבל/ת SMS עם קישור, ונכנס/ת עם תעודת הזהות וקוד חד-פעמי.`}`);
     return null;
   }
 
@@ -937,8 +1035,22 @@ class Store {
   }
 
   /* ---- demo ---- */
+  /** On the server the demo reset is for everyone, so only the inclusion coordinator has it. */
+  get canReset() { return !SERVER || (this.demoServer && this.roleKey === 'hachala'); }
   reset() {
     if (!this.ui.resetArm) { this.setUi({ resetArm: true }); return; }
+    if (SERVER) {
+      this.ui.resetArm = false;
+      void (async () => {
+        await this.sync.flush();
+        const r = await api('/api/demo/reset', { body: {} });
+        if (!r.ok) { this.toast(r.error); return; }
+        clearFiles();
+        await this.enter(false);
+        this.toast('נתוני ההדגמה אופסו, אצל כולם.');
+      })();
+      return;
+    }
     this.data = freshData();
     clearFiles();
     this.ui.resetArm = false;

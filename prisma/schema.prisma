@@ -1,0 +1,89 @@
+// The database tables. After changing this file run `npm run db:migrate`, which updates the database
+// and writes a new migration in prisma/migrations.
+//
+// The data is kept as the app already shapes it (JSON), in three parts that change independently:
+// the school (staff, assignments, the Semel list), one row per student file, and each person's own settings.
+// `school` leaves room for more than one school later; for now there is one, "main".
+
+generator client {
+  provider = "prisma-client"
+  output   = "../server/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// The school's shared data: the staff and their roles, who is assigned where, the Semel list,
+/// the removed files, the messages to teachers, the school year and the archive of graduates.
+model SchoolDoc {
+  school    String   @id @default("main")
+  data      Json
+  version   Int      @default(1)
+  updatedAt DateTime @updatedAt
+  /// תעודת זהות of whoever changed it last
+  updatedBy String?
+}
+
+/// One student's Semel file: ratings, forms, logs, strengths.
+model StudentFile {
+  school    String   @default("main")
+  /// the student's number in the school's list
+  sid       Int
+  data      Json
+  version   Int      @default(1)
+  updatedAt DateTime @updatedAt
+  updatedBy String?
+
+  @@id([school, sid])
+  @@index([school, updatedAt])
+}
+
+/// One person's own settings: text size, display, quick actions, the bell, where she left off.
+model Prefs {
+  tz        String   @id
+  data      Json
+  updatedAt DateTime @updatedAt
+}
+
+/// How a person signs in. The person herself (name, role) is in the school's staff list (SchoolDoc).
+/// Passwords and codes are kept only as a scrypt hash.
+model Account {
+  tz            String    @id
+  passwordHash  String?
+  passwordSetAt DateTime?
+  /// the one-time code from the inclusion coordinator: for the first sign-in, or after a forgotten password
+  codeHash      String?
+  codeExpires   DateTime?
+  /// failed attempts in a row; at 5 the account is locked for 15 minutes
+  failed        Int       @default(0)
+  lockedUntil   DateTime?
+  createdAt     DateTime  @default(now())
+  sessions      Session[]
+}
+
+/// A signed-in browser. The cookie holds a random token; here only its SHA-256 is kept.
+model Session {
+  id        String   @id
+  tz        String
+  account   Account  @relation(fields: [tz], references: [tz], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  lastSeen  DateTime @default(now())
+
+  @@index([tz])
+}
+
+/// Who did what, and when: sign-ins, codes given, changes to files.
+model AuditLog {
+  id     BigInt   @id @default(autoincrement())
+  at     DateTime @default(now())
+  /// who (תעודת זהות), when known
+  tz     String?
+  action String
+  /// what it was about, e.g. "student:12"
+  target String?
+  ip     String?
+
+  @@index([at])
+  @@index([tz])
+}

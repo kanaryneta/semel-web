@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Status, Student } from '../types';
 import { PERIOD, STATUS_LABEL } from '../config/tik';
 import { daysLeft } from '../lib/logic';
+import { SERVER } from '../lib/remote';
 import { fmtDate, pctOf } from '../lib/util';
 import { useStore } from '../store';
 
@@ -134,7 +135,7 @@ export function Saves({ value, children }: { value: string | undefined; children
 /** The "saved automatically" line under a section, or a warning when the browser refuses to save. */
 export function SaveStatus() {
   const s = useStore();
-  if (s.saveOk === false) return <span className="saved fail">⚠ השינויים האחרונים לא נשמרו בדפדפן</span>;
+  if (s.saveOk === false) return <span className="saved fail">⚠ השינויים האחרונים לא נשמרו{SERVER ? ': אין חיבור לשרת' : ' בדפדפן'}</span>;
   return <span className="saved">✓ נשמר אוטומטית</span>;
 }
 

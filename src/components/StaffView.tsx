@@ -1,8 +1,9 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   ALL_CLASSES, CLASSES, CLASS_HATS, GRADE_ROLES, HATS, NEW_ROLES, ROLE_LABEL, ROLE_ORDER, STUDENTS, gradeOf, idsOf, studentsIn, type HatKey,
 } from '../config/demoSchool';
 import { yearLabel } from '../config/archive';
+import { SERVER } from '../lib/remote';
 import { fmtDate } from '../lib/util';
 import { useStore } from '../store';
 import type { RoleKey, User } from '../types';
@@ -28,6 +29,8 @@ export function StaffView() {
   const [pool, setPool] = useState(false);
   const [adding, setAdding] = useState<Adding | null>(null);
   const [swap, setSwap] = useState<string | null>(null);
+  /** the teacher whose sign-in code is shown */
+  const [codeFor, setCodeFor] = useState<User | null>(null);
   const gapsIn = (c: string) => CLASS_HATS.filter((h) => !s.assigned(c, h)).length;
   const onNew = (slot: Slot, typed: string) => setAdding({ slot, typed });
 
@@ -49,7 +52,7 @@ export function StaffView() {
         </div>
       </div>
 
-      {pool && <Pool onSwap={setSwap} onClose={() => setPool(false)} />}
+      {pool && <Pool onSwap={setSwap} onCode={setCodeFor} onClose={() => setPool(false)} />}
 
       <div className="grade-tabs" role="group" aria-label="בחירת שכבה">
         {grades.map((g) => {
@@ -77,7 +80,8 @@ export function StaffView() {
 
       {s.addsStaff && <YearEnd />}
 
-      {adding && <NewTeacher slot={adding.slot} typed={adding.typed} onClose={() => setAdding(null)} />}
+      {adding && <NewTeacher slot={adding.slot} typed={adding.typed} onClose={() => setAdding(null)} onAdded={(u) => { if (SERVER) setCodeFor(u); }} />}
+      {codeFor && <CodeDialog user={codeFor} onClose={() => setCodeFor(null)} />}
       {swap && <SwapDialog from={swap} onClose={() => setSwap(null)} />}
     </div>
   );
@@ -218,9 +222,13 @@ function SlotRow({ slot, label, sub, onNew }: { slot: Slot; label: string; sub?:
 }
 
 /** Everyone on the staff, what they do, and "replace": hands all of a teacher's places to another. */
-function Pool({ onSwap, onClose }: { onSwap: (from: string) => void; onClose: () => void }) {
+function Pool({ onSwap, onCode, onClose }: { onSwap: (from: string) => void; onCode: (u: User) => void; onClose: () => void }) {
   const s = useStore();
   const users = [...s.data.users].sort(byRole);
+  // on the server, the inclusion coordinator gives the sign-in codes: who already chose a password
+  const codes = SERVER && s.addsStaff;
+  const [signIn, setSignIn] = useState<Record<string, 'password' | 'code' | 'none'> | null>(null);
+  useEffect(() => { if (codes) void s.accountStates().then(setSignIn); }, [codes, s]);
   return (
     <section className="card stack" id="staff-pool" aria-label="מאגר המורים">
       <div className="stack" style={{ gap: '.1rem' }}>
@@ -232,7 +240,7 @@ function Pool({ onSwap, onClose }: { onSwap: (from: string) => void; onClose: ()
       </div>
       <div className="tbl-wrap">
         <table className="tbl">
-          <thead><tr><th>שם</th><th>תפקיד</th><th>שיבוצים</th><th /></tr></thead>
+          <thead><tr><th>שם</th><th>תפקיד</th><th>שיבוצים</th>{codes && <th>כניסה למערכת</th>}<th /></tr></thead>
           <tbody>
             {users.map((u) => {
               const n = s.assignsOf(u.name).length;
@@ -243,6 +251,14 @@ function Pool({ onSwap, onClose }: { onSwap: (from: string) => void; onClose: ()
                   <td><b>{u.name}</b>{u.addedBy && <div className="small muted">נוסף/ה ע״י {u.addedBy}</div>}</td>
                   <td className="small">{s.titleOf(u)}</td>
                   <td className="num">{grade ? 'כל השכבה' : n || <span className="muted">אין עדיין</span>}</td>
+                  {codes && (
+                    <td className="small">
+                      <div>{!signIn ? '…' : signIn[u.tz] === 'password' ? 'בחר/ה סיסמה' : signIn[u.tz] === 'code' ? 'קיבל/ה קוד, עוד לא נכנס/ה' : <span className="muted">עוד לא קיבל/ה קוד</span>}</div>
+                      {u.tz !== s.me.tz && (
+                        <button className="btn sm quiet" onClick={() => onCode(u)}>{signIn?.[u.tz] === 'password' ? 'קוד לסיסמה חדשה' : 'קוד כניסה'}</button>
+                      )}
+                    </td>
+                  )}
                   <td>{canSwap && <button className="btn sm quiet" onClick={() => onSwap(u.name)}>החלפה במורה אחר/ת</button>}</td>
                 </tr>
               );
@@ -281,7 +297,7 @@ function SwapDialog({ from, onClose }: { from: string; onClose: () => void }) {
 }
 
 /** A teacher who isn't in the system yet. Added from a class's place, she is assigned there at once. */
-function NewTeacher({ slot, typed, onClose }: { slot?: Slot; typed?: string; onClose: () => void }) {
+function NewTeacher({ slot, typed, onClose, onAdded }: { slot?: Slot; typed?: string; onClose: () => void; onAdded: (u: User) => void }) {
   const s = useStore();
   const H = slot && HATS[slot.hat];
   // "דנה לוי" typed in the search: first name and the rest
@@ -293,7 +309,10 @@ function NewTeacher({ slot, typed, onClose }: { slot?: Slot; typed?: string; onC
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const bad = s.addUser(f, slot);
-    if (bad) setErr(bad); else onClose();
+    if (bad) { setErr(bad); return; }
+    onClose();
+    const u = s.userByTz(f.tz.replace(/\D/g, '').padStart(9, '0'));
+    if (u) onAdded(u);
   };
   return (
     <Drawer label="הוספת מורה חדש/ה" title="הוספת מורה חדש/ה"
@@ -309,7 +328,7 @@ function NewTeacher({ slot, typed, onClose }: { slot?: Slot; typed?: string; onC
         <div className="field">
           <label htmlFor="nt-phone">טלפון נייד</label>
           <input className="input" id="nt-phone" inputMode="tel" placeholder="05X-XXXXXXX" value={f.phone} onChange={(e) => set({ phone: e.target.value })} />
-          <span className="small muted">לשם נשלח קוד הכניסה ב-SMS</span>
+          <span className="small muted">{SERVER ? 'כדי שאפשר יהיה ליצור קשר' : 'לשם נשלח קוד הכניסה ב-SMS'}</span>
         </div>
         <div className="field">
           <label htmlFor="nt-role">תפקיד</label>
@@ -327,8 +346,53 @@ function NewTeacher({ slot, typed, onClose }: { slot?: Slot; typed?: string; onC
         </div>
         {err && <p className="err" role="alert">{err}</p>}
         <button className="btn primary" type="submit">{slot ? 'הוספה ושיבוץ' : 'הוספה למערכת'}</button>
-        <p className="small muted">בגרסה האמיתית המורה מקבל/ת SMS עם קישור, ונכנס/ת עם תעודת הזהות וקוד חד-פעמי. בהדגמה אפשר להיכנס בשמו/ה מ״כניסה מהירה להדגמה״.</p>
+        <p className="small muted">{SERVER
+          ? 'אחרי ההוספה יופיע קוד כניסה חד-פעמי. מוסרים אותו למורה, והוא/היא בוחר/ת איתו סיסמה בכניסה הראשונה.'
+          : 'בגרסה האמיתית המורה מקבל/ת SMS עם קישור, ונכנס/ת עם תעודת הזהות וקוד חד-פעמי. בהדגמה אפשר להיכנס בשמו/ה מ״כניסה מהירה להדגמה״.'}</p>
       </form>
     </Drawer>
+  );
+}
+
+/**
+ * A one-time sign-in code for a teacher: for her first sign-in, or when she forgot her password.
+ * It is shown once, here; the server keeps only a hash of it. Her current password works until she uses it.
+ */
+function CodeDialog({ user, onClose }: { user: User; onClose: () => void }) {
+  const s = useStore();
+  const ref = useRef<HTMLDialogElement>(null);
+  const [got, setGot] = useState<{ code: string; expires: string } | string | null>(null);
+  const asked = useRef(false);
+  useEffect(() => {
+    const d = ref.current;
+    if (d && !d.open) d.showModal();
+    if (asked.current) return;
+    asked.current = true;
+    void s.issueCode(user.tz).then(setGot);
+  }, [s, user.tz]);
+  const close = () => ref.current?.close();
+  return (
+    <dialog ref={ref} className="confirm" aria-labelledby="code-title" onClose={onClose} onClick={(e) => { if (e.target === ref.current) close(); }}>
+      <div>
+        <h2 id="code-title">קוד כניסה ל{user.name}</h2>
+        {got === null ? <p className="muted" role="status">יוצר קוד…</p>
+          : typeof got === 'string' ? <p className="err" role="alert">{got}</p>
+          : (
+            <div className="stack">
+              <p className="num" style={{ fontSize: '2rem', fontWeight: 800, letterSpacing: '.15em', direction: 'ltr', textAlign: 'center' }}>
+                {got.code.slice(0, 4)} {got.code.slice(4)}
+              </p>
+              <p>
+                מסרו את הקוד ל{user.first} באופן אישי (פנים אל פנים, בטלפון או בהודעה פרטית). בכניסה הראשונה {user.first} בוחר/ת
+                ״כניסה ראשונה״, מקליד/ה תעודת זהות ואת הקוד, ובוחר/ת סיסמה משלו/ה.
+              </p>
+              <p className="small muted">
+                הקוד בתוקף עד {fmtDate(new Date(got.expires))}, לשימוש אחד. הקוד מופיע רק עכשיו: אם הוא ילך לאיבוד, יוצרים קוד חדש, והקודם מפסיק לעבוד.
+              </p>
+            </div>
+          )}
+        <div className="row"><button className="btn primary" autoFocus onClick={close}>סיום</button></div>
+      </div>
+    </dialog>
   );
 }

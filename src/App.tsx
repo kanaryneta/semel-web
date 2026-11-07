@@ -29,9 +29,12 @@ export function App() {
     return () => { clearInterval(tick); window.removeEventListener('pointerdown', touch); window.removeEventListener('keydown', touch); };
   }, [s]);
 
+  // on the server: is this browser already signed in?
+  useEffect(() => { void s.boot(); }, [s]);
+
   return (
     <>
-      {s.ui.user ? <Shell /> : <Login />}
+      {s.booting ? <main className="login wrap"><p className="muted" role="status">טוען…</p></main> : s.ui.user ? <Shell /> : <Login />}
       <div id="toast" role="status" aria-live="polite" hidden={!s.ui.toast}>{s.ui.toast}</div>
     </>
   );
