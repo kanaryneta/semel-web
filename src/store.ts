@@ -36,6 +36,8 @@ interface Persisted {
   last?: Record<string, Place>;
   /** the help boxes each teacher folded with "הבנתי" (by תעודת זהות) */
   seenHelp?: Record<string, string[]>;
+  /** the quick actions each teacher keeps on the home page, in order (by תעודת זהות); unset: their role's usual ones */
+  quick?: Record<string, string[]>;
   /** the school year: classes, and how far the students moved up since the demo began */
   school?: School;
   /** each student's past years in the school (class and homeroom teacher), for the archive */
@@ -360,6 +362,15 @@ class Store {
     if (msg) this.toast(msg);
   }
   setScale(s: number) { this.update((d) => { d.scale = s; }); }
+  /** The teacher's quick actions on the home page, or undefined when she never changed them (her role's usual ones). */
+  myQuick(): string[] | undefined { return this.data.quick?.[this.me.tz]; }
+  /** Adds a quick action (at the end) or takes it off; `cur` is what the teacher sees now. */
+  toggleQuick(key: string, label: string, cur: string[]) {
+    const me = this.me.tz;
+    const on = cur.includes(key);
+    this.update((d) => { d.quick = { ...d.quick, [me]: on ? cur.filter((x) => x !== key) : [...cur, key] }; });
+    this.toast(on ? `״${label}״ הוסר מהפעולות המהירות.` : `״${label}״ נוסף לפעולות המהירות.`);
+  }
   helpSeen(id: string) { return (this.data.seenHelp?.[this.me.tz] ?? []).includes(id); }
   setHelpSeen(id: string, seen: boolean) {
     const me = this.me.tz;

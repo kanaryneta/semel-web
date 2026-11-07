@@ -23,6 +23,9 @@ const ACT: Record<string, Action> = {
   student: { key: 'student', label: 'תיעוד שיחה עם תלמיד/ה', pick: 'לתיעוד שיחה אישית עם', sec: 'hobbies', focus: 'convo-student' },
   tests: { key: 'tests', label: 'מבדק עמי״ת', pick: 'למבדקי עמי״ת של', sec: 'tests' },
   interventions: { key: 'interventions', label: 'תיעוד התערבות', pick: 'להוספת התערבות בתיק של', sec: 'interventions', newEntry: true },
+  makav: { key: 'makav', label: 'מבדק מעק״ב', pick: 'למבדקי מעק״ב של', sec: 'makav' },
+  discussions: { key: 'discussions', label: 'תיעוד דיון או ישיבה', pick: 'להוספת דיון בתיק של', sec: 'discussions', newEntry: true },
+  diagnoses: { key: 'diagnoses', label: 'הוספת אבחון', pick: 'להוספת אבחון בתיק של', sec: 'diagnoses', newEntry: true },
   files: { key: 'files', label: 'העלאת מסמכים', pick: 'להעלאת מסמכים לתיק של', sec: 'files', focus: 'add-files' },
 };
 
@@ -34,20 +37,24 @@ const BY_ROLE: Partial<Record<RoleKey, Action[]>> = {
   hachala: [ACT.interventions, ACT.files],
 };
 
-/** "פעולות מהירות": the things a role adds most often, each one student away. */
+/** "פעולות מהירות": the things a teacher adds most often, each one student away. Each role starts with its usual ones; the + adds or removes. */
 export function QuickActions() {
   const s = useStore();
   const [open, setOpen] = useState<Action | null>(null);
   const [q, setQ] = useState('');
   const [grade, setGrade] = useState<string | null>(null);
   const [cls, setCls] = useState<string | null>(null);
-  const acts = BY_ROLE[s.roleKey] ?? [];
+  const [edit, setEdit] = useState(false);
   // only the students whose file has this page for this teacher (a homeroom teacher's conversations: her own class)
   const studentsFor = (a: Action) => [...new Set(s.units().flatMap((u) => u.ids))]
     .filter((i) => s.secsFor(i).includes(a.sec))
     .map((i) => STUDENTS[i]);
-  const shown = acts.filter((a) => studentsFor(a).length);
-  if (!shown.length) return null;
+  // every action this teacher can do: a page she fills for at least one student
+  const avail = Object.values(ACT).filter((a) => studentsFor(a).length);
+  if (!avail.length) return null;
+  // her own choice, or her role's usual ones
+  const cur = (s.myQuick() ?? (BY_ROLE[s.roleKey] ?? []).map((a) => a.key)).filter((k) => avail.some((a) => a.key === k));
+  const shown = cur.map((k) => ACT[k]);
 
   const close = () => { setOpen(null); setQ(''); setGrade(null); setCls(null); };
   const go = (sid: number) => {
@@ -115,7 +122,27 @@ export function QuickActions() {
       <h2 id="quick-h" className="quick-h">פעולות מהירות</h2>
       <div className="quick-btns">
         {shown.map((a) => <button key={a.key} className="btn" onClick={() => setOpen(a)}>{a.label}</button>)}
+        {!shown.length && <span className="small muted">אין פעולות שמורות. לוחצים על + כדי להוסיף.</span>}
+        <button className="btn quick-add" onClick={() => setEdit(true)} aria-label="הוספה והסרה של פעולות מהירות" title="הוספה והסרה של פעולות מהירות">
+          <span aria-hidden="true">+</span>
+        </button>
       </div>
+      {edit && (
+        <Drawer label="הפעולות המהירות שלי" title="הפעולות המהירות שלי" sub="מסמנים מה יופיע במסך הבית. רק את/ה רואה את הבחירה הזו." onClose={() => setEdit(false)}>
+          <div className="pick-list" role="group" aria-label="פעולות מהירות">
+            {avail.map((a) => {
+              const on = cur.includes(a.key);
+              return (
+                <button key={a.key} className={`pick-row fav${on ? ' on' : ''}`} aria-pressed={on} onClick={() => s.toggleQuick(a.key, a.label, cur)}>
+                  <span className="fav-mark" aria-hidden="true">{on ? '✓' : '+'}</span>
+                  <span className="pick-name">{a.label}</span>
+                  <span className="small muted">{on ? 'במועדפים · להסרה' : 'להוספה'}</span>
+                </button>
+              );
+            })}
+          </div>
+        </Drawer>
+      )}
       {open && (
         <Drawer label={open.label} title={open.label} sub={sub} onClose={close}>
           <input className="input" placeholder="חיפוש לפי שם, בכל הכיתות" aria-label="חיפוש תלמיד/ה לפי שם, בכל הכיתות" value={q} onChange={(e) => setQ(e.target.value)} />

@@ -145,6 +145,10 @@ textarea.input{min-height:6.5rem;resize:vertical;line-height:1.5}
 .pick-row .avatar{width:2.2rem;height:2.2rem;font-size:.85rem}
 .pick-name{font-weight:800;flex:1}
 .pick-row .chev{color:var(--accent);font-weight:800}
+.quick-add{min-width:3rem;padding:0;font-size:1.5rem;line-height:1;border-style:dashed}
+.fav-mark{flex:none;display:inline-grid;place-items:center;width:2.2rem;height:2.2rem;border-radius:50%;border:2px solid var(--line);font-weight:800;color:var(--muted)}
+.pick-row.fav.on{border-color:var(--ok);background:var(--ok-soft)}
+.pick-row.fav.on .fav-mark{background:var(--ok);border-color:var(--ok);color:var(--surface)}
 .hero-row{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:1rem}
 .deadline{display:flex;flex-direction:column;gap:.75rem}
 .deadline .big{font-family:var(--display);font-size:2.6rem;line-height:1;color:var(--accent)}
