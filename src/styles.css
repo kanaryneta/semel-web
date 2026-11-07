@@ -159,6 +159,9 @@ footer.foot .wrap{padding-block:1rem 2rem;display:flex;flex-wrap:wrap;gap:.5rem 
 .input{width:100%;min-height:3.2rem;padding:.5rem .9rem;border:2px solid var(--line);border-radius:8px;background:var(--surface);font-size:1.05rem}
 .input:focus{border-color:var(--accent);outline:none;box-shadow:0 0 0 3px var(--accent-soft)}
 textarea.input{min-height:6.5rem;resize:vertical;line-height:1.5}
+/* iPhone Safari gives a date field its own minimum width and ignores width:100%, so it ran past the card; this keeps it inside */
+input.input[type=date]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;text-align:start}
+input.input[type=date]::-webkit-date-and-time-value{text-align:start;min-height:1.5em}
 .input.big{font-size:1.5rem;letter-spacing:.2em;text-align:center;font-variant-numeric:tabular-nums;direction:ltr}
 .err{color:var(--bad);font-weight:700}
 /* the sign-in's full name: as tall as the fields under it, the hint in grey until a name is chosen */
