@@ -9,6 +9,7 @@ import { Burger, Drawer } from './common';
 import { Dashboard } from './Dashboard';
 import { HomeView, UnitView } from './Home';
 import { MeetingView } from './MeetingView';
+import { PasswordDialog } from './PasswordDialog';
 import { StaffView } from './StaffView';
 import { PrintView } from './PrintView';
 import { SemelView } from './SemelView';
@@ -149,15 +150,20 @@ function initials(name: string) {
 function UserMenu() {
   const s = useStore();
   const R = s.role;
+  const [pw, setPw] = useState(false);
   return (
-    <Pop id="user-panel" label={`${R.name} · ${R.title}`} className="avatar" face={<span aria-hidden="true">{initials(R.name)}</span>}>
-      {() => (
-        <>
-          <span className="stack" style={{ gap: '.1rem' }}><b>{R.name}</b><span className="small muted">{R.title}</span></span>
-          <button className="btn sm quiet" onClick={() => s.logout()}>התנתקות</button>
-        </>
-      )}
-    </Pop>
+    <>
+      <Pop id="user-panel" label={`${R.name} · ${R.title}`} className="avatar" face={<span aria-hidden="true">{initials(R.name)}</span>}>
+        {() => (
+          <>
+            <span className="stack" style={{ gap: '.1rem' }}><b>{R.name}</b><span className="small muted">{R.title}</span></span>
+            {SERVER && <button className="btn sm quiet" onClick={() => setPw(true)}>שינוי סיסמה</button>}
+            <button className="btn sm quiet" onClick={() => s.logout()}>התנתקות</button>
+          </>
+        )}
+      </Pop>
+      {pw && <PasswordDialog onClose={() => setPw(false)} />}
+    </>
   );
 }
 
@@ -187,6 +193,7 @@ export function Shell() {
   }[s.ui.view];
   // on a phone (or whenever the tabs don't fit) the navigation, accessibility and the user live in a side menu, opened from ☰
   const [menu, setMenu] = useState(false);
+  const [pw, setPw] = useState(false);
   // the tabs stay in the bar while they fit beside the name and the buttons; otherwise they move behind ☰
   const bar = useRef<HTMLDivElement>(null);
   const [narrow, setNarrow] = useState(false);
@@ -238,9 +245,11 @@ export function Shell() {
           </nav>
           <div className="menu-sec"><b>נגישות</b><A11yControls /></div>
           <div className="menu-sec"><span className="small muted">חטיבת הביניים · שכבת ח׳ · {s.yearLabel}</span>{demo && <span className="small muted">{DEMO}</span>}</div>
+          {SERVER && <button className="btn quiet" onClick={() => { setMenu(false); setPw(true); }}>שינוי סיסמה</button>}
           <button className="btn quiet menu-out" onClick={() => s.logout()}>יציאה</button>
         </Drawer>
       )}
+      {pw && <PasswordDialog onClose={() => setPw(false)} />}
       <main className={`page wrap v-${s.ui.view}`}><View /></main>
       <footer className="foot">
         <div className="wrap">

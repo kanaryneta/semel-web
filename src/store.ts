@@ -244,15 +244,25 @@ export class Store {
     this.emit();
     return null;
   }
-  /** Sign in with ID number and password. Returns an error to show, or null. */
-  async signIn(tz: string, password: string): Promise<string | null> {
-    const r = await api('/api/auth/login', { body: { tz, password } });
+  /**
+   * Sign in with ID number and password. Returns an error to show, null when signed in,
+   * or 'mustChange' when it was a temporary password: she chooses her own first (setPassword).
+   */
+  async signIn(tz: string, password: string): Promise<string | null | 'mustChange'> {
+    const r = await api<{ ok?: true; mustChange?: true }>('/api/auth/login', { body: { tz, password } });
+    if (!r.ok) return r.error;
+    if (r.data.mustChange) return 'mustChange';
+    return (await this.enter(true)) ?? (this.ui.user ? null : 'הכניסה נכשלה. נסו שוב.');
+  }
+  /** After a temporary password: the password she chose. Signs her in. Returns an error to show, or null. */
+  async setPassword(tz: string, temp: string, password: string): Promise<string | null> {
+    const r = await api('/api/auth/setup', { body: { tz, temp, password } });
     return r.ok ? (await this.enter(true)) ?? (this.ui.user ? null : 'הכניסה נכשלה. נסו שוב.') : r.error;
   }
-  /** The first sign-in, or after a forgotten password: the coordinator's code and a new password. */
-  async firstSignIn(tz: string, code: string, password: string): Promise<string | null> {
-    const r = await api('/api/auth/setup', { body: { tz, code, password } });
-    return r.ok ? (await this.enter(true)) ?? (this.ui.user ? null : 'הכניסה נכשלה. נסו שוב.') : r.error;
+  /** The signed-in person changes her own password. Returns an error to show, or null. */
+  async changePassword(current: string, next: string): Promise<string | null> {
+    const r = await api('/api/auth/password', { body: { current, next } });
+    return r.ok ? null : r.error;
   }
   /** Back to the sign-in page, forgetting the data in this browser. */
   private endLocal(msg?: string) {
@@ -263,15 +273,18 @@ export class Store {
     window.scrollTo({ top: 0 });
     if (msg) this.toast(msg);
   }
-  /** A one-time sign-in code for a teacher (the inclusion coordinator gives it to her). */
-  async issueCode(tz: string): Promise<{ code: string; expires: string } | string> {
+  /**
+   * The inclusion coordinator resets a teacher's password to a temporary one she made up and tells the teacher.
+   * Returns when it expires, or an error to show.
+   */
+  async resetPassword(tz: string, temp: string): Promise<{ expires: string } | string> {
     await this.sync.flush(); // a teacher added a moment ago must reach the server first
-    const r = await api<{ code: string; expires: string }>('/api/staff/code', { body: { tz } });
+    const r = await api<{ expires: string }>('/api/staff/password', { body: { tz, temp } });
     return r.ok ? r.data : r.error;
   }
-  /** Who already chose a password ('password'), who has a code waiting ('code'). */
-  async accountStates(): Promise<Record<string, 'password' | 'code' | 'none'> | null> {
-    const r = await api<Record<string, 'password' | 'code' | 'none'>>('/api/staff/code');
+  /** Who already chose a password ('password'), who has a temporary one waiting ('temp'). */
+  async accountStates(): Promise<Record<string, 'password' | 'temp' | 'none'> | null> {
+    const r = await api<Record<string, 'password' | 'temp' | 'none'>>('/api/staff/password');
     return r.ok ? r.data : null;
   }
   /** whether the last change really reached storage (null: nothing changed yet) */
@@ -969,7 +982,7 @@ export class Store {
       this.fixRoles(d);
     });
     this.toast(`${name} נוסף/ה למערכת${slot ? ` ושובץ/ה: ${this.slotName(slot.cls, slot.hat)}` : ''}. ${SERVER
-      ? `כדי להיכנס, ${first} צריך/ה קוד כניסה ממך.`
+      ? `כדי להיכנס, ${first} צריך/ה סיסמה זמנית ממך.`
       : `בגרסה האמיתית ${first} מקבל/ת SMS עם קישור, ונכנס/ת עם תעודת הזהות וקוד חד-פעמי.`}`);
     return null;
   }

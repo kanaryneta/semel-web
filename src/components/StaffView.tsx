@@ -29,8 +29,10 @@ export function StaffView() {
   const [pool, setPool] = useState(false);
   const [adding, setAdding] = useState<Adding | null>(null);
   const [swap, setSwap] = useState<string | null>(null);
-  /** the teacher whose sign-in code is shown */
-  const [codeFor, setCodeFor] = useState<User | null>(null);
+  /** the teacher whose password is being reset (to a temporary one) */
+  const [resetFor, setResetFor] = useState<User | null>(null);
+  /** counts the resets, so the pool shows who has a password now */
+  const [resets, setResets] = useState(0);
   const gapsIn = (c: string) => CLASS_HATS.filter((h) => !s.assigned(c, h)).length;
   const onNew = (slot: Slot, typed: string) => setAdding({ slot, typed });
 
@@ -52,7 +54,7 @@ export function StaffView() {
         </div>
       </div>
 
-      {pool && <Pool onSwap={setSwap} onCode={setCodeFor} onClose={() => setPool(false)} />}
+      {pool && <Pool onSwap={setSwap} onReset={setResetFor} resets={resets} onClose={() => setPool(false)} />}
 
       <div className="grade-tabs" role="group" aria-label="בחירת שכבה">
         {grades.map((g) => {
@@ -80,8 +82,8 @@ export function StaffView() {
 
       {s.addsStaff && <YearEnd />}
 
-      {adding && <NewTeacher slot={adding.slot} typed={adding.typed} onClose={() => setAdding(null)} onAdded={(u) => { if (SERVER) setCodeFor(u); }} />}
-      {codeFor && <CodeDialog user={codeFor} onClose={() => setCodeFor(null)} />}
+      {adding && <NewTeacher slot={adding.slot} typed={adding.typed} onClose={() => setAdding(null)} onAdded={(u) => { if (SERVER) setResetFor(u); }} />}
+      {resetFor && <ResetDialog user={resetFor} onClose={() => { setResetFor(null); setResets(resets + 1); }} />}
       {swap && <SwapDialog from={swap} onClose={() => setSwap(null)} />}
     </div>
   );
@@ -222,13 +224,13 @@ function SlotRow({ slot, label, sub, onNew }: { slot: Slot; label: string; sub?:
 }
 
 /** Everyone on the staff, what they do, and "replace": hands all of a teacher's places to another. */
-function Pool({ onSwap, onCode, onClose }: { onSwap: (from: string) => void; onCode: (u: User) => void; onClose: () => void }) {
+function Pool({ onSwap, onReset, resets, onClose }: { onSwap: (from: string) => void; onReset: (u: User) => void; resets: number; onClose: () => void }) {
   const s = useStore();
   const users = [...s.data.users].sort(byRole);
-  // on the server, the inclusion coordinator gives the sign-in codes: who already chose a password
+  // on the server, the inclusion coordinator resets passwords: who already chose one
   const codes = SERVER && s.addsStaff;
-  const [signIn, setSignIn] = useState<Record<string, 'password' | 'code' | 'none'> | null>(null);
-  useEffect(() => { if (codes) void s.accountStates().then(setSignIn); }, [codes, s]);
+  const [signIn, setSignIn] = useState<Record<string, 'password' | 'temp' | 'none'> | null>(null);
+  useEffect(() => { if (codes) void s.accountStates().then(setSignIn); }, [codes, s, resets]);
   return (
     <section className="card stack" id="staff-pool" aria-label="מאגר המורים">
       <div className="stack" style={{ gap: '.1rem' }}>
@@ -253,9 +255,9 @@ function Pool({ onSwap, onCode, onClose }: { onSwap: (from: string) => void; onC
                   <td className="num">{grade ? 'כל השכבה' : n || <span className="muted">אין עדיין</span>}</td>
                   {codes && (
                     <td className="small">
-                      <div>{!signIn ? '…' : signIn[u.tz] === 'password' ? 'בחר/ה סיסמה' : signIn[u.tz] === 'code' ? 'קיבל/ה קוד, עוד לא נכנס/ה' : <span className="muted">עוד לא קיבל/ה קוד</span>}</div>
+                      <div>{!signIn ? '…' : signIn[u.tz] === 'password' ? 'בחר/ה סיסמה' : signIn[u.tz] === 'temp' ? 'קיבל/ה סיסמה זמנית, עוד לא נכנס/ה' : <span className="muted">עוד אין סיסמה</span>}</div>
                       {u.tz !== s.me.tz && (
-                        <button className="btn sm quiet" onClick={() => onCode(u)}>{signIn?.[u.tz] === 'password' ? 'קוד לסיסמה חדשה' : 'קוד כניסה'}</button>
+                        <button className="btn sm quiet" onClick={() => onReset(u)}>{signIn?.[u.tz] === 'password' ? 'איפוס סיסמה' : 'סיסמה זמנית'}</button>
                       )}
                     </td>
                   )}
@@ -347,7 +349,7 @@ function NewTeacher({ slot, typed, onClose, onAdded }: { slot?: Slot; typed?: st
         {err && <p className="err" role="alert">{err}</p>}
         <button className="btn primary" type="submit">{slot ? 'הוספה ושיבוץ' : 'הוספה למערכת'}</button>
         <p className="small muted">{SERVER
-          ? 'אחרי ההוספה יופיע קוד כניסה חד-פעמי. מוסרים אותו למורה, והוא/היא בוחר/ת איתו סיסמה בכניסה הראשונה.'
+          ? 'אחרי ההוספה כותבים למורה סיסמה זמנית. בכניסה הראשונה המורה בוחר/ת איתה סיסמה משלו/ה.'
           : 'בגרסה האמיתית המורה מקבל/ת SMS עם קישור, ונכנס/ת עם תעודת הזהות וקוד חד-פעמי. בהדגמה אפשר להיכנס בשמו/ה מ״כניסה מהירה להדגמה״.'}</p>
       </form>
     </Drawer>
@@ -355,43 +357,62 @@ function NewTeacher({ slot, typed, onClose, onAdded }: { slot?: Slot; typed?: st
 }
 
 /**
- * A one-time sign-in code for a teacher: for her first sign-in, or when she forgot her password.
- * It is shown once, here; the server keeps only a hash of it. Her current password works until she uses it.
+ * The coordinator resets a teacher's password: she makes up a temporary password and tells it to the teacher.
+ * The teacher signs in with it once and must then choose her own. Her old password stops working.
  */
-function CodeDialog({ user, onClose }: { user: User; onClose: () => void }) {
+function ResetDialog({ user, onClose }: { user: User; onClose: () => void }) {
   const s = useStore();
   const ref = useRef<HTMLDialogElement>(null);
-  const [got, setGot] = useState<{ code: string; expires: string } | string | null>(null);
-  const asked = useRef(false);
-  useEffect(() => {
-    const d = ref.current;
-    if (d && !d.open) d.showModal();
-    if (asked.current) return;
-    asked.current = true;
-    void s.issueCode(user.tz).then(setGot);
-  }, [s, user.tz]);
+  const [temp, setTemp] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState<{ temp: string; expires: string } | null>(null);
+  useEffect(() => { const d = ref.current; if (d && !d.open) d.showModal(); }, []);
   const close = () => ref.current?.close();
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (busy) return;
+    const t = temp.trim();
+    if (t.length < 6) { setErr('הסיסמה הזמנית צריכה להיות באורך 6 תווים לפחות.'); return; }
+    setBusy(true); setErr('');
+    const r = await s.resetPassword(user.tz, t);
+    setBusy(false);
+    if (typeof r === 'string') setErr(r);
+    else setDone({ temp: t, expires: r.expires });
+  };
   return (
-    <dialog ref={ref} className="confirm" aria-labelledby="code-title" onClose={onClose} onClick={(e) => { if (e.target === ref.current) close(); }}>
+    <dialog ref={ref} className="confirm" aria-labelledby="reset-title" onClose={onClose} onClick={(e) => { if (e.target === ref.current) close(); }}>
       <div>
-        <h2 id="code-title">קוד כניסה ל{user.name}</h2>
-        {got === null ? <p className="muted" role="status">יוצר קוד…</p>
-          : typeof got === 'string' ? <p className="err" role="alert">{got}</p>
-          : (
-            <div className="stack">
-              <p className="num" style={{ fontSize: '2rem', fontWeight: 800, letterSpacing: '.15em', direction: 'ltr', textAlign: 'center' }}>
-                {got.code.slice(0, 4)} {got.code.slice(4)}
-              </p>
-              <p>
-                מסרו את הקוד ל{user.first} באופן אישי (פנים אל פנים, בטלפון או בהודעה פרטית). בכניסה הראשונה {user.first} בוחר/ת
-                ״כניסה ראשונה״, מקליד/ה תעודת זהות ואת הקוד, ובוחר/ת סיסמה משלו/ה.
-              </p>
-              <p className="small muted">
-                הקוד בתוקף עד {fmtDate(new Date(got.expires))}, לשימוש אחד. הקוד מופיע רק עכשיו: אם הוא ילך לאיבוד, יוצרים קוד חדש, והקודם מפסיק לעבוד.
-              </p>
+        <h2 id="reset-title">סיסמה זמנית ל{user.name}</h2>
+        {done ? (
+          <div className="stack">
+            <p className="num" style={{ fontSize: '1.6rem', fontWeight: 800, letterSpacing: '.08em', direction: 'ltr', textAlign: 'center' }}>{done.temp}</p>
+            <p>
+              אמרו ל{user.first} את הסיסמה הזמנית באופן אישי (פנים אל פנים, בטלפון או בהודעה פרטית). {user.first} נכנס/ת איתה
+              בדף הכניסה הרגיל, עם תעודת הזהות, ומיד בוחר/ת סיסמה שרק הוא/היא יודע/ת.
+            </p>
+            <p className="small muted">הסיסמה הזמנית עובדת פעם אחת, עד {fmtDate(new Date(done.expires))}. הסיסמה הקודמת של {user.first} כבר לא עובדת.</p>
+            <div className="row"><button className="btn primary" autoFocus onClick={close}>סיום</button></div>
+          </div>
+        ) : (
+          <form className="stack" onSubmit={submit}>
+            <p>
+              כתבו סיסמה זמנית ואמרו אותה ל{user.first}. בכניסה הראשונה {user.first} יתבקש/תתבקש לבחור סיסמה משלו/ה.
+              {' '}הסיסמה הקודמת של {user.first} תפסיק לעבוד.
+            </p>
+            <div className="field">
+              <label htmlFor="reset-temp">סיסמה זמנית</label>
+              <input className="input big" id="reset-temp" autoComplete="off" autoFocus value={temp} dir="ltr"
+                onChange={(e) => { setTemp(e.target.value); setErr(''); }} aria-describedby="reset-rule" />
+              <span className="small muted" id="reset-rule">6 תווים לפחות. לא 123456 ולא תעודת הזהות: עד שהיא תוחלף, היא המפתח לתיקים.</span>
             </div>
-          )}
-        <div className="row"><button className="btn primary" autoFocus onClick={close}>סיום</button></div>
+            {err && <p className="err" role="alert">{err}</p>}
+            <div className="row">
+              <button className="btn primary" type="submit" disabled={busy}>{busy ? 'רגע…' : 'איפוס הסיסמה'}</button>
+              <button className="btn quiet" type="button" onClick={close}>ביטול</button>
+            </div>
+          </form>
+        )}
       </div>
     </dialog>
   );
