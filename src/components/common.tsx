@@ -15,7 +15,7 @@ export function DeadlineCard() {
   const d = daysLeft();
   return (
     <div className="card deadline">
-      <span className="muted small"><b>מועד המילוי הבא</b> · {PERIOD.date}</span>
+      <span className="muted small"><b>מועד המילוי הבא</b><span className="dl-date"> · {PERIOD.date}</span></span>
       <div className="row">
         <span className="big num">{Math.max(d, 0)}</span>
         <span>{d > 0 ? <>ימים נשארו<br />עד {fmtDate(PERIOD.deadline)}</> : 'המועד עבר'}</span>
