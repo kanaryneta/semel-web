@@ -127,6 +127,8 @@ export interface FieldDef {
   half?: boolean;
   /** a short help line under the label */
   hint?: string;
+  /** a red "- שדה חובה" next to the label */
+  reqNote?: boolean;
   ph?: string;
   /** read-only value that comes from Mashov */
   src?: (s: Student) => string;

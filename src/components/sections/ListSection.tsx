@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { ListSectionKey } from '../../types';
-import { LISTS } from '../../config/forms';
+import { LISTS, NEW_ENTRY } from '../../config/forms';
 import { STUDENTS } from '../../config/demoSchool';
 import { missing } from '../../lib/logic';
 import { fmtDate } from '../../lib/util';
@@ -97,7 +97,7 @@ export function ListSection({ sid, sec }: { sid: number; sec: ListSectionKey }) 
               onFiles={(fs) => { s.addFiles(sid, sec, fileKey, fs); }} />
           </div>
         )
-        : <div><button className="btn primary add" onClick={() => setOpen(s.addEntry(sid, sec))}>+ {L.add}</button></div>}
+        : <div><button className="btn primary add" onClick={() => setOpen(s.addEntry(sid, sec, NEW_ENTRY[sec]))}>+ {L.add}</button></div>}
 
       {del && (
         <ConfirmDialog title="למחוק?" yes="מחיקה" danger onYes={() => s.delEntry(sid, sec, del)} onClose={() => setDel(null)}>

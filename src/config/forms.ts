@@ -351,8 +351,6 @@ const IN_CLASS = 'בכיתה';
 const AREAS = [...DOMAIN_ORDER.map((d) => DOMAINS[d].title), 'אחר'];
 /** in class, listening comprehension and attention are not intervention areas */
 const AREAS_CLASS = AREAS.filter((a) => a !== DOMAINS.listen.title && a !== DOMAINS.attention.title);
-/** shown only once "איפה ההתערבות?" is answered (and its own condition holds) */
-const afterKind = (d: FieldDef): FieldDef => ({ ...d, show: (f, st) => filled(f.kind) && (!d.show || d.show(f, st)) });
 const inClass = (opts: string[]) => (f: FormValues) => (f.kind === IN_CLASS ? opts : undefined);
 
 /** "הצעת המערכת" for an intervention in class: ticking a line adds it to the text */
@@ -419,6 +417,9 @@ const PICKS = {
   ],
 };
 
+/** what a new entry starts with (beyond today's date) */
+export const NEW_ENTRY: Partial<Record<ListSectionKey, FormValues>> = { interventions: { kind: IN_CLASS } };
+
 export const LISTS: Record<ListSectionKey, ListDef> = {
   diagnoses: {
     add: 'הוספת אבחון', none: 'לא ידוע על אבחון קודם',
@@ -440,29 +441,26 @@ export const LISTS: Record<ListSectionKey, ListDef> = {
       parts(v.area).map((a) => (a === 'אחר' ? v.area_o : a)).filter(Boolean).join(', '),
       v.start && `מ-${fmtDate(v.start)}`].filter(Boolean).join(' · '),
     fields: [
-      { k: 'itype', l: 'סוג התערבות', type: 'choice', opts: ['סל אישי', 'הכלה לימודית', 'הכלה רגשית-חברתית', 'שילוב', 'אל״ה'], req: true, wide: true },
+      { k: 'itype', l: 'סוג התערבות', type: 'choice', opts: ['סל אישי', 'הכלה לימודית', 'הכלה רגשית-חברתית', 'שילוב', 'אל״ה'], req: true, reqNote: true, wide: true },
       { k: 'kind', l: 'איפה ההתערבות?', type: 'choice', opts: [IN_CLASS, 'בשיעור, פרטני או קבוצתי'], req: true, wide: true },
       { k: 'giverC', l: 'מי נותן/ת את ההתערבות?', type: 'choice', opts: GIVERS_CLASS, other: true, req: true, wide: true, show: (f) => f.kind === IN_CLASS },
       { k: 'giver', l: 'מי נותן/ת את ההתערבות?', type: 'choice', opts: GIVERS, other: true, req: true, wide: true, show: (f) => filled(f.kind) && f.kind !== IN_CLASS },
       { g: 'התערבות מחוץ לבית הספר', hint: 'המידע מועבר על ידי ההורים או באישורם.', show: (f) => f.giver === 'גורם חוץ בית ספרי' },
       { k: 'start', l: 'תאריך התחלה', type: 'date', req: true, half: true },
       { k: 'freq', l: 'תדירות שבועית', type: 'choice', opts: ['שעה', 'שעתיים', '3 שעות', '4 שעות ומעלה'], req: true, wide: true, show: (f) => filled(f.kind) && f.kind !== IN_CLASS },
-      // the area and everything under it wait for "איפה ההתערבות?", since both depend on it
-      ...([
-        { k: 'area', l: 'תחום ההתערבות', type: 'multi', opts: AREAS_CLASS, other: true, req: true, wide: true, hint: 'אפשר לסמן כמה', show: (f) => f.kind === IN_CLASS },
-        { k: 'area', l: 'תחום ההתערבות', type: 'multi', opts: AREAS, other: true, req: true, wide: true, hint: 'אפשר לסמן כמה', show: (f) => f.kind !== IN_CLASS },
-        { k: 'reason', l: 'סיבת ההתערבות', type: 'textarea', req: true, picks: inClass(PICKS.reason) },
-        { k: 'goals', l: 'מטרות', type: 'textarea', req: true, picks: inClass(PICKS.goals) },
-        { k: 'desc', l: 'תיאור ההתערבות עם התלמיד/ה', type: 'textarea', req: true, hint: 'מה עושים, באיזו מסגרת, עם אילו חומרים', picks: inClass(PICKS.desc) },
-        { k: 'measure', l: 'מדדים להצלחה', type: 'textarea', req: true, hint: 'איך יודעים שההתערבות עובדת', picks: inClass(PICKS.measure) },
-        { g: 'תוצאות ההתערבות והשפעתה · 31.12' },
-        { k: 'r1', l: 'תוצאות ו/או השפעת ההתערבות', type: 'multi', opts: RESULTS, list: true, other: true, req: true, wide: true, hint: 'אפשר לסמן כמה' },
-        { k: 'r1rec', l: 'המלצות', type: 'textarea' },
-        // the end-of-year results open once the 31.12 ones are in, so the form stays short until then
-        { g: 'תוצאות ההתערבות והשפעתה · 31.5', hint: 'למילוי בסוף השנה', show: (f) => filled(f.r1) },
-        { k: 'r2', l: 'תוצאות ו/או השפעת ההתערבות', type: 'multi', opts: RESULTS, list: true, other: true, wide: true, hint: 'אפשר לסמן כמה', show: (f) => filled(f.r1) },
-        { k: 'r2rec', l: 'המלצות', type: 'textarea', show: (f) => filled(f.r2) },
-      ] as FieldDef[]).map(afterKind),
+      { k: 'area', l: 'תחום ההתערבות', type: 'multi', opts: AREAS_CLASS, other: true, req: true, wide: true, hint: 'אפשר לסמן כמה', show: (f) => f.kind === IN_CLASS },
+      { k: 'area', l: 'תחום ההתערבות', type: 'multi', opts: AREAS, other: true, req: true, wide: true, hint: 'אפשר לסמן כמה', show: (f) => f.kind !== IN_CLASS },
+      { k: 'reason', l: 'סיבת ההתערבות', type: 'textarea', req: true, picks: inClass(PICKS.reason) },
+      { k: 'goals', l: 'מטרות', type: 'textarea', req: true, picks: inClass(PICKS.goals) },
+      { k: 'desc', l: 'תיאור ההתערבות עם התלמיד/ה', type: 'textarea', req: true, hint: 'מה עושים, באיזו מסגרת, עם אילו חומרים', picks: inClass(PICKS.desc) },
+      { k: 'measure', l: 'מדדים להצלחה', type: 'textarea', req: true, hint: 'איך יודעים שההתערבות עובדת', picks: inClass(PICKS.measure) },
+      { g: 'תוצאות ההתערבות והשפעתה · 31.12' },
+      { k: 'r1', l: 'תוצאות ו/או השפעת ההתערבות', type: 'multi', opts: RESULTS, list: true, other: true, req: true, wide: true, hint: 'אפשר לסמן כמה' },
+      { k: 'r1rec', l: 'המלצות', type: 'textarea' },
+      // the end-of-year results open once the 31.12 ones are in, so the form stays short until then
+      { g: 'תוצאות ההתערבות והשפעתה · 31.5', hint: 'למילוי בסוף השנה', show: (f) => filled(f.r1) },
+      { k: 'r2', l: 'תוצאות ו/או השפעת ההתערבות', type: 'multi', opts: RESULTS, list: true, other: true, wide: true, hint: 'אפשר לסמן כמה', show: (f) => filled(f.r1) },
+      { k: 'r2rec', l: 'המלצות', type: 'textarea', show: (f) => filled(f.r2) },
     ],
   },
 

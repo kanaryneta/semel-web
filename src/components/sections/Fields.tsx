@@ -42,6 +42,7 @@ function Field({ f, vals, set, setMany, st, r, sid, idp }: FieldsProps & { f: Fi
   const cls = `field${wide ? ' wide' : ''}${f.half ? ' half' : ''}`;
   const optional = f.k && !f.req && !f.src && f.type !== 'check' && <span className="muted small"> (לא חובה)</span>;
   const hint = f.hint && <p className="small muted">{f.hint}</p>;
+  const reqNote = f.reqNote && <span className="req-note"> - שדה חובה</span>;
   const other = f.other && parts(v).includes('אחר') && (
     <Saves value={vals[`${f.k}_o`]}>
       <input className="input" aria-label={`${f.l}: אחר, פירוט`} placeholder="מה? (חובה)" value={vals[`${f.k}_o`] ?? ''}
@@ -90,7 +91,7 @@ function Field({ f, vals, set, setMany, st, r, sid, idp }: FieldsProps & { f: Fi
       };
       return (
         <div className={cls} id={id}>
-          <span className="lbl" id={`${id}-l`}>{f.l}{optional}</span>
+          <span className="lbl" id={`${id}-l`}>{f.l}{reqNote}{optional}</span>
           {hint}
           <div className={f.list ? 'checklist' : 'choices'} role="group" aria-labelledby={`${id}-l`}>
             {optsOf(f, st).map((o) => (
@@ -109,7 +110,7 @@ function Field({ f, vals, set, setMany, st, r, sid, idp }: FieldsProps & { f: Fi
       const label = (x: string) => f.rate!.find((o) => o[0] === x)?.[1] ?? x;
       return (
         <div className={cls} id={id}>
-          <span className="lbl" id={`${id}-l`}>{f.l}{optional}</span>
+          <span className="lbl" id={`${id}-l`}>{f.l}{reqNote}{optional}</span>
           {hint}
           {sg && (
             <div className="suggest small">

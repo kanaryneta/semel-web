@@ -477,3 +477,4 @@ select.input{cursor:pointer}
 .picks{display:flex;flex-direction:column;align-items:flex-start;gap:.4rem;margin-bottom:.4rem}
 .picks .checklist{align-self:stretch}
 .picks .checklist .opt{font-weight:500}
+.req-note{color:var(--bad);font-weight:600}
