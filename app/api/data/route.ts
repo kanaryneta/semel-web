@@ -1,7 +1,7 @@
-import { BadPatch, Conflict, checkPatch, load, save } from '../../../server/data';
+import { BadPatch, Conflict, Denied, checkPatch, load, save } from '../../../server/data';
 import { body, fail, json, sameOrigin } from '../../../server/http';
 import { schoolData, staffMember } from '../../../server/school';
-import { currentTz, endSession } from '../../../server/session';
+import { audit, currentTz, endSession } from '../../../server/session';
 
 /** The signed-in person (תעודת זהות), if she is still on the staff; otherwise the answer to send. */
 async function who(req: Request): Promise<string | Response> {
@@ -31,6 +31,10 @@ export async function POST(req: Request) {
   } catch (e) {
     if (e instanceof Conflict) return fail(409, 'מישהו אחר כבר העביר את בית הספר לשנה הבאה. הנתונים נטענים מחדש.');
     if (e instanceof BadPatch) return fail(400, 'השינוי לא נשמר: הוא לא במבנה הנכון.');
+    if (e instanceof Denied) {
+      await audit(req, tz, 'edit-denied', e.message.slice(0, 200));
+      return fail(403, 'השינוי לא נשמר: אין לך הרשאה לשנות את זה. הנתונים נטענים מחדש.');
+    }
     throw e;
   }
 }

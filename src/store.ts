@@ -3,7 +3,8 @@
  * With NEXT_PUBLIC_SERVER=1 the data is kept on the server (lib/remote.ts) and the staff sign in with
  * their ID number and a password; otherwise it is the demo, kept in this browser.
  */
-import { useSyncExternalStore } from 'react';
+// (the namespace, not the named hook: the server imports this module for its rules, and has no such hook)
+import * as React from 'react';
 import type { ByEntry, DomainKey, FormSectionKey, FormValues, ListSectionKey, RemovedEntry, Role, RoleKey, SectionKey, SemelEntry, StudentRecord, Unit, User, View } from './types';
 import { BASE_TAGS, DOMAINS, DOMAIN_ORDER, PERIOD, SECTIONS, appliesTo, periodOf } from './config/tik';
 import { LISTS } from './config/forms';
@@ -47,7 +48,7 @@ export interface StaffMsg {
   text: string;
 }
 
-interface Persisted {
+export interface Persisted {
   recs: StudentRecord[];
   scale: number;
   /** light or dark display, chosen in the accessibility menu; unset follows the device */
@@ -186,14 +187,21 @@ function cachedDisplay(): Pick<Persisted, 'scale' | 'theme'> {
 /** On the server: until the data arrives, a stand-in with no one's data in it. */
 const blankData = (): Persisted => ({ ...freshData(), ...cachedDisplay() });
 
-class Store {
-  data: Persisted = SERVER ? blankData() : load() ?? freshData();
+/**
+ * The app's state and every rule of who sees and does what.
+ * The server uses the same class (server/access.ts) to check each request against the same rules: `new Store(data)`.
+ */
+export class Store {
+  data: Persisted;
   ui: Ui = {
     user: null, auth: { step: 'id', id: '', err: '' }, view: 'home', unit: null, sid: 0, sec: null,
     bulk: { dom: null, idx: 0 }, filter: 'all', cls: null, grade: null, q: '', editTags: false, resetArm: false, toast: null,
   };
   lastSave: Date | null = null;
-  constructor() { if (!SERVER) this.catchUp(); }
+  constructor(data?: Persisted) {
+    this.data = data ?? (SERVER ? blankData() : load() ?? freshData());
+    if (!SERVER && !data) this.catchUp();
+  }
 
   /* ---- the server (NEXT_PUBLIC_SERVER=1) ---- */
   /** checking whether this browser is already signed in */
@@ -973,6 +981,8 @@ class Store {
   get nextRollover() { return `${this.school.year + 1}-07-01`; }
   /** Runs the move up for every 1.7 that has passed (the app may not have been opened on the day). */
   catchUp() {
+    // on the server the move up changes every file, so only the inclusion coordinator's browser runs it (the server checks)
+    if (SERVER && (!this.ui.user || this.roleKey !== 'hachala')) return;
     let n = 0;
     while (todayISO() >= this.nextRollover && n++ < 10) this.rollover(true);
   }
@@ -1066,6 +1076,6 @@ export const store = new Store();
 
 /** Subscribe a component to the store; returns the store itself. */
 export function useStore() {
-  useSyncExternalStore(store.subscribe, store.getVersion);
+  React.useSyncExternalStore(store.subscribe, store.getVersion);
   return store;
 }

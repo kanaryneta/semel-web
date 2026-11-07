@@ -4,7 +4,8 @@
  * the entry itself keeps only the file's id, name and size. In the real system only this module changes:
  * putFile/getFile/delFile talk to the school's secure server instead.
  */
-import { useSyncExternalStore } from 'react';
+// (the namespace, not the named hook: the server imports this module for its rules, and has no such hook)
+import * as React from 'react';
 
 const DB = 'semel-web-files';
 const OS = 'files';
@@ -93,7 +94,7 @@ const PHONE = '(hover:none) and (pointer:coarse)';
 const mq = () => (typeof matchMedia === 'function' ? matchMedia(PHONE) : null);
 /** A touch device (phone or tablet): it gets "scan with the camera"; a computer gets "upload a file". */
 export function usePhone(): boolean {
-  return useSyncExternalStore(
+  return React.useSyncExternalStore(
     (cb) => { const m = mq(); m?.addEventListener('change', cb); return () => m?.removeEventListener('change', cb); },
     () => !!mq()?.matches,
   );

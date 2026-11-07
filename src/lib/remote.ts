@@ -150,7 +150,8 @@ export class Sync {
     const r = await api<Pick<Snapshot, 'now' | 'school' | 'recs'>>('/api/data', { body: patch, keepalive });
     if (!r.ok) {
       if (r.status === 401) { this.stop(); this.hooks.signedOut(r.error); return; }
-      if (r.status === 409) { this.stop(); this.hooks.reload(r.error); return; }
+      // 409: someone else moved the school up a year; 403: a change she may not make. Either way: start again from the server's copy
+      if (r.status === 409 || r.status === 403) { this.stop(); this.hooks.reload(r.error); return; }
       this.failures++;
       this.hooks.saved(false, r.error);
       // try again, a little later each time

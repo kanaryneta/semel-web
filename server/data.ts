@@ -1,13 +1,15 @@
 /**
  * Reading and saving the school's data (see src/lib/sync.ts for the shape).
- *
- * Still to come: what each person may read and change is checked in the app only.
- * Until the server checks it too, only demo data may be kept here.
+ * Every read is filtered, and every change checked, by the person's permissions (access.ts).
  */
 import { PREF_KEYS, DISPLAY_KEYS, SCHOOL_KEYS, apply, safePath, type Op, type Patch, type Snapshot } from '../src/lib/sync';
+import type { StudentRecord } from '../src/types';
+import { accessFor, type Access } from './access';
 import { prisma } from './db';
 import type { Prisma } from './generated/prisma/client';
 import { SCHOOL, ensureSeeded } from './school';
+
+export { Denied } from './access';
 
 /** Changes saved a moment before "since" may still have been on their way: ask a little back. */
 const OVERLAP_MS = 15_000;
@@ -15,21 +17,35 @@ const OVERLAP_MS = 15_000;
 const asJson = (x: unknown) => x as Prisma.InputJsonValue;
 const pick = (o: Record<string, unknown>, keys: readonly string[]) => Object.fromEntries(keys.filter((k) => k in o).map((k) => [k, o[k]]));
 
-/** Everything this person needs, or (with `since`) what changed since then. */
-export async function load(tz: string, since: Date | null): Promise<Snapshot> {
+/** The school and every student's file as they are now, and the person's permissions over them. */
+async function current(tz: string) {
   await ensureSeeded();
-  const now = new Date();
-  const after = since && new Date(since.getTime() - OVERLAP_MS);
-  const [school, recs, prefs] = await Promise.all([
-    prisma.schoolDoc.findFirst({ where: { school: SCHOOL, ...(after && { updatedAt: { gt: after } }) } }),
-    prisma.studentFile.findMany({ where: { school: SCHOOL, ...(after && { updatedAt: { gt: after } }) }, orderBy: { sid: 'asc' } }),
-    since ? null : prisma.prefs.findUnique({ where: { tz } }),
+  const [school, files] = await Promise.all([
+    prisma.schoolDoc.findUniqueOrThrow({ where: { school: SCHOOL } }),
+    prisma.studentFile.findMany({ where: { school: SCHOOL }, orderBy: { sid: 'asc' } }),
   ]);
+  const recs: StudentRecord[] = [];
+  files.forEach((f) => { recs[f.sid] = f.data as unknown as StudentRecord; });
+  const data = school.data as Record<string, unknown>;
+  return { school, data, files, recs, access: accessFor(data, recs, tz) };
+}
+
+const recsFor = (access: Access, rows: { sid: number; data: unknown }[]) =>
+  Object.fromEntries(rows.map((r) => [String(r.sid), access.recFor(r.sid, r.data as StudentRecord)]));
+
+/** Everything this person may see, or (with `since`) what changed since then. */
+export async function load(tz: string, since: Date | null): Promise<Snapshot> {
+  const now = new Date();
+  const [{ school, data, files, access }, prefs] = await Promise.all([current(tz), since ? null : prisma.prefs.findUnique({ where: { tz } })]);
+  const after = since && new Date(since.getTime() - OVERLAP_MS);
+  // when the school changed (an assignment, the list), what she may see may have changed too: send every file again
+  const schoolChanged = !after || school.updatedAt > after;
+  const rows = schoolChanged ? files : files.filter((f) => f.updatedAt > after);
   return {
     now: now.toISOString(),
     me: tz,
-    ...(school && { school: pick(school.data as Record<string, unknown>, SCHOOL_KEYS) }),
-    ...(recs.length && { recs: Object.fromEntries(recs.map((r) => [String(r.sid), r.data])) }),
+    ...(schoolChanged && { school: pick(access.schoolFor(data), SCHOOL_KEYS) }),
+    ...(rows.length && { recs: recsFor(access, rows) }),
     ...(!since && { prefs: (prefs?.data as Record<string, unknown>) ?? {} }),
     ...(process.env.SEMEL_DEMO === '1' && { demo: true }),
   };
@@ -56,10 +72,11 @@ export function checkPatch(x: unknown): Patch {
 
 /**
  * Saves a patch in one transaction, and returns the files and school data as they are now
- * (with what others changed meanwhile), for the app to take in.
+ * (with what others changed meanwhile, as she may see them), for the app to take in.
+ * A change she may not make refuses the whole patch (Denied).
  */
 export async function save(tz: string, patch: Patch): Promise<Pick<Snapshot, 'now' | 'school' | 'recs'>> {
-  await ensureSeeded();
+  const { access } = await current(tz);
   return prisma.$transaction(async (tx) => {
     const out: Pick<Snapshot, 'now' | 'school' | 'recs'> = { now: new Date().toISOString() };
 
@@ -71,9 +88,9 @@ export async function save(tz: string, patch: Patch): Promise<Pick<Snapshot, 'no
       const was = cur.school as { year?: number } | undefined;
       // (the school year changes only in the move up)
       if (next?.year !== undefined && was?.year !== undefined && next.year <= was.year) throw new Conflict('year');
-      const data = { ...cur, ...patch.school };
+      const data = { ...cur, ...access.checkSchool(cur, patch.school) };
       await tx.schoolDoc.update({ where: { school: SCHOOL }, data: { data: asJson(data), version: { increment: 1 }, updatedBy: tz } });
-      out.school = pick(data, SCHOOL_KEYS);
+      out.school = pick(access.schoolFor(data), SCHOOL_KEYS);
     }
 
     const sids = Object.keys(patch.recs ?? {}).map(Number);
@@ -83,10 +100,10 @@ export async function save(tz: string, patch: Patch): Promise<Pick<Snapshot, 'no
       const have = new Map(rows.map((r) => [r.sid, r.data]));
       out.recs = {};
       for (const sid of sids) {
-        const data = apply(have.get(sid) ?? {}, patch.recs![String(sid)]);
+        const data = access.applyRec(sid, have.get(sid) ?? {}, patch.recs![String(sid)], apply);
         if (have.has(sid)) await tx.studentFile.update({ where: { school_sid: { school: SCHOOL, sid } }, data: { data: asJson(data), version: { increment: 1 }, updatedBy: tz } });
         else await tx.studentFile.create({ data: { school: SCHOOL, sid, data: asJson(data), updatedBy: tz } });
-        out.recs[String(sid)] = data;
+        out.recs[String(sid)] = access.recFor(sid, data as unknown as StudentRecord);
       }
     }
 
