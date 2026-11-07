@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
-  ALL_CLASSES, CLASSES, CLASS_HATS, GRADE_ROLES, HATS, NEW_ROLES, ROLE_LABEL, ROLE_ORDER, STUDENTS, gradeOf, idsOf, studentsIn, type HatKey,
+  ALL_CLASSES, CLASSES, CLASS_HATS, GRADE_ROLES, HATS, NEW_ROLES, ROLE_LABEL, ROLE_ORDER, STUDENTS, gradeOf, hasRole, idsOf, rolesOf, studentsIn, type HatKey,
 } from '../config/demoSchool';
 import { yearLabel } from '../config/archive';
 import { SERVER } from '../lib/remote';
@@ -134,7 +134,8 @@ function YearEnd() {
 /** The people who cover the whole grade (there can be more than one, e.g. two counsellors). Only the inclusion coordinator hands these over. */
 function GradeRoles() {
   const s = useStore();
-  const candidates: PickOpt[] = s.data.users.filter((u) => !GRADE_ROLES.includes(u.role)).sort(byRole)
+  // anyone who doesn't have this role yet (a teacher keeps her classes, with the grade-wide role on top)
+  const candidates = (rk: RoleKey): PickOpt[] => s.data.users.filter((u) => !hasRole(u, rk, 'hachala')).sort(byRole)
     .map((u) => ({ name: u.name, sub: s.titleOf(u), group: 'להעביר את התפקיד ל:' }));
   return (
     <div className="card stack" style={{ gap: '.75rem' }}>
@@ -152,7 +153,7 @@ function GradeRoles() {
                 <span className="slot-l">{k === 0 && <b>{ROLE_LABEL[rk]}</b>}</span>
                 {s.addsStaff && !self ? (
                   <TeacherPicker label={`${ROLE_LABEL[rk]}${h ? `: ${h.name}` : ''}`} value={h?.name ?? ''} empty={h ? undefined : 'לא שובץ/ה'} gap={!h}
-                    opts={candidates} onPick={(name) => name && s.setGradeRole(rk, h?.name ?? null, name)} />
+                    opts={candidates(rk)} onPick={(name) => name && s.setGradeRole(rk, h?.name ?? null, name)} />
                 ) : <span>{h?.name ?? '—'}{self && <span className="small muted"> (את/ה)</span>}</span>}
               </div>
             );
@@ -205,8 +206,8 @@ function SlotRow({ slot, label, sub, onNew }: { slot: Slot; label: string; sub?:
   const H = HATS[slot.hat];
   const who = s.assigned(slot.cls, slot.hat);
   // the people whose job this is come first (the homeroom teachers for "מחנך/ת", the integration teachers for "מורת שילוב")
-  const fits = (u: User) => (H.role ? u.role === H.role : u.role === 'morah' || u.role === 'mechanech');
-  const users = s.data.users.filter((u) => u.role !== 'hachala').sort(byRole);
+  const fits = (u: User) => (H.role ? hasRole(u, H.role) : hasRole(u, 'morah', 'mechanech'));
+  const users = s.data.users.filter((u) => !hasRole(u, 'hachala')).sort(byRole);
   const opts: PickOpt[] = [
     ...users.filter(fits).map((u) => ({ name: u.name, sub: s.titleOf(u), group: 'מתאימים לתפקיד' })),
     ...users.filter((u) => !fits(u)).map((u) => ({ name: u.name, sub: s.titleOf(u), group: 'שאר הצוות' })),
@@ -246,8 +247,8 @@ function Pool({ onSwap, onReset, resets, onClose }: { onSwap: (from: string) => 
           <tbody>
             {users.map((u) => {
               const n = s.assignsOf(u.name).length;
-              const grade = GRADE_ROLES.includes(u.role);
-              const canSwap = u.role !== 'hachala' && (n > 0 || (grade && s.addsStaff)) && (!grade || s.addsStaff);
+              const grade = hasRole(u, ...GRADE_ROLES);
+              const canSwap = !hasRole(u, 'hachala') && (n > 0 || (grade && s.addsStaff)) && (!grade || s.addsStaff);
               return (
                 <tr key={u.tz}>
                   <td><b>{u.name}</b>{u.addedBy && <div className="small muted">נוסף/ה ע״י {u.addedBy}</div>}</td>
@@ -278,13 +279,14 @@ function SwapDialog({ from, onClose }: { from: string; onClose: () => void }) {
   const old = s.userByName(from)!;
   const [to, setTo] = useState('');
   const places = s.assignsOf(from).sort((a, b) => a.cls.localeCompare(b.cls)).map((a) => s.slotName(a.cls, a.hat));
-  const grade = GRADE_ROLES.includes(old.role);
-  const others = s.data.users.filter((u) => u.name !== from && u.role !== 'hachala' && !(grade && GRADE_ROLES.includes(u.role))).sort(byRole);
+  const gradeRole = rolesOf(old).find((r) => GRADE_ROLES.includes(r));
+  const grade = !!gradeRole;
+  const others = s.data.users.filter((u) => u.name !== from && !hasRole(u, 'hachala') && !(gradeRole && hasRole(u, gradeRole))).sort(byRole);
   return (
     <ConfirmDialog title={`החלפה של ${from}`} yes={to ? `להעביר ל${to}` : 'בחרו מורה'} onYes={() => to && s.replacePerson(from, to)} onClose={onClose}>
       <div className="stack">
         <p>
-          {grade ? <>התפקיד <b>{ROLE_LABEL[old.role]}</b>{places.length > 0 && ' וכל השיבוצים'}</> : 'כל השיבוצים'} של {from} יעברו למורה שתבחרו
+          {grade ? <>התפקיד <b>{ROLE_LABEL[gradeRole!]}</b>{places.length > 0 && ' וכל השיבוצים'}</> : 'כל השיבוצים'} של {from} יעברו למורה שתבחרו
           {places.length > 0 && <>: {places.join(' · ')}</>}. מה ש{from} כבר מילא/ה נשאר בתיקים.
         </p>
         <div className="field">
@@ -304,7 +306,8 @@ function NewTeacher({ slot, typed, onClose, onAdded }: { slot?: Slot; typed?: st
   const H = slot && HATS[slot.hat];
   // "דנה לוי" typed in the search: first name and the rest
   const [first, ...last] = (typed ?? '').split(/\s+/);
-  const [f, setF] = useState({ first: first ?? '', last: last.join(' '), tz: '', phone: '', role: (H?.role ?? 'morah') as RoleKey, male: false });
+  const [f, setF] = useState({ first: first ?? '', last: last.join(' '), tz: '', phone: '', roles: [H?.role ?? 'morah'] as RoleKey[], male: false });
+  const toggle = (rk: RoleKey) => set({ roles: f.roles.includes(rk) ? f.roles.filter((r) => r !== rk) : [...f.roles, rk] });
   const [err, setErr] = useState('');
   const was = slot && s.assigned(slot.cls, slot.hat);
   const set = (p: Partial<typeof f>) => { setF({ ...f, ...p }); setErr(''); };
@@ -332,13 +335,19 @@ function NewTeacher({ slot, typed, onClose, onAdded }: { slot?: Slot; typed?: st
           <input className="input" id="nt-phone" inputMode="tel" placeholder="05X-XXXXXXX" value={f.phone} onChange={(e) => set({ phone: e.target.value })} />
           <span className="small muted">{SERVER ? 'כדי שאפשר יהיה ליצור קשר' : 'לשם נשלח קוד הכניסה ב-SMS'}</span>
         </div>
-        <div className="field">
-          <label htmlFor="nt-role">תפקיד</label>
-          <select className="input" id="nt-role" value={f.role} onChange={(e) => set({ role: e.target.value as RoleKey })}>
-            {NEW_ROLES.map((rk) => <option key={rk} value={rk}>{ROLE_LABEL[rk]}</option>)}
-          </select>
+        <fieldset className="field role-picks">
+          <legend className="lbl">תפקידים</legend>
+          <span className="small muted">אפשר לסמן כמה, למשל מחנך/ת וגם מורה למתמטיקה</span>
+          <div className="role-grid">
+            {NEW_ROLES.map((rk) => (
+              <label key={rk} className={`role-pick${f.roles.includes(rk) ? ' on' : ''}`}>
+                <input type="checkbox" checked={f.roles.includes(rk)} onChange={() => toggle(rk)} />
+                {ROLE_LABEL[rk]}
+              </label>
+            ))}
+          </div>
           {slot?.hat === 'homeroom' && <span className="small muted">מי שמשובץ/ת כמחנך/ת מקבל/ת את תפקיד המחנך/ת</span>}
-        </div>
+        </fieldset>
         <div className="field">
           <span className="lbl" id="nt-g">לשון פנייה</span>
           <div className="tabs" role="group" aria-labelledby="nt-g">

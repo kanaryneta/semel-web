@@ -60,7 +60,7 @@ export class Access {
     this.mine = new Set(s.units().flatMap((u) => u.ids));
     // and the ones she follows: her classes (the class view) and, for the coordinators and the counsellor, the grade (the dashboard)
     const classes = new Set(s.viewClasses());
-    if (ROLES[s.roleKey].dashboard) (s.roleKey === 'hachala' ? ALL_CLASSES : CLASSES).forEach((c) => classes.add(c));
+    if (ROLES[s.roleKey].dashboard) (s.is('hachala') ? ALL_CLASSES : CLASSES).forEach((c) => classes.add(c));
     this.seen = new Set(
       STUDENTS.filter((st) => {
         const listed = s.inSemel(st.i) || !!s.removedOf(st.i);
@@ -157,7 +157,7 @@ export class Access {
     out.msgs = ((school.msgs as StaffMsg[] | undefined) ?? []).filter((m) => m.to.includes(me.name) || m.from === me.name);
     if (!s.seesWholeArchive) out.graduates = ((school.graduates as ArchivedFile[] | undefined) ?? []).filter((f) => f.years.some((y) => y.homeroom === me.name));
     // the students' past classes are kept for the move up a year, which only the inclusion coordinator runs
-    if (s.roleKey !== 'hachala') delete out.past;
+    if (!s.is('hachala')) delete out.past;
     return out;
   }
 
@@ -188,7 +188,7 @@ export class Access {
         out[k] = v;
       } else {
         // users, assign, school, past, graduates, rolled
-        if (s.roleKey !== 'hachala') throw new Denied(k);
+        if (!s.is('hachala')) throw new Denied(k);
         out[k] = v;
       }
     }

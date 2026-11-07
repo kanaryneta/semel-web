@@ -12,6 +12,7 @@
  */
 import { prisma } from './db';
 import { schoolData, staffMember } from './school';
+import { hasRole } from '../src/config/demoSchool';
 import type { User } from '../src/types';
 import { hashSecret, passwordProblem, sameSecret, verifySecret } from './secrets';
 
@@ -49,7 +50,7 @@ async function wrongTry(tz: string, failed: number) {
 async function setupCodeOpen(school: Record<string, unknown>, tz: string): Promise<boolean> {
   const users = (school.users as User[] | undefined) ?? [];
   if (!/^\d{10,20}$/.test(process.env.SEMEL_SETUP_CODE ?? '')) return false;
-  const coordinators = users.filter((u) => u.role === 'hachala').map((u) => u.tz);
+  const coordinators = users.filter((u) => hasRole(u, 'hachala')).map((u) => u.tz);
   if (!coordinators.includes(tz)) return false;
   return !(await prisma.account.count({ where: { tz: { in: coordinators }, passwordHash: { not: null } } }));
 }
