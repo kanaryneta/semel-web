@@ -27,12 +27,12 @@ export function StaffView() {
   const grades = [...new Set(classes.map(gradeOf))].sort((x, y) => x.localeCompare(y, 'he'));
   const [grade, setGrade] = useState<string | null>(grades.length === 1 ? grades[0] : null);
   const [pool, setPool] = useState(false);
+  /** the password reset section (the inclusion coordinator, on the server) */
+  const [reset, setReset] = useState(false);
   const [adding, setAdding] = useState<Adding | null>(null);
   const [swap, setSwap] = useState<string | null>(null);
   /** the teacher whose password is being reset (to a temporary one) */
   const [resetFor, setResetFor] = useState<User | null>(null);
-  /** counts the resets, so the pool shows who has a password now */
-  const [resets, setResets] = useState(0);
   const gapsIn = (c: string) => CLASS_HATS.filter((h) => !s.assigned(c, h)).length;
   const onNew = (slot: Slot, typed: string) => setAdding({ slot, typed });
 
@@ -50,11 +50,17 @@ export function StaffView() {
           <button className="btn" aria-expanded={pool} aria-controls="staff-pool" onClick={() => setPool(!pool)}>
             {pool ? 'הסתרת מאגר המורים' : `צפייה במאגר המורים (${s.data.users.length})`}
           </button>
+          {SERVER && s.addsStaff && (
+            <button className="btn" aria-expanded={reset} aria-controls="staff-reset" onClick={() => setReset(!reset)}>
+              {reset ? 'הסתרת איפוס סיסמה' : 'איפוס סיסמה'}
+            </button>
+          )}
           {s.addsStaff && <button className="btn primary" onClick={() => setAdding({})}>+ הוספת מורה חדש/ה</button>}
         </div>
       </div>
 
-      {pool && <Pool onSwap={setSwap} onReset={setResetFor} resets={resets} onClose={() => setPool(false)} />}
+      {reset && <ResetCard onClose={() => setReset(false)} />}
+      {pool && <Pool onSwap={setSwap} onClose={() => setPool(false)} />}
 
       <div className="grade-tabs" role="group" aria-label="בחירת שכבה">
         {grades.map((g) => {
@@ -83,7 +89,7 @@ export function StaffView() {
       {s.addsStaff && <YearEnd />}
 
       {adding && <NewTeacher slot={adding.slot} typed={adding.typed} onClose={() => setAdding(null)} onAdded={(u) => { if (SERVER) setResetFor(u); }} />}
-      {resetFor && <ResetDialog user={resetFor} onClose={() => { setResetFor(null); setResets(resets + 1); }} />}
+      {resetFor && <ResetDialog user={resetFor} onClose={() => setResetFor(null)} />}
       {swap && <SwapDialog from={swap} onClose={() => setSwap(null)} />}
     </div>
   );
@@ -224,13 +230,9 @@ function SlotRow({ slot, label, sub, onNew }: { slot: Slot; label: string; sub?:
 }
 
 /** Everyone on the staff, what they do, and "replace": hands all of a teacher's places to another. */
-function Pool({ onSwap, onReset, resets, onClose }: { onSwap: (from: string) => void; onReset: (u: User) => void; resets: number; onClose: () => void }) {
+function Pool({ onSwap, onClose }: { onSwap: (from: string) => void; onClose: () => void }) {
   const s = useStore();
   const users = [...s.data.users].sort(byRole);
-  // on the server, the inclusion coordinator resets passwords: who already chose one
-  const codes = SERVER && s.addsStaff;
-  const [signIn, setSignIn] = useState<Record<string, 'password' | 'temp' | 'none'> | null>(null);
-  useEffect(() => { if (codes) void s.accountStates().then(setSignIn); }, [codes, s, resets]);
   return (
     <section className="card stack" id="staff-pool" aria-label="מאגר המורים">
       <div className="stack" style={{ gap: '.1rem' }}>
@@ -242,7 +244,7 @@ function Pool({ onSwap, onReset, resets, onClose }: { onSwap: (from: string) => 
       </div>
       <div className="tbl-wrap">
         <table className="tbl">
-          <thead><tr><th>שם</th><th>תפקיד</th><th>שיבוצים</th>{codes && <th>כניסה למערכת</th>}<th /></tr></thead>
+          <thead><tr><th>שם</th><th>תפקיד</th><th>שיבוצים</th><th /></tr></thead>
           <tbody>
             {users.map((u) => {
               const n = s.assignsOf(u.name).length;
@@ -253,14 +255,6 @@ function Pool({ onSwap, onReset, resets, onClose }: { onSwap: (from: string) => 
                   <td><b>{u.name}</b>{u.addedBy && <div className="small muted">נוסף/ה ע״י {u.addedBy}</div>}</td>
                   <td className="small">{s.titleOf(u)}</td>
                   <td className="num">{grade ? 'כל השכבה' : n || <span className="muted">אין עדיין</span>}</td>
-                  {codes && (
-                    <td className="small">
-                      <div>{!signIn ? '…' : signIn[u.tz] === 'password' ? 'בחר/ה סיסמה' : signIn[u.tz] === 'temp' ? 'קיבל/ה סיסמה זמנית, עוד לא נכנס/ה' : <span className="muted">עוד אין סיסמה</span>}</div>
-                      {u.tz !== s.me.tz && (
-                        <button className="btn sm quiet" onClick={() => onReset(u)}>{signIn?.[u.tz] === 'password' ? 'איפוס סיסמה' : 'סיסמה זמנית'}</button>
-                      )}
-                    </td>
-                  )}
                   <td>{canSwap && <button className="btn sm quiet" onClick={() => onSwap(u.name)}>החלפה במורה אחר/ת</button>}</td>
                 </tr>
               );
@@ -356,19 +350,48 @@ function NewTeacher({ slot, typed, onClose, onAdded }: { slot?: Slot; typed?: st
   );
 }
 
+/** Whether she already chose a password, as a second line in the list. */
+const SIGN_IN: Record<'password' | 'temp' | 'none', string> = { password: 'בחר/ה סיסמה', temp: 'קיבל/ה סיסמה זמנית, עוד לא נכנס/ה', none: 'עוד אין סיסמה' };
+
 /**
- * The coordinator resets a teacher's password: she makes up a temporary password and tells it to the teacher.
- * The teacher signs in with it once and must then choose her own. Her old password stops working.
+ * Resetting a password: type part of a teacher's name, choose her from the list, write a temporary password.
+ * She signs in with it once and must then choose her own. Only the inclusion coordinator, on the server.
  */
-function ResetDialog({ user, onClose }: { user: User; onClose: () => void }) {
+function ResetCard({ onClose }: { onClose: () => void }) {
   const s = useStore();
-  const ref = useRef<HTMLDialogElement>(null);
+  const [who, setWho] = useState('');
+  const [states, setStates] = useState<Record<string, 'password' | 'temp' | 'none'> | null>(null);
+  const [n, setN] = useState(0);
+  useEffect(() => { void s.accountStates().then(setStates); }, [s, n]);
+  const user = s.userByName(who);
+  const opts: PickOpt[] = [...s.data.users].filter((u) => u.tz !== s.me.tz).sort(byRole).map((u) => ({
+    name: u.name, sub: `${s.titleOf(u)}${states ? ` · ${SIGN_IN[states[u.tz] ?? 'none']}` : ''}`, group: 'מאגר המורים',
+  }));
+  return (
+    <section className="card stack" id="staff-reset" aria-label="איפוס סיסמה">
+      <div className="stack" style={{ gap: '.1rem' }}>
+        <div className="spread"><h2>איפוס סיסמה</h2><button className="btn sm quiet" onClick={onClose}>סגירה</button></div>
+        <p className="small muted">
+          למורה חדש/ה, או למי ששכח/ה את הסיסמה: בוחרים את המורה, כותבים סיסמה זמנית ואומרים אותה למורה.
+          בכניסה הבאה המורה בוחר/ת סיסמה שרק הוא/היא יודע/ת. את הסיסמה שלך משנים ב״שינוי סיסמה״ בתפריט האישי.
+        </p>
+      </div>
+      <div className="field">
+        <span className="lbl" id="reset-who">המורה</span>
+        <TeacherPicker label="המורה שהסיסמה שלו/ה מתאפסת" value={who} empty="הקלידו שם או חלק ממנו" opts={opts} onPick={setWho} />
+      </div>
+      {user && <ResetForm key={user.tz} user={user} onDone={() => setN(n + 1)} onAnother={() => setWho('')} />}
+    </section>
+  );
+}
+
+/** The temporary password for one teacher, and then what to tell her. */
+function ResetForm({ user, onDone, onAnother, onCancel }: { user: User; onDone?: () => void; onAnother?: () => void; onCancel?: () => void }) {
+  const s = useStore();
   const [temp, setTemp] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<{ temp: string; expires: string } | null>(null);
-  useEffect(() => { const d = ref.current; if (d && !d.open) d.showModal(); }, []);
-  const close = () => ref.current?.close();
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (busy) return;
@@ -378,41 +401,52 @@ function ResetDialog({ user, onClose }: { user: User; onClose: () => void }) {
     const r = await s.resetPassword(user.tz, t);
     setBusy(false);
     if (typeof r === 'string') setErr(r);
-    else setDone({ temp: t, expires: r.expires });
+    else { setDone({ temp: t, expires: r.expires }); onDone?.(); }
   };
+  if (done) {
+    return (
+      <div className="stack" role="status">
+        <p>הסיסמה הזמנית של <b>{user.name}</b>:</p>
+        <p className="num" style={{ fontSize: '1.6rem', fontWeight: 800, letterSpacing: '.08em', direction: 'ltr', textAlign: 'center' }}>{done.temp}</p>
+        <p>
+          אמרו אותה ל{user.first} באופן אישי (פנים אל פנים, בטלפון או בהודעה פרטית). {user.first} נכנס/ת איתה
+          בדף הכניסה הרגיל, עם תעודת הזהות, ומיד בוחר/ת סיסמה שרק הוא/היא יודע/ת.
+        </p>
+        <p className="small muted">הסיסמה הזמנית עובדת פעם אחת, עד {fmtDate(new Date(done.expires))}. הסיסמה הקודמת של {user.first} כבר לא עובדת.</p>
+        {onAnother && <div className="row"><button className="btn" onClick={onAnother}>איפוס למורה נוסף/ת</button></div>}
+      </div>
+    );
+  }
+  return (
+    <form className="stack" onSubmit={submit}>
+      <div className="field">
+        <label htmlFor={`reset-temp-${user.tz}`}>סיסמה זמנית ל{user.name}</label>
+        <input className="input big" id={`reset-temp-${user.tz}`} autoComplete="off" autoFocus value={temp} dir="ltr"
+          onChange={(e) => { setTemp(e.target.value); setErr(''); }} aria-describedby={`reset-rule-${user.tz}`} />
+        <span className="small muted" id={`reset-rule-${user.tz}`}>6 תווים לפחות. לא 123456 ולא תעודת הזהות: עד שהיא תוחלף, היא המפתח לתיקים. הסיסמה הקודמת של {user.first} תפסיק לעבוד.</span>
+      </div>
+      {err && <p className="err" role="alert">{err}</p>}
+      <div className="row">
+        <button className="btn primary" type="submit" disabled={busy}>{busy ? 'רגע…' : 'איפוס הסיסמה'}</button>
+        {onCancel && <button className="btn quiet" type="button" onClick={onCancel}>ביטול</button>}
+      </div>
+    </form>
+  );
+}
+
+/** Right after adding a teacher: her first temporary password. */
+function ResetDialog({ user, onClose }: { user: User; onClose: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [done, setDone] = useState(false);
+  useEffect(() => { const d = ref.current; if (d && !d.open) d.showModal(); }, []);
+  const close = () => ref.current?.close();
   return (
     <dialog ref={ref} className="confirm" aria-labelledby="reset-title" onClose={onClose} onClick={(e) => { if (e.target === ref.current) close(); }}>
-      <div>
+      <div className="stack">
         <h2 id="reset-title">סיסמה זמנית ל{user.name}</h2>
-        {done ? (
-          <div className="stack">
-            <p className="num" style={{ fontSize: '1.6rem', fontWeight: 800, letterSpacing: '.08em', direction: 'ltr', textAlign: 'center' }}>{done.temp}</p>
-            <p>
-              אמרו ל{user.first} את הסיסמה הזמנית באופן אישי (פנים אל פנים, בטלפון או בהודעה פרטית). {user.first} נכנס/ת איתה
-              בדף הכניסה הרגיל, עם תעודת הזהות, ומיד בוחר/ת סיסמה שרק הוא/היא יודע/ת.
-            </p>
-            <p className="small muted">הסיסמה הזמנית עובדת פעם אחת, עד {fmtDate(new Date(done.expires))}. הסיסמה הקודמת של {user.first} כבר לא עובדת.</p>
-            <div className="row"><button className="btn primary" autoFocus onClick={close}>סיום</button></div>
-          </div>
-        ) : (
-          <form className="stack" onSubmit={submit}>
-            <p>
-              כתבו סיסמה זמנית ואמרו אותה ל{user.first}. בכניסה הראשונה {user.first} יתבקש/תתבקש לבחור סיסמה משלו/ה.
-              {' '}הסיסמה הקודמת של {user.first} תפסיק לעבוד.
-            </p>
-            <div className="field">
-              <label htmlFor="reset-temp">סיסמה זמנית</label>
-              <input className="input big" id="reset-temp" autoComplete="off" autoFocus value={temp} dir="ltr"
-                onChange={(e) => { setTemp(e.target.value); setErr(''); }} aria-describedby="reset-rule" />
-              <span className="small muted" id="reset-rule">6 תווים לפחות. לא 123456 ולא תעודת הזהות: עד שהיא תוחלף, היא המפתח לתיקים.</span>
-            </div>
-            {err && <p className="err" role="alert">{err}</p>}
-            <div className="row">
-              <button className="btn primary" type="submit" disabled={busy}>{busy ? 'רגע…' : 'איפוס הסיסמה'}</button>
-              <button className="btn quiet" type="button" onClick={close}>ביטול</button>
-            </div>
-          </form>
-        )}
+        {!done && <p>כדי להיכנס בפעם הראשונה, {user.first} צריך/ה סיסמה זמנית ממך.</p>}
+        <ResetForm user={user} onDone={() => setDone(true)} onCancel={done ? undefined : close} />
+        {done && <div className="row"><button className="btn primary" autoFocus onClick={close}>סיום</button></div>}
       </div>
     </dialog>
   );
