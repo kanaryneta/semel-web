@@ -5,6 +5,7 @@
  */
 import { changePassword, resetPassword, setPassword, signIn, tempProblem } from '../server/accounts';
 import { prisma } from '../server/db';
+import { passwordProblem } from '../server/secrets';
 import { IP_MAX_FAILS, ipBlocked } from '../server/session';
 import { schoolData } from '../server/school';
 import type { User } from '../src/types';
@@ -36,7 +37,10 @@ async function main() {
     const wrong = await signIn(teacher.tz, 'dana2027');
     check('a wrong password is refused', !wrong.ok && !('mustChange' in wrong && wrong.mustChange));
     check('the new password can\'t be the temporary one', !(await setPassword(teacher.tz, 'dana2026', 'dana2026')).ok);
-    check('the new password needs 8 characters', !(await setPassword(teacher.tz, 'dana2026', 'short')).ok);
+    check('the new password needs 8 characters', !(await setPassword(teacher.tz, 'dana2026', 'Short-1')).ok);
+    check('the new password needs a capital letter', !(await setPassword(teacher.tz, 'dana2026', 'teacher-pass-9')).ok);
+    check('the new password needs a digit', !(await setPassword(teacher.tz, 'dana2026', 'Teacher-pass')).ok);
+    check('the rules: a Hebrew password with a capital and a digit is fine', passwordProblem('סיסמהA1טובה', teacher.tz) === null);
     check('with a wrong temporary password, no new password', !(await setPassword(teacher.tz, 'wrong-temp', 'Teacher-pass-9')).ok);
     check('she chooses her own password', (await setPassword(teacher.tz, 'dana2026', 'Teacher-pass-9')).ok);
     check('then she signs in with it', (await signIn(teacher.tz, 'Teacher-pass-9')).ok);

@@ -4,6 +4,7 @@
  * so even someone holding a copy of the database can't read them or quickly guess them.
  */
 import { createHash, randomBytes, randomInt, scrypt, timingSafeEqual, type ScryptOptions } from 'node:crypto';
+import { MIN_LENGTH, passwordRules } from '../src/lib/password';
 
 const COST = 15; // N = 2^15
 const OPTS: ScryptOptions = { N: 2 ** COST, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
@@ -44,11 +45,14 @@ export const sha256 = (s: string) => createHash('sha256').update(s).digest('hex'
 /** A one-time code of 8 digits. */
 export const newCode = () => String(randomInt(0, 100_000_000)).padStart(8, '0');
 
-/** What a new password must be: at least 8 characters, and not the ID number. */
+/**
+ * What a new password must be: the rules the screens show (src/lib/password.ts: a capital letter, a digit,
+ * at least 8 characters), and not the ID number.
+ */
 export function passwordProblem(pw: string, tz: string): string | null {
-  if (pw.length < 8) return 'הסיסמה צריכה להיות באורך 8 תווים לפחות.';
   if (pw.length > 200) return 'הסיסמה ארוכה מדי.';
-  if (pw.replace(/\D/g, '') === tz || pw === tz) return 'הסיסמה לא יכולה להיות מספר תעודת הזהות.';
-  if (/^(\d)\1+$/.test(pw) || '0123456789012345678'.includes(pw) || '9876543210987654321'.includes(pw)) return 'הסיסמה קלה מדי לניחוש. בחרו סיסמה אחרת.';
+  const missing = passwordRules(pw).filter((r) => !r.ok).map((r) => (r.key === 'length' ? `לפחות ${MIN_LENGTH} תווים` : r.text));
+  if (missing.length) return `בסיסמה חסר: ${missing.join(', ')}.`;
+  if (pw.replace(/\D/g, '') === tz) return 'הסיסמה לא יכולה להיות מספר תעודת הזהות.';
   return null;
 }

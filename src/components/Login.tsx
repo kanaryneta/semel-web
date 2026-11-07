@@ -3,6 +3,8 @@ import { ROLE_ORDER } from '../config/demoSchool';
 import { SERVER } from '../lib/remote';
 import { validId } from '../lib/util';
 import { useStore } from '../store';
+import { passwordOk } from '../lib/password';
+import { NewPassword, PasswordInput } from './NewPassword';
 
 /**
  * "Remember me": the ID number, kept on this device for the next sign-in (never the password),
@@ -74,7 +76,7 @@ function ServerLogin() {
       if (r) { setErr(r); setPw(''); }
       return;
     }
-    if (pw.length < 8) { setErr('הסיסמה צריכה להיות באורך 8 תווים לפחות.'); return; }
+    if (!passwordOk(pw)) { setErr('הסיסמה עוד לא עונה על כל הדרישות שמתחת לשדה.'); return; }
     if (pw !== pw2) { setErr('שתי הסיסמאות שהקלדתם לא זהות.'); return; }
     setBusy(true); setErr('');
     const bad = await s.setPassword(tz9, temp, pw);
@@ -113,14 +115,11 @@ function ServerLogin() {
               </div>
               <div className="field">
                 <label htmlFor="login-new">סיסמה חדשה</label>
-                <input ref={newRef} className="input big" id="login-new" name="new-password" type={show ? 'text' : 'password'} autoComplete="new-password"
-                  value={pw} onChange={(e) => { setPw(e.target.value); setErr(''); }} aria-describedby="pw-rule" />
-                <span className="small muted" id="pw-rule">8 תווים לפחות. לא מספר תעודת הזהות, ולא הסיסמה הזמנית.</span>
+                <NewPassword id="login-new" name="new-password" big inputRef={newRef} show={show} value={pw} onChange={(v) => { setPw(v); setErr(''); }} />
               </div>
               <div className="field">
                 <label htmlFor="login-new2">שוב את הסיסמה החדשה</label>
-                <input className="input big" id="login-new2" type={show ? 'text' : 'password'} autoComplete="new-password"
-                  value={pw2} onChange={(e) => { setPw2(e.target.value); setErr(''); }} />
+                <PasswordInput id="login-new2" big show={show} value={pw2} onChange={(v) => { setPw2(v); setErr(''); }} done={!!pw2 && pw2 === pw && passwordOk(pw)} />
               </div>
             </>
           )}
