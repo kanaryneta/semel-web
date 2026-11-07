@@ -13,15 +13,53 @@ export const Bar = ({ pct }: { pct: number }) => (
 export const StatusChip = ({ status }: { status: Status }) => <span className={`chip ${status}`}>{STATUS_LABEL[status]}</span>;
 
 export function DeadlineCard() {
+  const s = useStore();
   const d = daysLeft();
+  const [edit, setEdit] = useState(false);
   return (
     <div className="card deadline">
-      <span className="muted small"><b>מועד המילוי הבא</b><span className="dl-date"> · {PERIOD.date}</span></span>
+      <span className="muted small"><b>מועד המילוי הבא</b><span className="dl-date"> · {fmtDate(PERIOD.deadline).slice(0, 5)}</span></span>
       <div className="row">
         <span className="big num">{Math.max(d, 0)}</span>
         <span>{d > 0 ? <>ימים נשארו<br />עד {fmtDate(PERIOD.deadline)}</> : 'המועד עבר'}</span>
       </div>
+      {s.setsDeadline && <div><button className="btn sm quiet" onClick={() => setEdit(true)}>שינוי המועד</button></div>}
+      {edit && <DeadlineDialog onClose={() => setEdit(false)} />}
     </div>
+  );
+}
+
+/** The inclusion coordinator sets the date every teacher hands in the files by. */
+export function DeadlineDialog({ onClose }: { onClose: () => void }) {
+  const s = useStore();
+  const ref = useRef<HTMLDialogElement>(null);
+  const { min, max } = s.deadlineRange();
+  const [date, setDate] = useState(s.deadlineISO());
+  useEffect(() => { const d = ref.current; if (d && !d.open) d.showModal(); }, []);
+  const close = () => ref.current?.close();
+  const bad = !date ? 'בחרו תאריך.' : date < min ? 'התאריך כבר עבר. בחרו תאריך מהיום והלאה.' : date > max ? `אפשר לבחור עד סוף שנת הלימודים (${fmtDate(max)}).` : '';
+  const usual = `${s.school.year}-12-31`;
+  return (
+    <dialog ref={ref} className="confirm" aria-labelledby="deadline-title" onClose={onClose}
+      onClick={(e) => { if (e.target === ref.current) close(); }}>
+      <div>
+        <h2 id="deadline-title">מועד המילוי</h2>
+        <p className="small">עד התאריך הזה כל המורים צריכים להגיש את תיקי הסמ״ל. כולם יראו את המועד החדש, והתזכורות יספרו את הימים לפיו.</p>
+        <div className="field">
+          <label htmlFor="deadline-date">להגיש עד</label>
+          <input className={`input${bad && date ? ' bad' : ''}`} type="date" id="deadline-date" min={min} max={max} value={date}
+            onChange={(e) => setDate(e.target.value)} aria-invalid={!!bad || undefined} aria-describedby={bad ? 'deadline-err' : undefined} />
+          {bad && <span className="err small" id="deadline-err" role="alert">{bad}</span>}
+        </div>
+        {s.deadlineCustom() && date !== usual && usual >= min && (
+          <div><button className="btn link sm" onClick={() => setDate(usual)}>חזרה למועד הרגיל ({fmtDate(usual)})</button></div>
+        )}
+        <div className="row">
+          <button className="btn primary" disabled={!!bad} onClick={() => { s.setDeadline(date); close(); }}>שמירת המועד</button>
+          <button className="btn quiet" autoFocus onClick={close}>ביטול</button>
+        </div>
+      </div>
+    </dialog>
   );
 }
 

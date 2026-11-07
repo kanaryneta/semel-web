@@ -184,11 +184,13 @@ export interface School {
   /** years moved up since the first year */
   shift: number;
   classes: string[];
+  /** the date every file is due by (yyyy-mm-dd), set by the inclusion coordinator; unset: 31.12 of the school year */
+  deadline?: string;
 }
 export const BASE_SCHOOL: School = { year: 2026, shift: 0, classes: BASE_CLASSES };
 /**
  * Puts a school year in place: every student's class (a grade up for each year; '' once they finished ט׳),
- * the class lists, and the filling deadline (31.12 of the school year).
+ * the class lists, and the filling deadline (the one the inclusion coordinator set, or 31.12 of the school year).
  */
 export function applySchool(sc: School) {
   STUDENTS.forEach((st, i) => {
@@ -200,7 +202,8 @@ export function applySchool(sc: School) {
   ALL_CLASSES.splice(0, ALL_CLASSES.length, ...all);
   CLASSES.splice(0, CLASSES.length, ...all.filter((c) => gradeOf(c) === FOLLOWED_GRADE));
   GRADE_STUDENTS.splice(0, GRADE_STUDENTS.length, ...STUDENTS.filter(inGrade));
-  PERIOD.deadline = new Date(sc.year, 11, 31);
+  const set = sc.deadline && /^\d{4}-\d{2}-\d{2}$/.test(sc.deadline) ? sc.deadline.split('-').map(Number) : null;
+  PERIOD.deadline = set ? new Date(set[0], set[1] - 1, set[2]) : new Date(sc.year, 11, 31);
 }
 
 /* ---- assignments: who does what in each class and group. The inclusion coordinator (and the grade coordinator) edit this. ---- */

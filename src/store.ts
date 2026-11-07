@@ -432,7 +432,7 @@ export class Store {
     const open = [...mineIds].filter((sid) => this.progress(sid).status !== 'done').length;
     if (this.fills && open && left >= 0 && left <= 60) {
       const stage = [7, 14, 30, 60].find((x) => left <= x)!;
-      out.push({ id: `deadline-${PERIOD.date}-${PERIOD.deadline.getFullYear()}-${stage}`, kind: 'deadline', date: today, text: left ? `נשארו ${left} ימים למילוי התיקים (עד ${PERIOD.date})` : `היום היום האחרון למילוי התיקים`, sub: open === 1 ? 'תיק אחד עוד לא הושלם' : `${open} תיקים עוד לא הושלמו` });
+      out.push({ id: `deadline-${this.deadlineISO()}-${stage}`, kind: 'deadline', date: today, text: left ? `נשארו ${left} ימים למילוי התיקים (עד ${fmtDate(PERIOD.deadline)})` : `היום היום האחרון למילוי התיקים`, sub: open === 1 ? 'תיק אחד עוד לא הושלם' : `${open} תיקים עוד לא הושלמו` });
     }
     // reminders the coordinators sent to this teacher
     (this.data.msgs ?? []).forEach((m) => {
@@ -473,7 +473,7 @@ export class Store {
   }
 
   /** The usual reminder to teachers: the built-in wording, or the one this coordinator saved. */
-  defaultReminder() { return `תזכורת: נא להשלים את מילוי תיקי הסמ״ל של התלמידים שלך עד ${PERIOD.date}. תודה!`; }
+  defaultReminder() { return `תזכורת: נא להשלים את מילוי תיקי הסמ״ל של התלמידים שלך עד ${fmtDate(PERIOD.deadline)}. תודה!`; }
   reminderText() { return this.data.remindText?.[this.me.tz] || this.defaultReminder(); }
   reminderEdited() { return !!this.data.remindText?.[this.me.tz]; }
   setReminderText(text: string) {
@@ -1020,6 +1020,28 @@ export class Store {
 
   /* ---- the school year: everyone moves up a grade on 1.7 ---- */
   get school(): School { return this.data.school ?? BASE_SCHOOL; }
+  /* ---- the filling deadline: the date every teacher hands in the files by ---- */
+  /** Only the inclusion coordinator sets it (the server refuses anyone else's change to the school). */
+  get setsDeadline() { return this.is('hachala'); }
+  /** "2026-12-31" */
+  deadlineISO() { const d = PERIOD.deadline; return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+  /** She set a date of her own (not the usual 31.12). */
+  deadlineCustom() { return !!this.school.deadline; }
+  /** The dates she may choose: from today to the end of the school year (31.8). */
+  deadlineRange() { return { min: todayISO(), max: `${this.school.year + 1}-08-31` }; }
+  /** A new date for everyone (null: back to the usual 31.12 of the school year). */
+  setDeadline(iso: string | null) {
+    if (!this.setsDeadline) return;
+    const { min, max } = this.deadlineRange();
+    if (iso && (!/^\d{4}-\d{2}-\d{2}$/.test(iso) || iso < min || iso > max)) { this.toast(`בחרו תאריך בין ${fmtDate(min)} ל-${fmtDate(max)}.`); return; }
+    this.update((d) => {
+      const sc: School = { ...this.school };
+      if (iso && iso !== `${sc.year}-12-31`) sc.deadline = iso; else delete sc.deadline;
+      d.school = sc;
+      applySchool(sc);
+    });
+    this.toast(`מועד המילוי עודכן: כל המורים צריכים להגיש את התיקים עד ${fmtDate(PERIOD.deadline)}.`);
+  }
   /** "תשפ״ז" */
   get yearLabel() { return yearLabel(this.school.year); }
   /** The date of the next move up (ISO): 1.7 at the end of this school year. */

@@ -5,7 +5,7 @@ import { lowCount, studentProgress } from '../lib/logic';
 import { byName, fmtDate, pctOf } from '../lib/util';
 import { store, useStore } from '../store';
 import type { RoleKey, SectionKey } from '../types';
-import { Bar } from './common';
+import { Bar, DeadlineDialog } from './common';
 import { TeacherPicker } from './TeacherPicker';
 
 
@@ -87,7 +87,8 @@ function AdminPanel({ classes, pupils, scope }: { classes: ClassStat[]; pupils: 
   const now = new Date();
   const p2 = (n: number) => String(n).padStart(2, '0');
   const stamp = `${p2(now.getDate())}/${p2(now.getMonth() + 1)}/${now.getFullYear()} ${p2(now.getHours())}:${p2(now.getMinutes())}`;
-  const tiles: { v: string; label: string; sub: ReactNode; tone?: 'bad' | 'warn' | 'ok' }[] = [
+  const [editDeadline, setEditDeadline] = useState(false);
+  const tiles: { v: string; label: string; sub: ReactNode; tone?: 'bad' | 'warn' | 'ok'; act?: ReactNode }[] = [
     { v: `${files}`, label: 'תיקי סמ״ל', sub: `מתוך ${pupils} תלמידים (${pctOf(files, pupils)}%)` },
     { v: `${pctOf(d, t)}%`, label: 'מילוי הפרקים', sub: `${d} מתוך ${t} פרקים`, tone: pctOf(d, t) >= 100 ? 'ok' : undefined },
     { v: `${done}`, label: 'תיקים שהושלמו', sub: `מתוך ${files} תיקים`, tone: files && done === files ? 'ok' : undefined },
@@ -95,7 +96,8 @@ function AdminPanel({ classes, pupils, scope }: { classes: ClassStat[]; pupils: 
     { v: `${alerts}`, label: 'התראות מהיגד רגיש', sub: alerts === 1 ? 'תלמיד/ה אחד/ת' : `תלמידים עם התראה`, tone: alerts ? 'bad' : 'ok' },
     { v: `${low}`, label: 'תלמידים בדירוג נמוך', sub: <>3 היגדים ומעלה בדירוג <span className="nowrap">1–2</span></>, tone: low ? 'warn' : undefined },
     { v: `${st.missing.length}`, label: 'פרקים בלי מורה משובץ/ת', sub: st.missing.length ? st.missing.slice(0, 2).join(' · ') + (st.missing.length > 2 ? ' ועוד' : '') : 'כל הפרקים משובצים', tone: st.missing.length ? 'bad' : 'ok' },
-    { v: `${left}`, label: 'ימים למועד המילוי', sub: `עד ${fmtDate(PERIOD.deadline)}`, tone: left <= 14 ? 'warn' : undefined },
+    { v: `${left}`, label: 'ימים למועד המילוי', sub: `עד ${fmtDate(PERIOD.deadline)}`, tone: left <= 14 ? 'warn' : undefined,
+      act: s.setsDeadline && <button className="btn link sm" onClick={() => setEditDeadline(true)}>שינוי המועד</button> },
   ];
   return (
     <section className="card admin" aria-labelledby="admin-title">
@@ -109,9 +111,11 @@ function AdminPanel({ classes, pupils, scope }: { classes: ClassStat[]; pupils: 
             <span className="v num">{x.v}</span>
             <b>{x.label}</b>
             <span className="small muted">{x.sub}</span>
+            {x.act}
           </div>
         ))}
       </div>
+      {editDeadline && <DeadlineDialog onClose={() => setEditDeadline(false)} />}
     </section>
   );
 }
