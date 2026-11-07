@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="72 86 370 370">
+  <!-- the sign-in page's logo: the site icon's drawing without its background (app/icon.png has the background) -->
+  <defs><path id="pt" d="M0 0 C-10 -6 -20 -22 -17 -33 C-14 -41 12 -42 16 -33 C19 -22 10 -6 0 0Z"/></defs>
+  <path d="M140 212 h80 l24 28 h132 a18 18 0 0 1 18 18 v112 H122 V230 a18 18 0 0 1 18 -18z" fill="#DCEBEE" stroke="#1B5A68" stroke-width="14" stroke-linejoin="round"/>
+  <path d="M96 272 a14 14 0 0 1 14 -14 H402 a14 14 0 0 1 14 14 L386 428 a16 16 0 0 1 -16 14 H142 a16 16 0 0 1 -16 -14Z" fill="#fff" stroke="#1B5A68" stroke-width="14" stroke-linejoin="round"/>
+  <path d="M184 352 L228 394 L346 170" fill="none" stroke="#2FA86C" stroke-width="32" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M300 258 C318 232 348 226 376 232 C356 254 330 262 302 266Z" fill="#2FA86C"/>
+  <g transform="translate(350 158) scale(1.25)" fill="#F7861F"><use href="#pt" transform="rotate(-40) translate(0 -5)"/><use href="#pt" transform="rotate(40) translate(0 -5)"/><use href="#pt" transform="rotate(-140) translate(0 -5)"/><use href="#pt" transform="rotate(140) translate(0 -5)"/><circle r="7" fill="#E5700F"/></g>
+</svg>
