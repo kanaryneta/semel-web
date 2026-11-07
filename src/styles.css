@@ -474,3 +474,6 @@ select.input{cursor:pointer}
 @media (prefers-reduced-motion:no-preference){
   .bar>i{transition:width .3s ease}
 }
+.picks{display:flex;flex-direction:column;align-items:flex-start;gap:.4rem;margin-bottom:.4rem}
+.picks .checklist{align-self:stretch}
+.picks .checklist .opt{font-weight:500}

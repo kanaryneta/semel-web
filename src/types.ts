@@ -135,6 +135,8 @@ export interface FieldDef {
   suggest?: (r: StudentRecord) => { v: string; why: string } | undefined;
   /** 'textarea': fill it from another part of the file */
   prefill?: { label: string; from: (r: StudentRecord) => string };
+  /** 'textarea': a "הצעת המערכת" list; each line ticked is added to the text (none when it returns undefined) */
+  picks?: (f: FormValues) => string[] | undefined;
   /** 'preset': the values it sets */
   apply?: FormValues | ((r: StudentRecord) => FormValues);
 }

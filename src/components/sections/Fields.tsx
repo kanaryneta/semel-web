@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { FieldDef, FormValues, Student, StudentRecord } from '../../types';
 import { parts } from '../../config/forms';
 import { missing, visible } from '../../lib/logic';
@@ -56,6 +57,8 @@ function Field({ f, vals, set, setMany, st, r, sid, idp }: FieldsProps & { f: Fi
       </div>
     );
   }
+
+  const picks = f.type === 'textarea' ? f.picks?.(vals) : undefined;
 
   switch (f.type) {
     case 'preset': {
@@ -201,7 +204,8 @@ function Field({ f, vals, set, setMany, st, r, sid, idp }: FieldsProps & { f: Fi
               }}>{f.prefill.label}</button>
             </div>
           )}
-          <Saves value={v}><textarea className="input" id={`${id}-i`} rows={3} placeholder={f.ph} value={v} onChange={(e) => set(f.k!, e.target.value)} /></Saves>
+          {picks && <Picks id={id} opts={picks} v={v} set={(t) => set(f.k!, t)} />}
+          <Saves value={v}><textarea className="input" id={`${id}-i`} rows={picks ? 4 : 3} placeholder={f.ph} value={v} onChange={(e) => set(f.k!, e.target.value)} /></Saves>
         </div>
       );
 
@@ -217,6 +221,33 @@ function Field({ f, vals, set, setMany, st, r, sid, idp }: FieldsProps & { f: Fi
         </div>
       );
   }
+}
+
+/** "הצעת המערכת": a small button that opens ready-made lines; ticking one adds it to the text, unticking takes it out. */
+function Picks({ id, opts, v, set }: { id: string; opts: string[]; v: string; set: (t: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const lines = v.split('\n');
+  const has = (o: string) => lines.some((l) => l.trim() === o);
+  const toggle = (o: string) => {
+    if (has(o)) set(lines.filter((l) => l.trim() !== o).join('\n'));
+    else set(filled(v) ? `${v.replace(/\s+$/, '')}\n${o}` : o);
+  };
+  return (
+    <div className="picks">
+      <button className="btn sm quiet" aria-expanded={open} aria-controls={`${id}-p`} onClick={() => setOpen(!open)}>
+        {open ? '▴' : '▾'} הצעת המערכת
+      </button>
+      {open && (
+        <div className="checklist" id={`${id}-p`} role="group" aria-label="הצעת המערכת: מה שמסמנים נוסף לטקסט">
+          {opts.map((o) => (
+            <button key={o} className="opt" aria-pressed={has(o)} onClick={() => toggle(o)}>
+              <span className="box" aria-hidden="true">{has(o) ? '✓' : ''}</span>{o}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }
 
 /** "3 required fields left", with a button that scrolls to the next one. Long forms on a phone need it. */
