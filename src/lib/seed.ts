@@ -74,8 +74,8 @@ export function seed(): StudentRecord[] {
   Object.assign(recs[3].form.development, { preg: 'תקין', birth: 'תקין', motor: 'תקין', lang: 'לא תקין', langn: 'דיבור מאוחר, טיפול קלינאית תקשורת בגן', med: 'נעשו בדיקות', medT: 'בדיקת ראייה|קלינאית תקשורת', m0d: '2025-06-10', m0f: 'תקין', m3d: '2018-03-01', m3f: 'עיכוב שפתי קל', m3r: 'המשך טיפול שנה', ill: 'אין', meds: 'אין' });
   recs[3].lists.diagnoses.push({ id: 'seed-d3', by: ROLES.yoetzet.name, date: '2026-09-28', v: { date: '2024-05-12', by: 'ד״ר אלה שמיר', type: 'דידקטי', init: 'ההורים', reason: 'קושי בקריאה ובהבנת הנקרא', summary: 'קצב קריאה איטי, הבנה טובה בהקראה. כוחות בחשיבה מתמטית.', recs: 'הארכת זמן, הקראת שאלון' } });
   recs[3].lists.interventions.push(
-    { id: 'seed-i1', by: 'רונית לוי', date: '2026-10-05', v: { kind: 'בכיתה', giverC: 'מחנך/ת', start: '2026-10-05', area: 'קריאה והבנת הנקרא', reason: 'קצב קריאה איטי, מתקשה בהוראות כתובות', goals: 'הבנת הוראות כתובות בלי תיווך', desc: 'הוראות מודגשות ומחולקות לשלבים, בדיקה שקרא לפני שמתחיל', measure: 'מתחיל לעבוד לבד ב-3 מתוך 4 מטלות' } },
-    { id: 'seed-i2', by: ROLES.matal.name, date: '2026-10-12', v: { kind: 'בשיעור, פרטני או קבוצתי', giver: 'מת״לית', start: '2026-10-12', freq: 'שעתיים', area: 'קריאה והבנת הנקרא|כתיבה והבעה בכתב', reason: 'פער בעמי״ת ז׳', goals: 'שיפור דיוק הקריאה והבנת טקסט עיוני', desc: 'קבוצה של 4 תלמידים, טקסטים מדורגים', measure: 'עלייה ברמת הביצוע במבדק חוזר' } },
+    { id: 'seed-i1', by: 'רונית לוי', date: '2026-10-05', v: { itype: 'הכלה לימודית', kind: 'בכיתה', giverC: 'מחנך/ת', start: '2026-10-05', area: 'קריאה והבנת הנקרא', reason: 'קצב קריאה איטי, מתקשה בהוראות כתובות', goals: 'הבנת הוראות כתובות בלי תיווך', desc: 'הוראות מודגשות ומחולקות לשלבים, בדיקה שקרא לפני שמתחיל', measure: 'מתחיל לעבוד לבד ב-3 מתוך 4 מטלות' } },
+    { id: 'seed-i2', by: ROLES.matal.name, date: '2026-10-12', v: { itype: 'הכלה לימודית', kind: 'בשיעור, פרטני או קבוצתי', giver: 'מת״לית', start: '2026-10-12', freq: 'שעתיים', area: 'קריאה והבנת הנקרא|כתיבה והבעה בכתב', reason: 'פער בעמי״ת ז׳', goals: 'שיפור דיוק הקריאה והבנת טקסט עיוני', desc: 'קבוצה של 4 תלמידים, טקסטים מדורגים', measure: 'עלייה ברמת הביצוע במבדק חוזר' } },
   );
   recs[3].lists.discussions.push({ id: 'seed-c1', by: 'רונית לוי', date: '2026-10-27', v: { date: '2026-10-27', type: 'ישיבה פדגוגית', who: 'מחנך/ת|מת״לית|יועץ/ת', text: 'הוחלט על קבוצת קריאה אצל המת״לית ומעקב עד המחצית.' } });
   recs[3].lists.files.push({ id: 'seed-f1', by: ROLES.matal.name, date: '2026-10-08', v: { note: 'גיליון ציונים, סוף כיתה ו׳', file: 'תעודה-ו.pdf', date: '2026-10-08' } });
@@ -109,5 +109,30 @@ export function seed(): StudentRecord[] {
   });
   // only students on the Semel list (or recently taken off it) have a file: the others keep last year's ratings and nothing else
   const listed = new Set([...SEED_SEMEL, ...SEED_REMOVED].map((e) => e.sid));
+
+  // the class view: עמי״ת scores and an intervention or two for most of the listed students
+  const score = (si: number) => String(Math.round(Math.max(30, Math.min(98, 40 + LEVEL[si] * 9 + (R() * 2 - 1) * 12))));
+  const rLevel = (n: number) => (n >= 80 ? 'מתקדמת' : n >= 65 ? 'תקינה' : n >= 50 ? 'בסיסית' : 'נמוכה מבסיסית');
+  const wLevel = (n: number) => (n >= 85 ? 'טובה מאוד' : n >= 70 ? 'טובה' : n >= 55 ? 'בסיסית' : n >= 45 ? 'נמוכה' : 'נמוכה מאוד');
+  const ITYPES = ['סל אישי', 'הכלה לימודית', 'הכלה רגשית-חברתית', 'שילוב', 'אל״ה'];
+  const GIVER: Record<string, string> = { 'סל אישי': 'מורה פרטנית', 'הכלה לימודית': 'מת״לית', 'הכלה רגשית-חברתית': 'יועץ/ת', 'שילוב': 'מורת שילוב', 'אל״ה': 'מורה אל״ה' };
+  [...listed].sort((a, b) => a - b).forEach((si) => {
+    const t = recs[si].form.tests;
+    const ps = gradeOf(STUDENTS[si].cls) === 'ט׳' ? ['a7', 'a9'] : ['a7'];
+    ps.forEach((p) => {
+      if (t[`${p}r`]) return;
+      if (R() < 0.12) { t[`${p}na`] = '1'; return; }
+      const r = score(si);
+      const w = score(si);
+      Object.assign(t, { [`${p}r`]: r, [`${p}w`]: w, [`${p}rl`]: rLevel(+r), [`${p}wl`]: wLevel(+w) });
+    });
+    if (recs[si].lists.interventions.length || R() < 0.3) return;
+    // one intervention type per student
+    const itype = ITYPES[Math.floor(R() * ITYPES.length)];
+    recs[si].lists.interventions.push({
+      id: `seed-ci${si}`, by: ROLES.matal.name, date: '2026-10-15',
+      v: { itype, kind: 'בשיעור, פרטני או קבוצתי', giver: GIVER[itype], start: '2026-10-15', freq: 'שעה' },
+    });
+  });
   return recs.map((r, si) => (listed.has(si) ? r : { ...emptyRec(), prev: r.prev }));
 }

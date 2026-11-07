@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ListSectionKey } from '../../types';
 import { LISTS, NEW_ENTRY } from '../../config/forms';
 import { STUDENTS } from '../../config/demoSchool';
@@ -24,8 +24,34 @@ export function ListSection({ sid, sec }: { sid: number; sec: ListSectionKey }) 
   const r = s.rec(sid);
   const L = LISTS[sec];
   const es = r.lists[sec];
-  // open the first entry that still has something missing
-  const [open, setOpen] = useState<string | null>(() => es.find((e) => missing(L.fields, e.v, st).length)?.id ?? null);
+  // the entry asked for (e.g. from the class view): an existing one, or 'new' to add one
+  const [jump, setJump] = useState(() => {
+    const w = s.ui.entry;
+    return w && (w.id === 'new' || es.some((e) => e.id === w.id)) ? w : null;
+  });
+  // open it, otherwise the first entry that still has something missing
+  const [open, setOpen] = useState<string | null>(() => (jump && jump.id !== 'new' ? jump.id : es.find((e) => missing(L.fields, e.v, st).length)?.id ?? null));
+  // added once, even when React runs the effect twice
+  const added = useRef(false);
+  useEffect(() => {
+    s.ui.entry = null;
+    if (jump?.id !== 'new' || added.current) return;
+    added.current = true;
+    const id = s.addEntry(sid, sec, NEW_ENTRY[sec]);
+    setOpen(id);
+    setJump({ ...jump, id });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // jump to the field asked for, and mark it for a moment
+  useEffect(() => {
+    if (!jump || jump.id === 'new') return;
+    const el = document.getElementById(`e-${jump.id}-${jump.field ?? ''}`) ?? document.getElementById(`e-${jump.id}`);
+    setJump(null);
+    if (!el) return;
+    el.scrollIntoView({ block: 'center' });
+    el.classList.add('flash');
+    el.querySelector<HTMLElement>('button, input, textarea')?.focus({ preventScroll: true });
+    setTimeout(() => el.classList.remove('flash'), 2400);
+  }, [jump]); // eslint-disable-line react-hooks/exhaustive-deps
   const [del, setDel] = useState<string | null>(null);
   const intro = INTRO[sec];
   // a page of files: adding starts from the file itself (a scan or an upload)
@@ -63,7 +89,7 @@ export function ListSection({ sid, sec }: { sid: number; sec: ListSectionKey }) 
             const isOpen = open === e.id;
             const idp = `e-${e.id}`;
             return (
-              <div className={`entry${isOpen ? ' open' : ''}`} key={e.id}>
+              <div className={`entry${isOpen ? ' open' : ''}`} key={e.id} id={idp}>
                 <button className="entry-head" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : e.id)}>
                   <span className={`dot ${m.length ? 'partial' : 'done'}`} aria-hidden="true">{m.length ? '…' : '✓'}</span>
                   <span className="entry-title">

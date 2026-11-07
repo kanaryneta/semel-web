@@ -3,6 +3,7 @@ import { timeHM } from '../lib/util';
 import { useStore } from '../store';
 import { ArchiveView } from './ArchiveView';
 import { BulkView } from './BulkView';
+import { ClassView } from './ClassView';
 import { Burger, Drawer } from './common';
 import { Dashboard } from './Dashboard';
 import { HomeView, UnitView } from './Home';
@@ -18,19 +19,21 @@ const SCALE_OPTS: [number, string][] = [[1, 'א'], [1.12, 'א+'], [1.25, 'א++']
 export function Shell() {
   const s = useStore();
   const R = s.role;
-  type Tab = 'home' | 'dashboard' | 'staff' | 'semel' | 'archive';
+  type Tab = 'home' | 'dashboard' | 'classview' | 'staff' | 'semel' | 'archive';
   // the grade coordinator fills nothing: her screens are the overview and the staff assignments
   const nav: [Tab, string][] = [];
   if (R.dashboard) nav.push(['dashboard', 'תמונת מצב שכבתית']);
   if (s.fills || !s.managesStaff) nav.push(['home', s.homeLabel()]);
+  // everyone: their classes, a card per student
+  if (s.viewClasses().length) nav.push(['classview', 'מבט כיתתי']);
   if (s.managesStaff) nav.push(['staff', 'שיבוץ מורים']);
   // whoever can add students to the Semel list (an English teacher only fills)
   if (s.listClasses().length) nav.push(['semel', 'רשימת תיקי סמ״ל']);
   // closed files of students who finished ט׳: the whole archive for the list managers, a homeroom teacher's own former students
   if (s.seesArchive) nav.push(['archive', 'ארכיון']);
-  const cur: Tab = s.ui.view === 'staff' || s.ui.view === 'semel' || s.ui.view === 'archive' ? s.ui.view : s.ui.view === 'dashboard' || (!s.fills && R.dashboard) ? 'dashboard' : 'home';
+  const cur: Tab = s.ui.view === 'staff' || s.ui.view === 'semel' || s.ui.view === 'archive' || s.ui.view === 'classview' ? s.ui.view : s.ui.view === 'dashboard' || (!s.fills && R.dashboard) ? 'dashboard' : 'home';
   const View = {
-    home: HomeView, unit: UnitView, student: StudentView, bulk: BulkView, dashboard: Dashboard, print: PrintView, staff: StaffView, meeting: MeetingView, semel: SemelView, archive: ArchiveView,
+    home: HomeView, unit: UnitView, student: StudentView, bulk: BulkView, dashboard: Dashboard, print: PrintView, staff: StaffView, meeting: MeetingView, semel: SemelView, archive: ArchiveView, classview: ClassView,
   }[s.ui.view];
   // on a phone the navigation, text size and the user live in a side menu, opened from ☰
   const [menu, setMenu] = useState(false);

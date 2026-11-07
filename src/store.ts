@@ -59,6 +59,8 @@ interface Ui {
   unit: string | null;
   sid: number;
   sec: SectionKey | null;
+  /** a log entry to open (and the field in it to jump to) when the section opens, e.g. from the class view */
+  entry?: { id: string; field?: string } | null;
   bulk: { dom: DomainKey | null; idx: number };
   filter: 'all' | 'todo' | 'done';
   /** inside a mixed ability group: show only this class */
@@ -239,6 +241,16 @@ class Store {
     if (this.managesList) return CLASSES;
     return this.homeClasses();
   }
+  /** The classes this user works in, for the class view: every class for the inclusion coordinator, otherwise the grade-wide ones and the assigned ones. */
+  viewClasses(): string[] {
+    if (this.editsAll) return [...ALL_CLASSES];
+    const mine = new Set([
+      ...this.listClasses(),
+      ...unitsFor(this.me, this.data.assign).flatMap((u) => (u.cls ? [u.cls] : [])),
+      ...this.data.assign.filter((a) => a.who === this.me.name).map((a) => a.cls),
+    ]);
+    return ALL_CLASSES.filter((c) => mine.has(c));
+  }
   /** The classes this teacher is homeroom teacher of. */
   homeClasses() { return ALL_CLASSES.filter((c) => this.homeroomOf(c) === this.me.name); }
   canAddToList(sid: number) { return this.listClasses().includes(STUDENTS[sid].cls); }
@@ -356,10 +368,11 @@ class Store {
   }
 
   /* ---- navigation ---- */
-  openStudent(sid: number) {
+  /** Opens a student's file: at the start, or at a section (and a log entry in it). */
+  openStudent(sid: number, sec: SectionKey | null = null, entry: Ui['entry'] = null) {
     const us = this.units();
     if (!this.curUnit().ids.includes(sid)) this.ui.unit = (us.find((u) => u.ids.includes(sid)) ?? us[0]).key;
-    this.go('student', { sid, sec: null, q: '', editTags: false });
+    this.go('student', { sid, sec, entry, q: '', editTags: false });
   }
   openUnit(key: string) { this.go('unit', { unit: key, q: '', filter: 'all', cls: null }); }
 

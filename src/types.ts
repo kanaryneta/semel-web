@@ -28,7 +28,7 @@ export type RoleKey =
   /** a subject teacher with no other role (מורה מקצועי/ת) */
   | 'morah';
 export type Status = 'done' | 'partial' | 'empty' | 'skipped';
-export type View = 'home' | 'unit' | 'student' | 'bulk' | 'dashboard' | 'print' | 'staff' | 'meeting' | 'semel' | 'archive';
+export type View = 'home' | 'unit' | 'student' | 'bulk' | 'dashboard' | 'print' | 'staff' | 'meeting' | 'semel' | 'archive' | 'classview';
 
 export interface Scale {
   note: string;
