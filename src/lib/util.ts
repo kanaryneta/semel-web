@@ -2,6 +2,9 @@ import type { Student } from '../types';
 
 export const filled = (v: unknown): boolean => v !== undefined && v !== null && String(v).trim() !== '';
 
+/** A file's name without its extension, for showing next to Hebrew text (the badge says PDF / IMG / DOC). */
+export const stem = (name: string) => name.replace(/\.[a-z0-9]{2,5}$/i, '');
+
 const pad2 = (n: number) => String(n).padStart(2, '0');
 
 /** dd.mm.yyyy. Accepts a Date or an ISO date string (yyyy-mm-dd). */

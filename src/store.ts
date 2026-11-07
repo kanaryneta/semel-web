@@ -10,6 +10,7 @@ import { CLASSES, HATS, HOME_CLASS, LIST_MANAGERS, ROLES, SEED_ASSIGN, SEED_SEME
 import { analyze, byPerson, draftLine, draftStrengths, inFileOrder, sectionState, studentProgress } from './lib/logic';
 import { seed } from './lib/seed';
 import { byName, fmtDate, todayISO } from './lib/util';
+import { clearFiles, delFile, putFile } from './lib/files';
 
 // v8: every page of the תשפ"ו file (development, מעק"ב, interventions, meetings...); older saved data starts fresh
 const LS = 'semel-web-v8';
@@ -315,8 +316,33 @@ class Store {
     this.update(() => { const e = this.entry(sid, sec, id); if (e) Object.assign(e.v, vals); });
   }
   delEntry(sid: number, sec: ListSectionKey, id: string) {
-    this.update(() => { const r = this.rec(sid); r.lists[sec] = r.lists[sec].filter((e) => e.id !== id); });
+    const e = this.entry(sid, sec, id);
+    if (e) fileKeys(sec).forEach((k) => { const f = e.v[`${k}_id`]; if (f) delFile(f); });
+    this.update(() => { const r = this.rec(sid); r.lists[sec] = r.lists[sec].filter((x) => x.id !== id); });
     this.toast('נמחק.');
+  }
+
+  /* ---- files in the student's folder (scans and uploads) ---- */
+  /** Saves the file and returns the fields that point at it (name, id, size), to set on the entry. */
+  async saveFile(k: string, f: File): Promise<FormValues | null> {
+    try {
+      const id = await putFile(f);
+      return { [k]: f.name, [`${k}_id`]: id, [`${k}_sz`]: String(f.size) };
+    } catch {
+      this.toast(`״${f.name}״ לא נשמר: הדפדפן חוסם שמירת קבצים (אולי גלישה פרטית, או שהאחסון מלא).`);
+      return null;
+    }
+  }
+  /** New entries, one per file; returns the id of the last one (to open it). */
+  async addFiles(sid: number, sec: ListSectionKey, k: string, fs: File[]): Promise<string | null> {
+    let last: string | null = null;
+    for (const f of fs) {
+      const v = await this.saveFile(k, f);
+      if (v) last = this.addEntry(sid, sec, v);
+    }
+    const n = fs.length;
+    if (last) this.toast(n === 1 ? `הקובץ נשמר בתיק של ${STUDENTS[sid].first}. נשאר לבחור מה זה.` : `${n} קבצים נשמרו בתיק של ${STUDENTS[sid].first}. נשאר לבחור לכל אחד מה הוא.`);
+    return last;
   }
   setNone(sid: number, sec: ListSectionKey, on: boolean) { this.update(() => { const r = this.rec(sid); if (on) r.none[sec] = true; else delete r.none[sec]; }); }
 
@@ -423,11 +449,15 @@ class Store {
   reset() {
     if (!this.ui.resetArm) { this.setUi({ resetArm: true }); return; }
     this.data = freshData();
+    clearFiles();
     this.ui.resetArm = false;
     this.update(() => {});
     this.toast('נתוני ההדגמה אופסו.');
   }
 }
+
+/** The keys of a log page's file fields ('file' in the files page). */
+const fileKeys = (sec: ListSectionKey) => LISTS[sec].fields.filter((f) => f.type === 'file' && f.k).map((f) => f.k!);
 
 export const store = new Store();
 

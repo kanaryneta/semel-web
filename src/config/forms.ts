@@ -5,7 +5,7 @@
  */
 import type { DomainKey, FieldDef, FormSectionKey, FormValues, ListDef, ListSectionKey, StudentRecord } from '../types';
 import { DOMAINS, DOMAIN_ORDER, periodOf } from './tik';
-import { filled, fmtDate } from '../lib/util';
+import { filled, fmtDate, stem } from '../lib/util';
 
 /** Values of a 'multi' field ("a|b" → ["a", "b"]). Works for a single choice too. */
 export const parts = (v: string | undefined) => (v ? v.split('|').filter(Boolean) : []);
@@ -405,7 +405,7 @@ export const LISTS: Record<ListSectionKey, ListDef> = {
 
   files: {
     add: 'הוספת קובץ או עדות', dateKey: 'date',
-    title: (v) => [v.kind === 'אחר' ? v.kind_o : v.kind, v.note || v.file].filter(Boolean).join(' · ') || 'קובץ',
+    title: (v) => [v.kind === 'אחר' ? v.kind_o : v.kind, v.note || (v.file && stem(v.file))].filter(Boolean).join(' · ') || 'קובץ',
     need: [
       { l: 'גיליונות ציונים, כולל סוף כיתה ו׳', ok: (vs) => vs.some((v) => v.kind === 'גיליון ציונים, סוף כיתה ו׳') },
       { l: 'שני מבחנים עם הערות המורה', ok: (vs) => vs.filter((v) => v.kind === 'מבחן עם הערות המורה').length >= 2 },
@@ -414,7 +414,7 @@ export const LISTS: Record<ListSectionKey, ListDef> = {
     ],
     fields: [
       { k: 'kind', l: 'מה זה?', type: 'choice', opts: EVIDENCE, other: true, req: true, wide: true },
-      { k: 'file', l: 'הקובץ', type: 'file', req: true, wide: true, hint: 'בטלפון אפשר לצלם את המבחן או הדף ישירות' },
+      { k: 'file', l: 'הקובץ', type: 'file', req: true, wide: true, hint: 'בטלפון אפשר לסרוק את המבחן או הדף במצלמה' },
       { k: 'date', l: 'תאריך', type: 'date', req: true, half: true },
       { k: 'note', l: 'תיאור קצר', half: true, ph: 'למשל: מבחן בהיסטוריה' },
     ],

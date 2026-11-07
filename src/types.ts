@@ -101,7 +101,7 @@ export type FieldType =
   | 'rate'
   /** "signed by <name>, <role>, <date>" */
   | 'sign'
-  /** a document or photo (the demo keeps only its name) */
+  /** a document or photo: the name in key, the saved file's id in key + "_id", its size in key + "_sz" */
   | 'file'
   /** a button that fills several fields at once (`apply`) */
   | 'preset';

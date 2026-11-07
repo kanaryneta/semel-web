@@ -8,12 +8,13 @@ import { useStore } from '../../store';
 import { ConfirmDialog, HelpNote } from '../common';
 import { SecHead } from './SecHead';
 import { Fields, MissingBar } from './Fields';
+import { AddFile } from '../FilePick';
 
 const INTRO: Record<ListSectionKey, { title: string; text: string }> = {
   diagnoses: { title: 'להשלמה ע״י יועצ/ת או פסיכולוג/ית.', text: 'הפרק גלוי רק ליועצת, לפסיכולוג/ית ולמחנך/ת. כל אבחון נרשם בנפרד. אם לא ידוע על אבחון, מסמנים זאת והעמוד נסגר.' },
   interventions: { title: 'כל התערבות נרשמת פעם אחת, ובסוף התקופה מוסיפים לה את התוצאות.', text: 'התערבות בכיתה (מחנך/ת, מורה מקצועי) או בשיעור, פרטנית או קבוצתית (מת״לית, יועצת, מורה פרטנית ועוד).' },
   discussions: { title: 'לא חובה.', text: 'ישיבות פדגוגיות, ימי הורים ושיחות עם התלמיד/ה, ההורים והצוות, מעבר לשיחות שבעמוד 5.' },
-  files: { title: 'עדויות שמחזקות את המידע בתיק.', text: 'בטלפון אפשר לצלם מבחן או דף עבודה ישירות מכאן.' },
+  files: { title: 'עדויות שמחזקות את המידע בתיק.', text: 'בטלפון: ״סריקה במצלמה״ פותחת את המצלמה, מצלמים עמוד אחרי עמוד, והכול נשמר כקובץ PDF אחד. במחשב: מעלים קובץ או גוררים אותו לכאן. אחרי השמירה בוחרים מה זה (מבחן, גיליון ציונים…).' },
 };
 
 /** A log page: a list of entries, one open at a time, each with its own fields. */
@@ -27,6 +28,8 @@ export function ListSection({ sid, sec }: { sid: number; sec: ListSectionKey }) 
   const [open, setOpen] = useState<string | null>(() => es.find((e) => missing(L.fields, e.v, st).length)?.id ?? null);
   const [del, setDel] = useState<string | null>(null);
   const intro = INTRO[sec];
+  // a page of files: adding starts from the file itself (a scan or an upload)
+  const fileKey = L.fields.find((f) => f.type === 'file')?.k;
 
   return (
     <>
@@ -85,7 +88,15 @@ export function ListSection({ sid, sec }: { sid: number; sec: ListSectionKey }) 
         </div>
       )}
 
-      <div><button className="btn primary add" onClick={() => setOpen(s.addEntry(sid, sec))}>+ {L.add}</button></div>
+      {fileKey
+        ? (
+          <div className="stack" style={{ gap: '.5rem' }}>
+            <span className="tag-group">{L.add}</span>
+            <AddFile multiple scanName={`סריקה ${st.first} ${st.last} ${fmtDate(new Date())}`}
+              onFiles={async (fs) => { const id = await s.addFiles(sid, sec, fileKey, fs); if (id) setOpen(id); }} />
+          </div>
+        )
+        : <div><button className="btn primary add" onClick={() => setOpen(s.addEntry(sid, sec))}>+ {L.add}</button></div>}
 
       {del && (
         <ConfirmDialog title="למחוק?" yes="מחיקה" danger onYes={() => s.delEntry(sid, sec, del)} onClose={() => setDel(null)}>

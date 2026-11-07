@@ -1,9 +1,11 @@
 import type { FieldDef, FormValues, Student, StudentRecord } from '../../types';
 import { parts } from '../../config/forms';
 import { missing, visible } from '../../lib/logic';
-import { filled } from '../../lib/util';
+import { filled, fmtDate } from '../../lib/util';
+import { delFile } from '../../lib/files';
 import { useStore } from '../../store';
 import { Saves } from '../common';
+import { AddFile, FileChip } from '../FilePick';
 
 export interface FieldsProps {
   defs: FieldDef[];
@@ -161,26 +163,30 @@ function Field({ f, vals, set, setMany, st, r, sid, idp }: FieldsProps & { f: Fi
         </div>
       );
 
-    case 'file':
+    case 'file': {
+      const old = vals[`${f.k}_id`];
+      const put = async (fl: File) => {
+        const nv = await s.saveFile(f.k!, fl);
+        if (!nv) return;
+        if (old) delFile(old);
+        setMany(nv);
+        s.toast(`״${fl.name}״ נשמר בתיק של ${st.first}.`);
+      };
+      const remove = () => {
+        if (old) delFile(old);
+        setMany({ [f.k!]: '', [`${f.k}_id`]: '', [`${f.k}_sz`]: '' });
+      };
+      const scanName = `סריקה ${st.first} ${st.last} ${fmtDate(new Date())}`;
       return (
         <div className={cls} id={id}>
           <span className="lbl">{f.l}</span>
-          {hint}
-          <div className="row">
-            <label className="btn quiet filebtn">
-              {v ? 'החלפת הקובץ' : 'בחירת קובץ או צילום'}
-              <input type="file" accept="image/*,application/pdf,.doc,.docx" className="sr-only"
-                onChange={(e) => {
-                  const fl = e.target.files?.[0];
-                  if (!fl) return;
-                  set(f.k!, fl.name);
-                  s.toast('בגרסה האמיתית הקובץ נשמר בשרת המאובטח של בית הספר. בהדגמה נשמר רק שם הקובץ.');
-                }} />
-            </label>
-            {v && <span className="filename">{v}</span>}
-          </div>
+          {!v && hint}
+          {v
+            ? <FileChip name={v} id={old} size={vals[`${f.k}_sz`]} scanName={scanName} onReplace={put} onRemove={remove} />
+            : <AddFile compact scanName={scanName} onFiles={(fs) => put(fs[0])} />}
         </div>
       );
+    }
 
     case 'textarea':
       return (
