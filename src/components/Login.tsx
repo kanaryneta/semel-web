@@ -89,7 +89,7 @@ function ServerLogin() {
   return (
     <main className="login wrap">
       <div className="login-card">
-        <div><img className="login-logo" src="/logo.svg" alt="" width={90} height={90} /><div className="brand">מערכת סמ״ל</div><p className="muted">סיכום · מעקב · למידה</p></div>
+        <div className="login-head"><img className="login-logo" src="/logo.svg" alt="" width={90} height={90} /><div className="brand">מערכת סמ״ל</div><p className="muted">סיכום · מעקב · למידה</p></div>
         <form className="card stack" onSubmit={submit} aria-describedby={err ? 'login-err' : undefined}>
           {step === 'login' ? (
             <>
@@ -236,7 +236,7 @@ function DemoLogin() {
   return (
     <main className="login wrap">
       <div className="login-card">
-        <div><img className="login-logo" src="/logo.svg" alt="" width={90} height={90} /><div className="brand">מערכת סמ״ל</div><p className="muted">סיכום · מעקב · למידה</p></div>
+        <div className="login-head"><img className="login-logo" src="/logo.svg" alt="" width={90} height={90} /><div className="brand">מערכת סמ״ל</div><p className="muted">סיכום · מעקב · למידה</p></div>
         <div className="card stack">
           {a.step === 'id' ? (
             <form className="stack" onSubmit={submitId}>
