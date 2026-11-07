@@ -103,6 +103,7 @@ function ServerLogin() {
             </p>
           )}
         </form>
+        {step === 'login' && <DemoUsers onPick={(id) => { setTz(id); setErr(''); document.getElementById('login-pw')?.focus(); }} />}
         <ul className="checks">
           <li>כניסה עם תעודת זהות וסיסמה אישית</li>
           <li>רק מי שברשימת הצוות של בית הספר יכול/ה להיכנס</li>
@@ -111,6 +112,50 @@ function ServerLogin() {
         </ul>
       </div>
     </main>
+  );
+}
+
+/**
+ * While the site is being built: the demo's made-up staff, to sign in as any of them.
+ * Shown only on a demo server (the server says so); a row fills in the ID number.
+ */
+function DemoUsers({ onPick }: { onPick: (tz: string) => void }) {
+  const [list, setList] = useState<{ name: string; title: string; tz: string }[] | null>(null);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void fetch('/api/demo/users', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((x) => { if (live) setList(x); }).catch(() => {});
+    return () => { live = false; };
+  }, []);
+  if (!list?.length) return null;
+  return (
+    <div className="demo stack">
+      <div><button className="btn" type="button" aria-expanded={open} aria-controls="demo-users" onClick={() => setOpen(!open)}>
+        {open ? 'הסתרת המשתמשים לדוגמה' : 'הצג משתמשים לדוגמה'}
+      </button></div>
+      {open && (
+        <div className="stack" id="demo-users">
+          <p className="small muted">
+            גרסת הדגמה: כל השמות והמספרים מומצאים. לחיצה על שם ממלאת את תעודת הזהות. הסיסמה היא זו שנבחרה למורה,
+            או סיסמה זמנית מרכזת ההכלה (״שיבוץ מורים״ ← ״איפוס סיסמה״).
+          </p>
+          <div className="tbl-wrap">
+            <table className="tbl">
+              <thead><tr><th>שם</th><th>תפקיד</th><th>תעודת זהות</th></tr></thead>
+              <tbody>
+                {list.map((u) => (
+                  <tr key={u.tz}>
+                    <td><button className="btn link" type="button" onClick={() => onPick(u.tz)}>{u.name}</button></td>
+                    <td className="small">{u.title}</td>
+                    <td className="num">{u.tz}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 

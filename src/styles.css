@@ -162,6 +162,11 @@ textarea.input{min-height:6.5rem;resize:vertical;line-height:1.5}
 .demo-roles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
 .demo-roles .btn{flex-direction:column;gap:0;line-height:1.25;padding-block:.5rem}
 .demo-roles .btn small{font-weight:600;color:var(--muted)}
+/* the sample users on the server's sign-in page: three short columns, they fit a phone */
+.login-card{min-width:0}
+#demo-users table.tbl{min-width:0}
+#demo-users td,#demo-users th{padding-inline:.4rem}
+#demo-users .btn.link{padding:0;text-align:start}
 .checks{display:flex;flex-direction:column;gap:.35rem;padding:0;margin:0;list-style:none;font-size:.92rem;color:var(--muted)}
 .checks li::before{content:"✓";color:var(--ok);font-weight:800;margin-left:.5rem}
 
