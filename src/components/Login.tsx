@@ -5,6 +5,18 @@ import { validId } from '../lib/util';
 import { useStore } from '../store';
 import { TeacherPicker, type PickOpt } from './TeacherPicker';
 
+/** "Remember me": the name and ID number, kept on this device for the next sign-in (never the password). */
+const REMEMBER = 'semel-remember';
+function remembered(): { name: string; tz: string } | null {
+  try {
+    const x = JSON.parse(localStorage.getItem(REMEMBER) ?? 'null') as { name?: unknown; tz?: unknown } | null;
+    return x && typeof x.name === 'string' && typeof x.tz === 'string' ? { name: x.name, tz: x.tz } : null;
+  } catch { return null; }
+}
+function remember(x: { name: string; tz: string } | null) {
+  try { if (x) localStorage.setItem(REMEMBER, JSON.stringify(x)); else localStorage.removeItem(REMEMBER); } catch { /* blocked */ }
+}
+
 export function Login() {
   return SERVER ? <ServerLogin /> : <DemoLogin />;
 }
@@ -27,11 +39,20 @@ function ServerLogin() {
   const [temp, setTemp] = useState('');
   const [pw2, setPw2] = useState('');
   const [show, setShow] = useState(false);
+  /** keep the name and ID number on this device for next time */
+  const [keep, setKeep] = useState(false);
   const [forgot, setForgot] = useState(false);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const newRef = useRef<HTMLInputElement>(null);
   useEffect(() => { if (step === 'choose') newRef.current?.focus(); }, [step]);
+  // signed in here before with "remember": the name and ID number are filled in, only the password is left
+  useEffect(() => {
+    const r = remembered();
+    if (!r) return;
+    setName(r.name); setTz(r.tz); setKeep(true);
+    document.getElementById('login-pw')?.focus();
+  }, []);
   useEffect(() => {
     let live = true;
     void fetch('/api/auth/names', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null))
@@ -50,6 +71,8 @@ function ServerLogin() {
       setBusy(true); setErr('');
       const r = await s.signIn(name, tz9, pw);
       setBusy(false);
+      // the details were right (signed in, or a temporary password): keep them, or forget them, as chosen
+      if (r === null || r === 'mustChange') remember(keep ? { name, tz: tz9 } : null);
       if (r === 'mustChange') { setTemp(pw); setPw(''); setPw2(''); setShow(false); setStep('choose'); return; }
       if (r) { setErr(r); setPw(''); }
       return;
@@ -106,6 +129,9 @@ function ServerLogin() {
             </>
           )}
           <label className="row small"><input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} /> הצגת הסיסמה</label>
+          {step === 'login' && (
+            <label className="row small"><input type="checkbox" checked={keep} onChange={(e) => { setKeep(e.target.checked); if (!e.target.checked) remember(null); }} /> לזכור את השם ואת תעודת הזהות במכשיר הזה</label>
+          )}
           {err && <p className="err" id="login-err" role="alert">{err}</p>}
           <button className="btn primary" type="submit" disabled={busy}>
             {busy ? 'רגע…' : step === 'choose' ? 'שמירת הסיסמה וכניסה' : 'כניסה למערכת'}
