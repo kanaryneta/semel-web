@@ -221,7 +221,8 @@ export function Shell() {
     <>
       <header className={`topbar ${narrow ? 'narrow' : ''}`}>
         <div className="wrap" ref={bar}>
-          <div className="brand">מערכת סמ״ל</div>
+          {/* the name leads home: the first tab, each role's main page (all the files, the grade's snapshot, my class) */}
+          <button className="brand" aria-label="מערכת סמ״ל: למסך הבית" onClick={() => s.go(nav[0]?.[0] ?? 'home', { q: '', grade: null })}>מערכת סמ״ל</button>
           <nav className="mainnav" aria-label="ניווט ראשי">
             {nav.map(([v, l]) => (
               <button key={v} aria-current={cur === v ? 'page' : undefined} onClick={() => s.go(v, { q: '', grade: null })}>{l}</button>
