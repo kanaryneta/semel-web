@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "next dev --hostname 0.0.0.0 --port 5173",
     "build": "prisma generate && next build",
-    "vercel-build": "prisma generate && ([ -z \"$DATABASE_URL_UNPOOLED$DATABASE_URL\" ] || prisma migrate deploy) && next build",
+    "vercel-build": "prisma generate && sh scripts/migrate.sh && next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "postinstall": "prisma generate",
