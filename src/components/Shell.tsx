@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { timeHM } from '../lib/util';
 import { useStore } from '../store';
+import { ArchiveView } from './ArchiveView';
 import { BulkView } from './BulkView';
 import { Burger, Drawer } from './common';
 import { Dashboard } from './Dashboard';
@@ -17,15 +18,17 @@ const SCALE_OPTS: [number, string][] = [[1, 'א'], [1.12, 'א+'], [1.25, 'א++']
 export function Shell() {
   const s = useStore();
   const R = s.role;
-  type Tab = 'home' | 'dashboard' | 'staff' | 'semel';
+  type Tab = 'home' | 'dashboard' | 'staff' | 'semel' | 'archive';
   // the grade coordinator fills nothing: her screens are the overview and the staff assignments
   const nav: [Tab, string][] = s.fills ? [['home', s.homeLabel()]] : [['staff', 'שיבוץ צוות']];
   if (R.dashboard) nav.unshift(['dashboard', 'תמונת מצב שכבתית']);
   // whoever can add students to the Semel list (an English teacher only fills)
   if (s.listClasses().length) nav.push(['semel', 'רשימת תיקי סמ״ל']);
-  const cur: Tab = s.ui.view === 'staff' || s.ui.view === 'semel' ? s.ui.view : s.ui.view === 'dashboard' || !s.fills ? 'dashboard' : 'home';
+  // closed files of students who finished ט׳: the whole archive for the list managers, a homeroom teacher's own former students
+  if (s.seesWholeArchive || s.roleKey === 'mechanech') nav.push(['archive', 'ארכיון']);
+  const cur: Tab = s.ui.view === 'staff' || s.ui.view === 'semel' || s.ui.view === 'archive' ? s.ui.view : s.ui.view === 'dashboard' || !s.fills ? 'dashboard' : 'home';
   const View = {
-    home: HomeView, unit: UnitView, student: StudentView, bulk: BulkView, dashboard: Dashboard, print: PrintView, staff: StaffView, meeting: MeetingView, semel: SemelView,
+    home: HomeView, unit: UnitView, student: StudentView, bulk: BulkView, dashboard: Dashboard, print: PrintView, staff: StaffView, meeting: MeetingView, semel: SemelView, archive: ArchiveView,
   }[s.ui.view];
   // on a phone the navigation, text size and the user live in a side menu, opened from ☰
   const [menu, setMenu] = useState(false);

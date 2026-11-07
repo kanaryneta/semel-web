@@ -11,6 +11,7 @@ import { analyze, byPerson, draftLine, draftStrengths, inFileOrder, sectionState
 import { seed } from './lib/seed';
 import { byName, fmtDate, stem, todayISO } from './lib/util';
 import { clearFiles, delFile, putFile } from './lib/files';
+import { ARCHIVE, type ArchivedFile } from './config/archive';
 
 // v8: every page of the תשפ"ו file (development, מעק"ב, interventions, meetings...); older saved data starts fresh
 const LS = 'semel-web-v8';
@@ -182,6 +183,18 @@ class Store {
     const st = STUDENTS[sid];
     this.update((d) => { d.semel = d.semel.filter((e) => e.sid !== sid); });
     this.toast(`${st.first} ${st.last} הוצא/ה מרשימת תיקי הסמ״ל. מה שכבר מולא נשמר, ויחזור אם ${st.first} יתווסף/תתווסף שוב.`);
+  }
+
+  /* ---- the archive: files of students who finished ט׳ ---- */
+  /**
+   * The coordinator, the counsellor and the learning-disabilities coordinator search every closed file.
+   * A homeroom teacher sees only the files of students she was homeroom teacher of. Subject teachers don't see the archive.
+   */
+  get seesWholeArchive() { return LIST_MANAGERS.includes(this.roleKey); }
+  archiveFiles(): ArchivedFile[] {
+    if (this.seesWholeArchive) return ARCHIVE;
+    if (this.roleKey !== 'mechanech') return [];
+    return ARCHIVE.filter((f) => f.years.some((y) => y.homeroom === this.role.name));
   }
 
   /* ---- what this teacher fills, per class and per student ---- */

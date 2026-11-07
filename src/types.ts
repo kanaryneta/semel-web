@@ -13,7 +13,7 @@ export type SectionKind = 'rating' | 'form' | 'list' | 'hobbies' | 'opening' | '
 
 export type RoleKey = 'mechanech' | 'english' | 'matal' | 'yoetzet' | 'rakezet';
 export type Status = 'done' | 'partial' | 'empty' | 'skipped';
-export type View = 'home' | 'unit' | 'student' | 'bulk' | 'dashboard' | 'print' | 'staff' | 'meeting' | 'semel';
+export type View = 'home' | 'unit' | 'student' | 'bulk' | 'dashboard' | 'print' | 'staff' | 'meeting' | 'semel' | 'archive';
 
 export interface Scale {
   note: string;
