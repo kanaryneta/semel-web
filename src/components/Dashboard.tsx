@@ -136,18 +136,18 @@ function MyAttentionList({ scope }: { scope: string[] }) {
       </div>
       {mine.length ? (
         <div className="tbl-wrap">
-          <table className="tbl">
+          <table className="tbl attn-tbl">
             <thead><tr><th>תלמיד/ה</th><th>כיתה</th><th>היגדים בדירוג נמוך</th><th>תחומים</th><th /></tr></thead>
             <tbody>
               {mine.map((i) => {
                 const st = STUDENTS[i], r = s.rec(i), l = lowCount(r);
                 return (
                   <tr key={i}>
-                    <td><b>{st.first} {st.last}</b>{r.alerts.length > 0 && <> <span className="chip bad">התראה מהיגד רגיש</span></>}</td>
-                    <td>{st.cls}</td>
-                    <td className="num">{l.n}</td>
-                    <td className="small">{l.doms.join(' · ') || <span className="muted">—</span>}</td>
-                    <td>
+                    <td className="c-name"><b>{st.first} {st.last}</b>{r.alerts.length > 0 && <> <span className="chip bad">התראה מהיגד רגיש</span></>}</td>
+                    <td className="c-cls" data-label="כיתה">{st.cls}</td>
+                    <td className="c-num num" data-label="היגדים בדירוג נמוך:">{l.n}</td>
+                    <td className="c-doms small">{l.doms.join(' · ') || <span className="muted">—</span>}</td>
+                    <td className="c-act">
                       <div className="row" style={{ flexWrap: 'nowrap' }}>
                         <button className="btn sm quiet" onClick={() => s.openStudent(i)}>פתיחת התיק</button>
                         <button className="btn sm quiet" aria-label={`הסרת ${st.first} ${st.last} מהרשימה`} onClick={() => s.setAttn(i, false)}>הסרה</button>
@@ -177,16 +177,16 @@ function AttentionList() {
     <div className="card stack">
       <div className="spread"><h2>תלמידים שדורשים תשומת לב</h2><span className="small muted">מבין התלמידים עם תיק סמ״ל: 3 היגדים ומעלה בדירוג 1–2, או התראה מהיגד רגיש</span></div>
       <div className="tbl-wrap">
-        <table className="tbl">
+        <table className="tbl attn-tbl">
           <thead><tr><th>תלמיד/ה</th><th>כיתה</th><th>היגדים בדירוג נמוך</th><th>תחומים</th><th /></tr></thead>
           <tbody>
             {attn.length ? attn.map((x) => (
               <tr key={x.st.i}>
-                <td><b>{x.st.first} {x.st.last}</b>{x.r.alerts.length > 0 && <> <span className="chip bad">התראה מהיגד רגיש</span></>}</td>
-                <td>{x.st.cls}</td>
-                <td className="num">{x.l.n}</td>
-                <td className="small">{x.l.doms.join(' · ')}</td>
-                <td><button className="btn sm quiet" onClick={() => s.openStudent(x.st.i)}>פתיחת התיק</button></td>
+                <td className="c-name"><b>{x.st.first} {x.st.last}</b>{x.r.alerts.length > 0 && <> <span className="chip bad">התראה מהיגד רגיש</span></>}</td>
+                <td className="c-cls" data-label="כיתה">{x.st.cls}</td>
+                <td className="c-num num" data-label="היגדים בדירוג נמוך:">{x.l.n}</td>
+                <td className="c-doms small">{x.l.doms.join(' · ')}</td>
+                <td className="c-act"><button className="btn sm quiet" onClick={() => s.openStudent(x.st.i)}>פתיחת התיק</button></td>
               </tr>
             )) : <tr><td colSpan={5} className="muted">אין כרגע תלמידים ברשימה.</td></tr>}
           </tbody>
@@ -278,13 +278,13 @@ function StaffProgress({ scope }: { scope: string[] }) {
         <span className="small muted">{ticked.length ? 'ההודעה תישלח רק למי שסימנת בטבלה.' : 'אפשר לסמן בטבלה מורים מסוימים, או לשלוח לכל מי שעוד לא סיים.'}</span>
       </div>
       <div className="tbl-wrap">
-        <table className="tbl">
+        <table className="tbl staff-tbl">
           <thead><tr>
             <th className="tick-col">
               <input type="checkbox" aria-label="סימון כל מי שלא סיים" disabled={!behind.length}
                 checked={behind.length > 0 && ticked.length === behind.length} onChange={(e) => setSel(new Set(e.target.checked ? behind : []))} />
             </th>
-            <th>בעל/ת תפקיד</th><th>הפרקים</th><th>תיקים שהושלמו</th><th>התקדמות</th><th />
+            <th className="c-name">בעל/ת תפקיד<span className="c-all"> · סימון כל מי שלא סיים</span></th><th>הפרקים</th><th>תיקים שהושלמו</th><th>התקדמות</th><th />
           </tr></thead>
           <tbody>
             {rows.map((pp) => {
@@ -292,11 +292,11 @@ function StaffProgress({ scope }: { scope: string[] }) {
               return (
                 <tr key={pp.key}>
                   <td className="tick-col">{late && <input type="checkbox" aria-label={`סימון ${pp.name}`} checked={sel.has(pp.name)} onChange={(e) => tick(pp.name, e.target.checked)} />}</td>
-                  <td><b>{pp.name}</b><div className="small muted">{pp.title}</div></td>
-                  <td className="small muted">{pp.secs.length > 4 ? `${pp.secs.length} פרקים` : pp.secs.map((x) => SECTIONS[x].title).join(' · ')}</td>
-                  <td className="num">{pp.c} / {pp.ids.length}</td>
-                  <td style={{ minWidth: '8rem' }}><Bar pct={pctOf(pp.c, pp.ids.length)} /></td>
-                  <td>{!pp.ids.length ? <span className="small muted">אין תיקים</span> : pp.c < pp.ids.length
+                  <td className="c-name"><b>{pp.name}</b><div className="small muted">{pp.title}</div></td>
+                  <td className="c-secs small muted">{pp.secs.length > 4 ? `${pp.secs.length} פרקים` : pp.secs.map((x) => SECTIONS[x].title).join(' · ')}</td>
+                  <td className="c-num num" data-label="תיקים שהושלמו:">{pp.c} / {pp.ids.length}</td>
+                  <td className="c-bar"><Bar pct={pctOf(pp.c, pp.ids.length)} /></td>
+                  <td className="c-act">{!pp.ids.length ? <span className="small muted">אין תיקים</span> : pp.c < pp.ids.length
                     ? <button className="btn sm" onClick={() => setSend({ only: pp.name })}>שליחת תזכורת</button>
                     : <span className="chip done">הושלם</span>}</td>
                 </tr>

@@ -507,6 +507,9 @@ select.input{cursor:pointer}
   /* the page list moves into a drawer, opened from the bar above the page and the ☰ at the bottom */
   .snav.side{display:none}
   .pagebar{display:flex}
+  /* the bar stays in view under the top bar while scrolling through the page */
+  .pagebar{position:sticky;top:calc(env(safe-area-inset-top,0px) + 3.6rem);z-index:4;min-height:3.1rem;padding-block:.35rem;box-shadow:0 0 0 .4rem var(--bg),0 8px 16px -8px rgba(10,25,30,.35)}
+  .sec-card{scroll-margin-top:8rem}
   .sec-card .sec-foot{padding-bottom:.25rem}
   .hero-row{grid-template-columns:minmax(0,1fr)}
   /* the home page's progress and days left stay side by side */
@@ -612,8 +615,15 @@ select.input{cursor:pointer}
   /* a 1–5 answer in two short rows instead of five long ones */
   .opts{grid-template-columns:repeat(3,minmax(0,1fr));gap:.35rem}
   .opts .opt{padding:.2rem .3rem;font-size:.88rem;border-width:1.5px}
-  .tag{min-height:2.4rem;padding:.2rem .8rem;border-width:1.5px}
-  .tags{gap:.35rem}
+  /* hobbies and traits: small chips, several to a row */
+  .tag{min-height:2rem;padding:.1rem .65rem;gap:.25rem;border-width:1.5px;font-size:.88rem;font-weight:600}
+  .tag .x{width:1.6rem;height:1.6rem;font-size:.8rem}
+  .tags{gap:.3rem}
+  .tag-group{font-size:.78rem;letter-spacing:0}
+  .hob-add{flex-wrap:nowrap;gap:.4rem}
+  .hob-add .input{min-height:2.4rem;flex:1 1 0!important;min-width:0}
+  .hob-add .btn{flex:none}
+  .hob-add .btn{min-height:2.4rem;padding-inline:.8rem;font-size:.88rem}
   .checkall{padding:.65rem .8rem}
   .pick-row{min-height:2.8rem;padding:.35rem .7rem}
   .menu-nav button{min-height:2.6rem;padding:.3rem .7rem}
@@ -748,6 +758,36 @@ select.input{cursor:pointer}
 .remind-bar{display:flex;gap:.8rem;align-items:center;flex-wrap:wrap}
 .tbl .tick-col{width:2.5rem;text-align:center}
 .tick-col input{width:1.3rem;height:1.3rem;accent-color:var(--accent);cursor:pointer}
+.staff-tbl .c-bar{min-width:8rem}
+.tbl .c-all{display:none}
+/* on a phone the dashboard tables turn into one small card per row, no sideways scrolling */
+@media (max-width:640px){
+  table.staff-tbl,table.attn-tbl{min-width:0}
+  .staff-tbl,.attn-tbl,.staff-tbl tbody,.attn-tbl tbody{display:block}
+  .staff-tbl thead tr{display:flex;align-items:center;border-bottom:1px solid var(--line)}
+  .staff-tbl thead th{display:none;border:0}
+  .staff-tbl thead th.tick-col,.staff-tbl thead th.c-name{display:block}
+  .staff-tbl .c-all{display:inline}
+  .attn-tbl thead{display:none}
+  .staff-tbl tbody tr,.attn-tbl tbody tr{display:grid;gap:.3rem .6rem;align-items:center;padding:.6rem 0;border-bottom:1px solid var(--line)}
+  .staff-tbl tbody td,.attn-tbl tbody td{border:0;padding:0;min-width:0}
+  .staff-tbl tbody tr{grid-template-columns:2rem auto 1fr auto;grid-template-areas:"tick name name act" "tick secs secs secs" "tick num bar bar"}
+  .staff-tbl .tick-col{grid-area:tick;width:auto;align-self:start;padding-top:.15rem}
+  .staff-tbl .c-name{grid-area:name}
+  .staff-tbl .c-secs{grid-area:secs}
+  .staff-tbl .c-num{grid-area:num;white-space:nowrap}
+  .staff-tbl .c-bar{grid-area:bar;min-width:0}
+  .staff-tbl .c-act{grid-area:act;justify-self:end}
+  .attn-tbl tbody tr{grid-template-columns:auto 1fr auto;grid-template-areas:"name name act" "cls num num" "doms doms doms"}
+  .attn-tbl tbody td[colspan]{grid-column:1/-1}
+  .attn-tbl .c-name{grid-area:name}
+  .attn-tbl .c-cls{grid-area:cls}
+  .attn-tbl .c-num{grid-area:num}
+  .attn-tbl .c-doms{grid-area:doms}
+  .attn-tbl .c-doms:has(.muted:only-child){display:none}
+  .attn-tbl .c-act{grid-area:act;justify-self:end}
+  .staff-tbl .c-num::before,.attn-tbl .c-cls::before,.attn-tbl .c-num::before{content:attr(data-label) " ";color:var(--muted);font-size:.85rem;font-weight:400}
+}
 .remind-msg{display:flex;flex-direction:column;gap:.5rem}
 .remind-msg .note{margin:0}
 .remind-msg .row{gap:.5rem}
