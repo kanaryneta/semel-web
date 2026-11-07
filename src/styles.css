@@ -249,6 +249,16 @@ textarea.input{min-height:6.5rem;resize:vertical;line-height:1.5}
 .snav button[aria-current="true"]{background:var(--surface);border-color:var(--accent);box-shadow:inset -4px 0 0 var(--accent)}
 .snav .pg{margin-inline-start:auto;font-size:.75rem;color:var(--muted);white-space:nowrap}
 .snav-title{font-size:.8rem;font-weight:800;letter-spacing:.04em;color:var(--muted);padding:.2rem .7rem}
+/* pinning a page: a pin at the end of each line of the list; pinned pages are copied to the top under "נעוצים" */
+.snav-row{position:relative}
+.snav .snav-row>button:first-child{padding-inline-end:2.6rem}
+.snav .snav-row .pin{position:absolute;inset-inline-end:.3rem;top:50%;transform:translateY(-50%);width:2.2rem;min-height:2.2rem;height:2.2rem;padding:0;justify-content:center;border:none;border-radius:7px;background:none;box-shadow:none;color:var(--muted);opacity:0;transition:opacity .12s}
+.snav .snav-row:hover .pin,.snav .snav-row .pin:focus-visible,.snav .snav-row.pinned .pin{opacity:1}
+.snav .snav-row .pin:hover{background:var(--accent-soft);color:var(--accent)}
+.snav .snav-row.pinned .pin{color:var(--accent)}
+.snav-pins{display:flex;flex-direction:column;gap:.3rem;padding-bottom:.5rem;margin-bottom:.2rem;border-bottom:1px solid var(--line)}
+/* no hover on a touch screen: the pins are always shown, faintly */
+@media (hover:none){.snav .snav-row .pin{opacity:.45}.snav .snav-row.pinned .pin{opacity:1}}
 .sec-head{display:flex;flex-direction:column;gap:.5rem;padding-bottom:1rem;border-bottom:1px solid var(--line)}
 .meta{display:flex;flex-wrap:wrap;gap:.4rem .8rem;align-items:center;font-size:.9rem;color:var(--muted)}
 .note{border-radius:10px;padding:.9rem 1rem;display:flex;flex-direction:column;gap:.5rem}

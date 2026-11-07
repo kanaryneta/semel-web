@@ -75,6 +75,8 @@ export interface Persisted {
   notifCleared?: Record<string, string[]>;
   /** the quick actions each teacher keeps on the home page, in order (by תעודת זהות); unset: their role's usual ones */
   quick?: Record<string, string[]>;
+  /** the pages of the file each teacher pinned to the top of the page list, in the order she pinned them (by תעודת זהות) */
+  pins?: Record<string, SectionKey[]>;
   /** reminders sent to teachers from the dashboard; each teacher sees the ones sent to her in the bell */
   msgs?: StaffMsg[];
   /** each coordinator's own wording of the usual reminder to teachers (by תעודת זהות); unset: the built-in one */
@@ -660,6 +662,16 @@ export class Store {
     const on = cur.includes(key);
     this.update((d) => { d.quick = { ...d.quick, [me]: on ? cur.filter((x) => x !== key) : [...cur, key] }; });
     this.toast(on ? `״${label}״ הוסר מהפעולות המהירות.` : `״${label}״ נוסף לפעולות המהירות.`);
+  }
+  /** The pages the teacher pinned to the top of the student's page list. */
+  myPins(): SectionKey[] { return this.data.pins?.[this.me.tz] ?? []; }
+  /** Pins a page (at the end of the pinned ones) or unpins it. */
+  togglePin(sec: SectionKey) {
+    const me = this.me.tz;
+    const cur = this.myPins();
+    const on = cur.includes(sec);
+    this.update((d) => { d.pins = { ...d.pins, [me]: on ? cur.filter((x) => x !== sec) : [...cur, sec] }; });
+    this.toast(on ? `״${SECTIONS[sec].title}״ הוסר מהנעוצים.` : `״${SECTIONS[sec].title}״ ננעץ למעלה.`);
   }
   helpSeen(id: string) { return (this.data.seenHelp?.[this.me.tz] ?? []).includes(id); }
   setHelpSeen(id: string, seen: boolean) {

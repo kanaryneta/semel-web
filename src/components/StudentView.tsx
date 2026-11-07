@@ -23,6 +23,14 @@ const PARTS: { key: string; title: string; has: (x: SectionKey) => boolean }[] =
 ];
 const LATER = { key: 'later', title: 'בהמשך השנה ולא חובה' };
 
+/** A pushpin: outlined, or filled when the page is pinned. */
+const PinIcon = ({ on }: { on: boolean }) => (
+  <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill={on ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M9 4h6l-1 6 3 3v2H7v-2l3-3z" />
+    <path d="M12 15v6" />
+  </svg>
+);
+
 function SectionBody({ sid, sec }: { sid: number; sec: SectionKey }) {
   if (isDomain(sec)) return <RatingSection sid={sid} d={sec} />;
   switch (SECTIONS[sec].kind) {
@@ -100,13 +108,24 @@ export function StudentView() {
   const [menu, setMenu] = useState(false);
   const pick = (x: SectionKey) => { setMenu(false); go(x); };
 
-  const navBtn = (x: SectionKey) => {
+  // pages the teacher pinned: copied to the top of the list, for every student (only the ones this student's file has)
+  const pins = s.myPins().filter((x) => secs.includes(x));
+
+  const navBtn = (x: SectionKey, where = '') => {
     const ss = s.secState(sid, x);
+    const pinned = pins.includes(x);
     return (
-      <button key={x} aria-current={sec === x ? 'true' : undefined} onClick={() => pick(x)}>
-        <span className={`dot ${ss}${just === x ? ' pop' : ''}`} aria-label={STATUS_LABEL[ss]}>{DOT[ss]}</span>
-        <span>{SECTIONS[x].title}</span>{SECTIONS[x].page && <span className="pg">עמ׳ {SECTIONS[x].page}</span>}
-      </button>
+      <div key={where + x} className={`snav-row${pinned ? ' pinned' : ''}`}>
+        <button aria-current={sec === x ? 'true' : undefined} onClick={() => pick(x)}>
+          <span className={`dot ${ss}${just === x ? ' pop' : ''}`} aria-label={STATUS_LABEL[ss]}>{DOT[ss]}</span>
+          <span>{SECTIONS[x].title}</span>{SECTIONS[x].page && <span className="pg">עמ׳ {SECTIONS[x].page}</span>}
+        </button>
+        <button className="pin" aria-pressed={pinned} onClick={() => s.togglePin(x)}
+          aria-label={pinned ? `ביטול נעיצה: ${SECTIONS[x].title}` : `נעיצה למעלה: ${SECTIONS[x].title}`}
+          title={pinned ? 'ביטול נעיצה' : 'נעיצה למעלה, תחת ״נעוצים״'}>
+          <PinIcon on={pinned} />
+        </button>
+      </div>
     );
   };
 
@@ -127,7 +146,7 @@ export function StudentView() {
         </button>
         {open && (
           <div className="snav-items">
-            {shown.map(navBtn)}
+            {shown.map((x) => navBtn(x))}
             {fold.length > 0 && (
               <button className="snav-fold" aria-expanded={skippedOpen} onClick={() => setShowSkipped(!skippedOpen)}>
                 <span className="dot skipped" aria-hidden="true">✓</span>
@@ -148,13 +167,19 @@ export function StudentView() {
       if (!pt) { out.push(navBtn(now[i])); i++; continue; }
       const items: SectionKey[] = [];
       while (i < now.length && pt.has(now[i])) items.push(now[i++]);
-      out.push(items.length > 2 ? part(pt.key, pt.title, items) : items.map(navBtn));
+      out.push(items.length > 2 ? part(pt.key, pt.title, items) : items.map((x) => navBtn(x)));
     }
     return out;
   };
 
   const list = (
     <>
+      {pins.length > 0 && (
+        <>
+          <div className="snav-title">נעוצים</div>
+          <div className="snav-pins">{pins.map((x) => navBtn(x, 'pin-'))}</div>
+        </>
+      )}
       <div className="snav-title">למילוי עכשיו</div>
       {nowNav()}
       {rest.length > 0 && part(LATER.key, LATER.title, rest)}

@@ -13,7 +13,7 @@
 /** The school's shared data. */
 export const SCHOOL_KEYS = ['users', 'assign', 'semel', 'removed', 'msgs', 'school', 'past', 'graduates', 'rolled'] as const;
 /** One person's own settings: kept in the app as { [tz]: value }. */
-export const PREF_KEYS = ['myTags', 'last', 'seenHelp', 'notifSeen', 'push', 'notifCleared', 'quick', 'remindText', 'attn'] as const;
+export const PREF_KEYS = ['myTags', 'last', 'seenHelp', 'notifSeen', 'push', 'notifCleared', 'quick', 'pins', 'remindText', 'attn'] as const;
 /** One person's own display settings: kept in the app as a single value. */
 export const DISPLAY_KEYS = ['scale', 'theme'] as const;
 
