@@ -24,7 +24,7 @@ function Conversations({ sid, kind, title }: { sid: number; kind: 'student' | 'p
       </div>
       <div className="two">
         <div className="field"><label htmlFor={`cd-${kind}`}>תאריך השיחה</label>
-          <input className="input" type="date" id={`cd-${kind}`} value={date} onChange={(e) => setDate(e.target.value)} /></div>
+          <input className="input" type="date" id={`cd-${kind}`} max={todayISO()} value={date} onChange={(e) => setDate(e.target.value)} /></div>
         <div className="field"><label htmlFor={`ct-${kind}`}>תמצית השיחה</label>
           <input className="input" id={`ct-${kind}`} data-autofocus placeholder="משפט או שניים" value={text} onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} /></div>

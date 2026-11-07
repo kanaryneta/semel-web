@@ -829,6 +829,8 @@ export class Store {
   }
   addConvo(sid: number, kind: 'student' | 'parents', date: string, text: string): boolean {
     if (!text.trim()) { this.toast('כתבו תמצית קצרה של השיחה ואז לחצו ״הוספת שיחה״.'); return false; }
+    // a conversation is recorded after it happened: no date later than today
+    if (date > todayISO()) { this.toast('תאריך השיחה לא יכול להיות אחרי היום. בחרו את היום שבו השיחה התקיימה.'); return false; }
     this.update(() => {
       const list = this.rec(sid).convos[kind];
       list.push({ date: date || todayISO(), text: text.trim() });
