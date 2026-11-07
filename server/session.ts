@@ -58,6 +58,29 @@ export async function endSession(req: Request): Promise<string> {
   return cookie('', 0);
 }
 
+/**
+ * Many wrong sign-ins from one network address: someone trying passwords across many teachers' ID numbers
+ * (each account locks by itself after 5, but that alone doesn't stop trying 4 on each of a hundred).
+ * A school's teachers often share one address, so the bar is high: 30 wrong tries in 15 minutes.
+ * Counted from the audit log, which already has every failed sign-in with its address.
+ * Returns the minutes left to wait, or 0.
+ */
+export const IP_MAX_FAILS = 30;
+export const IP_WINDOW_MS = 15 * 60_000;
+const FAILS = ['login-failed', 'password-set-failed'];
+export async function ipBlocked(req: Request): Promise<number> {
+  const ip = ipOf(req);
+  if (!ip) return 0;
+  const since = new Date(Date.now() - IP_WINDOW_MS);
+  const rows = await prisma.auditLog.findMany({
+    where: { ip, action: { in: FAILS }, at: { gt: since } },
+    select: { at: true }, orderBy: { at: 'asc' }, take: IP_MAX_FAILS,
+  });
+  if (rows.length < IP_MAX_FAILS) return 0;
+  // free again once the oldest of them is 15 minutes old
+  return Math.max(1, Math.ceil((rows[0].at.getTime() + IP_WINDOW_MS - Date.now()) / 60_000));
+}
+
 /** Writes a line in the audit log. Never fails the request. */
 export async function audit(req: Request, tz: string | null, action: string, target?: string) {
   await prisma.auditLog.create({ data: { tz, action, target, ip: ipOf(req) } }).catch((e) => console.error('audit', e));

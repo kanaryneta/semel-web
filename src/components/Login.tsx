@@ -3,14 +3,16 @@ import { ROLE_ORDER } from '../config/demoSchool';
 import { SERVER } from '../lib/remote';
 import { validId } from '../lib/util';
 import { useStore } from '../store';
-import { TeacherPicker, type PickOpt } from './TeacherPicker';
 
-/** "Remember me": the name and ID number, kept on this device for the next sign-in (never the password). */
+/**
+ * "Remember me": the ID number, kept on this device for the next sign-in (never the password),
+ * and the name, saved only after a sign-in that worked, to greet her next time.
+ */
 const REMEMBER = 'semel-remember';
 function remembered(): { name: string; tz: string } | null {
   try {
     const x = JSON.parse(localStorage.getItem(REMEMBER) ?? 'null') as { name?: unknown; tz?: unknown } | null;
-    return x && typeof x.name === 'string' && typeof x.tz === 'string' ? { name: x.name, tz: x.tz } : null;
+    return x && typeof x.tz === 'string' ? { name: typeof x.name === 'string' ? x.name : '', tz: x.tz } : null;
   } catch { return null; }
 }
 function remember(x: { name: string; tz: string } | null) {
@@ -22,7 +24,7 @@ export function Login() {
 }
 
 /**
- * The real sign-in: full name (type and choose from the staff list), ID number and password.
+ * The real sign-in: ID number and password.
  * With a temporary password from the inclusion coordinator (a new teacher, or after "איפוס סיסמה"),
  * the next step asks for a password only she knows, and only then she is in.
  */
@@ -30,49 +32,44 @@ function ServerLogin() {
   const s = useStore();
   /** 'choose': signed in with a temporary password, choosing her own */
   const [step, setStep] = useState<'login' | 'choose'>('login');
-  const [name, setName] = useState('');
-  /** the staff's names, for the list under "שם מלא" */
-  const [names, setNames] = useState<PickOpt[]>([]);
+  /** the name remembered on this device, for "שלום, …" */
+  const [hello, setHello] = useState('');
   const [tz, setTz] = useState('');
   const [pw, setPw] = useState('');
   /** the temporary password, kept for the second step */
   const [temp, setTemp] = useState('');
   const [pw2, setPw2] = useState('');
   const [show, setShow] = useState(false);
-  /** keep the name and ID number on this device for next time */
+  /** keep the ID number (and, once signed in, the name) on this device for next time */
   const [keep, setKeep] = useState(false);
   const [forgot, setForgot] = useState(false);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const newRef = useRef<HTMLInputElement>(null);
   useEffect(() => { if (step === 'choose') newRef.current?.focus(); }, [step]);
-  // signed in here before with "remember": the name and ID number are filled in, only the password is left
+  // signed in here before with "remember": the ID number is filled in, only the password is left
   useEffect(() => {
     const r = remembered();
     if (!r) return;
-    setName(r.name); setTz(r.tz); setKeep(true);
+    setHello(r.name); setTz(r.tz); setKeep(true);
     document.getElementById('login-pw')?.focus();
   }, []);
-  useEffect(() => {
-    let live = true;
-    void fetch('/api/auth/names', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null))
-      .then((x: string[] | null) => { if (live && Array.isArray(x)) setNames(x.map((n) => ({ name: n, group: '' }))); }).catch(() => {});
-    return () => { live = false; };
-  }, []);
+  /** "not me": forget this device's details */
+  const notMe = () => { remember(null); setHello(''); setTz(''); setPw(''); setKeep(false); setErr(''); document.getElementById('login-id')?.focus(); };
+  /** in now: remember her on this device, or forget, as chosen (the name comes from the server, after signing in) */
+  const signedIn = () => remember(keep && s.ui.user ? { name: s.me.name, tz: tz9 } : null);
 
   const tz9 = tz.replace(/\D/g, '').padStart(9, '0');
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (busy) return;
     if (step === 'login') {
-      if (!name) { setErr('בחרו את השם המלא שלכם מהרשימה: מקלידים חלק מהשם ולוחצים עליו.'); return; }
       if (!validId(tz.replace(/\D/g, ''))) { setErr('מספר תעודת הזהות לא תקין. בדקו שהקלדתם את כל 9 הספרות, כולל ספרת הביקורת.'); return; }
       if (!pw) { setErr('הקלידו את הסיסמה.'); return; }
       setBusy(true); setErr('');
-      const r = await s.signIn(name, tz9, pw);
+      const r = await s.signIn(tz9, pw);
       setBusy(false);
-      // the details were right (signed in, or a temporary password): keep them, or forget them, as chosen
-      if (r === null || r === 'mustChange') remember(keep ? { name, tz: tz9 } : null);
+      if (r === null) signedIn();
       if (r === 'mustChange') { setTemp(pw); setPw(''); setPw2(''); setShow(false); setStep('choose'); return; }
       if (r) { setErr(r); setPw(''); }
       return;
@@ -83,6 +80,7 @@ function ServerLogin() {
     const bad = await s.setPassword(tz9, temp, pw);
     setBusy(false);
     if (bad) { setErr(bad); setPw(''); setPw2(''); }
+    else signedIn();
   };
   const back = () => { setStep('login'); setTemp(''); setPw(''); setPw2(''); setErr(''); };
 
@@ -93,15 +91,13 @@ function ServerLogin() {
         <form className="card stack" onSubmit={submit} aria-describedby={err ? 'login-err' : undefined}>
           {step === 'login' ? (
             <>
-              <div className="field login-name">
-                <label htmlFor="login-name">שם מלא</label>
-                <TeacherPicker id="login-name" label="שם מלא" value={name} opts={names} placeholder="הקלידו חלק מהשם ובחרו מהרשימה"
-                  onPick={(n) => { setName(n); setErr(''); if (n) document.getElementById('login-id')?.focus(); }} />
-              </div>
+              {hello && (
+                <p className="login-hello">שלום, <b>{hello}</b> <button className="btn link" type="button" onClick={notMe}>לא אני</button></p>
+              )}
               <div className="field">
                 <label htmlFor="login-id">מספר תעודת זהות</label>
                 <input className="input big" id="login-id" name="username" inputMode="numeric" autoComplete="username" maxLength={9} placeholder="9 ספרות"
-                  value={tz} onChange={(e) => { setTz(e.target.value); setErr(''); }} />
+                  value={tz} onChange={(e) => { setTz(e.target.value); setHello(''); setErr(''); }} />
               </div>
               <div className="field">
                 <label htmlFor="login-pw">סיסמה</label>
@@ -130,7 +126,7 @@ function ServerLogin() {
           )}
           <label className="row small"><input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} /> הצגת הסיסמה</label>
           {step === 'login' && (
-            <label className="row small"><input type="checkbox" checked={keep} onChange={(e) => { setKeep(e.target.checked); if (!e.target.checked) remember(null); }} /> לזכור את השם ואת תעודת הזהות במכשיר הזה</label>
+            <label className="row small"><input type="checkbox" checked={keep} onChange={(e) => { setKeep(e.target.checked); if (!e.target.checked) remember(null); }} /> לזכור את תעודת הזהות במכשיר הזה</label>
           )}
           {err && <p className="err" id="login-err" role="alert">{err}</p>}
           <button className="btn primary" type="submit" disabled={busy}>
@@ -145,9 +141,9 @@ function ServerLogin() {
             </p>
           )}
         </form>
-        {step === 'login' && <DemoUsers onPick={(u) => { setName(u.name); setTz(u.tz); setErr(''); document.getElementById('login-pw')?.focus(); }} />}
+        {step === 'login' && <DemoUsers onPick={(u) => { setHello(''); setTz(u.tz); setErr(''); document.getElementById('login-pw')?.focus(); }} />}
         <ul className="checks">
-          <li>כניסה עם שם מלא, תעודת זהות וסיסמה אישית</li>
+          <li>כניסה עם תעודת זהות וסיסמה אישית</li>
           <li>רק מי שברשימת הצוות של בית הספר יכול/ה להיכנס</li>
           <li>אחרי 5 ניסיונות שגויים הכניסה נחסמת לרבע שעה</li>
           <li>ניתוק אוטומטי אחרי 15 דקות בלי פעילות</li>
@@ -159,7 +155,7 @@ function ServerLogin() {
 
 /**
  * While the site is being built: the demo's made-up staff, to sign in as any of them.
- * Shown only on a demo server (the server says so); a row fills in the name and the ID number.
+ * Shown only on a demo server (the server says so); a row fills in the ID number.
  */
 function DemoUsers({ onPick }: { onPick: (u: { name: string; tz: string }) => void }) {
   const [list, setList] = useState<{ name: string; title: string; tz: string }[] | null>(null);
@@ -178,7 +174,7 @@ function DemoUsers({ onPick }: { onPick: (u: { name: string; tz: string }) => vo
       {open && (
         <div className="stack" id="demo-users">
           <p className="small muted">
-            גרסת הדגמה: כל השמות והמספרים מומצאים. לחיצה על שם ממלאת את השם ואת תעודת הזהות. הסיסמה היא זו שנבחרה למורה,
+            גרסת הדגמה: כל השמות והמספרים מומצאים. לחיצה על שם ממלאת את תעודת הזהות. הסיסמה היא זו שנבחרה למורה,
             או סיסמה זמנית מרכזת ההכלה (״שיבוץ מורים״ ← ״איפוס סיסמה״).
           </p>
           <div className="tbl-wrap">

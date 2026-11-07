@@ -1,10 +1,12 @@
 import { setPassword } from '../../../../server/accounts';
 import { body, fail, json, sameOrigin, tzOf } from '../../../../server/http';
-import { audit, startSession } from '../../../../server/session';
+import { audit, ipBlocked, startSession } from '../../../../server/session';
 
 /** After signing in with a temporary password: ID number, the temporary password again, and the password she chose. */
 export async function POST(req: Request) {
   if (!sameOrigin(req)) return fail(403, 'הבקשה נחסמה.');
+  const wait = await ipBlocked(req);
+  if (wait) return fail(429, `היו יותר מדי ניסיונות כניסה שגויים מהרשת הזו. נסו שוב בעוד ${wait} דקות.`);
   const b = await body<{ tz?: string; temp?: string; password?: string }>(req, 10_000);
   const tz = tzOf(b?.tz);
   if (!tz || typeof b?.temp !== 'string' || typeof b.password !== 'string') return fail(400, 'הקלידו את הסיסמה החדשה פעמיים.');
