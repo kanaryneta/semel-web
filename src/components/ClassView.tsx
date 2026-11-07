@@ -130,7 +130,7 @@ export function ClassView() {
                         aria-label={`${name}: סוג ההתערבות לא סומן, לסימון`}>סוג לא סומן ←</button>
                       : <span className="chip partial">סוג לא סומן</span>)}
                     {!logged && (fixes
-                      ? <button className="chip partial cv-fix" onClick={() => s.openStudent(st.i, 'interventions', { id: 'new', field: 'itype' })}
+                      ? <button className="chip empty cv-fix" onClick={() => s.openStudent(st.i, 'interventions', { id: 'new', field: 'itype' })}
                         aria-label={`${name}: לא תועדה התערבות, להוספה`}>לא תועדה · להוספה ←</button>
                       : <span className="chip empty">לא תועדה</span>)}
                   </div>
