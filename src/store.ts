@@ -9,12 +9,13 @@ import type { ByEntry, DomainKey, FormSectionKey, FormValues, ListSectionKey, Re
 import { BASE_TAGS, DOMAINS, DOMAIN_ORDER, PERIOD, SECTIONS, appliesTo, periodOf } from './config/tik';
 import { LISTS } from './config/forms';
 import {
-  ALL_CLASSES, BASE_SCHOOL, GRADE_ORDER, GRADE_ROLES, PER_GRADE, gradesOf, gradesLabel, roleClasses, HATS, applySchool, classUp, gradeOf, type School, LIST_MANAGERS, ROLES, ROLE_LABEL, SEED_ASSIGN, SEED_MY_TAGS, SEED_REMOVED, SEED_SEMEL, SEED_USERS,
+  ALL_CLASSES, BASE_SCHOOL, GRADE_ORDER, GRADE_ROLES, PER_GRADE, gradesOf, gradesLabel, roleClasses, HATS, applySchool, classUp, gradeOf, type School, LIST_MANAGERS, ROLES, ROLE_LABEL, SEED_ASSIGN, SEED_MY_TAGS, SEED_REMOVED, SEED_SEMEL, SEED_USERS, type Pupils,
   SHORT_M, STAFF_ADMINS, STAFF_FOLLOWERS, FULL_ACCESS, ALL_PAGES_ROLES, STUDENTS, assignedIn, hasRole, rolesOf, setRoles, groupName, titleOf, unitsFor, type Assignment, type HatKey,
 } from './config/demoSchool';
 import { analyze, byPerson, draftLine, draftStrengths, emptyRec, inFileOrder, sectionState, studentProgress } from './lib/logic';
 import { SERVER, Sync, api, type SyncData } from './lib/remote';
 import type { Snapshot } from './lib/sync';
+import { planImport, summary, type PlanSummary, type PupilRow } from './lib/mashov';
 import { seed } from './lib/seed';
 import { byName, dayISO, fmtDate, stem, todayISO, validId, yearAfter, yearBefore } from './lib/util';
 import { clearFiles, delFile, putFile, setFilePrefix } from './lib/files';
@@ -95,6 +96,8 @@ export interface Persisted {
   graduates?: ArchivedFile[];
   /** the last move up a year: when, and whether it ran by itself on 1.7 or from the demo button */
   rolled?: { on: string; year: string; auto: boolean };
+  /** the students' details from Mashov, by student number (uploaded by the inclusion coordinator); they replace the demo's */
+  pupils?: Pupils;
 }
 
 /** A place a teacher fills in: one student's section, or quick fill on one statement. */
@@ -165,7 +168,7 @@ function load(): Persisted | null {
     if (saved?.recs?.length) {
       // the classes and the students' classes of the saved school year, before anything reads them
       const school = saved.school ?? clone(BASE_SCHOOL);
-      applySchool(school);
+      applySchool(school, saved.pupils);
       // removal used to wait for the coordinator's approval: a request still waiting just goes away
       const semel = (saved.semel ?? clone(SEED_SEMEL)).map(({ sid, by, date }) => ({ sid, by, date }));
       const cutoff = yearBefore(todayISO());
@@ -223,7 +226,7 @@ export class Store {
     },
     signedOut: (err) => { this.endLocal(err); },
     reload: (err) => { this.toast(err); void this.enter(false); },
-    changed: (school) => { if (school) applySchool(this.school); this.emit(); },
+    changed: (school) => { if (school) this.applySchool(); this.emit(); },
   });
   /** On opening the site: already signed in (a session cookie) goes straight in; otherwise the sign-in page. */
   private booted = false;
@@ -240,7 +243,7 @@ export class Store {
     const r = await api<Snapshot>('/api/data');
     if (!r.ok) return r.status === 401 ? null : r.error;
     this.data = Sync.toData(r.data, () => freshData() as never, emptyRec) as unknown as Persisted;
-    applySchool(this.school);
+    this.applySchool();
     this.demoServer = !!r.data.demo;
     setFilePrefix(r.data.files);
     this.sync.adopt(r.data);
@@ -354,7 +357,7 @@ export class Store {
     this.saveOk = ok;
   }
 
-  rec(sid: number) { return this.data.recs[sid]; }
+  rec(sid: number) { return this.data.recs[sid] ?? emptyRec(); }
   /* ---- the staff ---- */
   userByTz(tz: string) { return this.data.users.find((u) => u.tz === tz); }
   userByName(name: string) { return this.data.users.find((u) => u.name === name); }
@@ -1064,6 +1067,42 @@ export class Store {
 
   /* ---- the school year: everyone moves up a grade on 1.7 ---- */
   get school(): School { return this.data.school ?? BASE_SCHOOL; }
+  /** Puts the school year and the details from Mashov in place (every student's class and details). */
+  private applySchool() { applySchool(this.school, this.data.pupils); }
+
+  /* ---- students from Mashov ---- */
+  /** Only the inclusion coordinator uploads the files from Mashov. */
+  get importsPupils() { return this.is('hachala'); }
+  /** How many students' details came from Mashov, and the last upload. */
+  get pupilsInfo() {
+    const all = Object.values(this.data.pupils ?? {});
+    return { n: all.length, last: all.reduce((m, p) => (p.at > m ? p.at : m), '') };
+  }
+  /**
+   * What taking in these rows from Mashov changes (the preview); `save`: and takes them in.
+   * Returns what changed, or an error to show. On the server, the server works it out again on its own data and saves it.
+   */
+  async importPupils(rows: PupilRow[], save: boolean): Promise<PlanSummary | string> {
+    if (!this.importsPupils) return 'רק רכזת ההכלה קולטת תלמידים ממשוב.';
+    if (SERVER) {
+      await this.sync.flush();
+      const r = await api<PlanSummary>('/api/students/import', { body: { rows, save } });
+      if (!r.ok) return r.error;
+      if (save) await this.enter(false);
+      return r.data;
+    }
+    const plan = planImport(rows, { students: STUDENTS, pupils: this.data.pupils ?? {}, school: this.school, today: todayISO() });
+    if (save && (plan.added.length || plan.updated.length)) {
+      this.update((d) => {
+        d.pupils = plan.pupils;
+        d.school = { ...this.school, classes: plan.classes };
+        applySchool(d.school, d.pupils);
+        // an empty file for each new student
+        while (d.recs.length < STUDENTS.length) d.recs.push(emptyRec());
+      });
+    }
+    return summary(plan);
+  }
   /* ---- the filling deadline: the date every teacher hands in the files by ---- */
   /** Only the inclusion coordinator sets it (the server refuses anyone else's change to the school). */
   get setsDeadline() { return this.is('hachala'); }
@@ -1085,7 +1124,7 @@ export class Store {
       const sc: School = { ...this.school };
       if (iso && iso !== `${sc.year}-12-31`) sc.deadline = iso; else delete sc.deadline;
       d.school = sc;
-      applySchool(sc);
+      applySchool(sc, d.pupils);
       if (to.length) (d.msgs ??= []).push({ id: `msg-${Date.now()}`, date: todayISO(), from: this.me.name, fromTitle: this.titleOf(this.me), to, text: this.deadlineMsg(this.deadlineISO()) });
     });
     const sent = !to.length ? '' : to.length === 1 ? ` ההודעה נשלחה ל${to[0]}.` : ` ההודעה נשלחה ל-${to.length} מורים.`;
@@ -1158,7 +1197,7 @@ export class Store {
         if (hasRole(u, rk)) u.grades = { ...u.grades, [rk]: GRADE_ORDER.filter((g) => gradesOf(u, rk).map(up).includes(g)) };
       }));
       d.school = { year: sc.year + 1, shift: sc.shift + 1, classes: [...zClasses, ...sc.classes.map(classUp).filter(Boolean)] };
-      applySchool(d.school);
+      applySchool(d.school, d.pupils);
       this.fixRoles(d);
       d.rolled = { on: auto ? `${sc.year + 1}-07-01` : todayISO(), year: yearLabel(sc.year + 1), auto };
     });

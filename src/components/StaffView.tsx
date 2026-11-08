@@ -9,6 +9,7 @@ import { fmtDate } from '../lib/util';
 import { useStore } from '../store';
 import type { RoleKey, User } from '../types';
 import { ConfirmDialog, Drawer } from './common';
+import { MashovImport } from './MashovImport';
 import { TeacherPicker, type PickOpt } from './TeacherPicker';
 
 const NONE = 'לא שובץ/ה';
@@ -30,6 +31,8 @@ export function StaffView() {
   const [pool, setPool] = useState(false);
   /** the password reset section (the inclusion coordinator, on the server) */
   const [reset, setReset] = useState(false);
+  /** taking in students from Mashov (the inclusion coordinator) */
+  const [mashov, setMashov] = useState(false);
   const [adding, setAdding] = useState<Adding | null>(null);
   const [swap, setSwap] = useState<string | null>(null);
   /** the teacher whose password is being reset (to a temporary one) */
@@ -58,10 +61,16 @@ export function StaffView() {
               {reset ? 'הסתרת איפוס סיסמה' : 'איפוס סיסמה'}
             </button>
           )}
+          {s.importsPupils && (
+            <button className="btn" aria-expanded={mashov} aria-controls="mashov-import" onClick={() => setMashov(!mashov)}>
+              {mashov ? 'הסתרת קליטה ממשוב' : 'קליטת תלמידים ממשוב'}
+            </button>
+          )}
           {s.addsStaff && <button className="btn primary" onClick={() => setAdding({})}>+ הוספת מורה חדש/ה</button>}
         </div>
       </div>
 
+      {mashov && <MashovImport onClose={() => setMashov(false)} />}
       {reset && <ResetCard onClose={() => setReset(false)} />}
       {pool && <Pool onSwap={setSwap} onClose={() => setPool(false)} />}
 

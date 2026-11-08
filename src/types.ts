@@ -100,6 +100,31 @@ export interface Student {
   att: { pct: number; days: number; lates: number; hw: number };
 }
 
+/**
+ * A student's details as they came from Mashov (the Excel files the inclusion coordinator uploads),
+ * kept in the school's data under "pupils", by student number. They replace the demo's invented details;
+ * a student number past the demo's list is a student who came only from Mashov.
+ * Only what the files gave is kept: a detail that was never uploaded stays as it was.
+ */
+export interface Pupil {
+  id: string;
+  first: string;
+  last: string;
+  /** the class in the school year `year` (each 1.7 moves it up a grade, like everyone's) */
+  cls?: string;
+  year?: number;
+  birth?: string;
+  country?: string;
+  aliya?: string;
+  city?: string;
+  street?: string;
+  p1?: Partial<Parent>;
+  p2?: Partial<Parent>;
+  att?: Partial<Student['att']>;
+  /** the last upload that changed it (ISO date) */
+  at: string;
+}
+
 export type FormValues = Record<string, string | undefined>;
 
 export type FieldType =

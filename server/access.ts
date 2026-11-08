@@ -9,7 +9,7 @@
  * - Changing: a change to a page she doesn't fill, a student who isn't hers, the staff or the school year is refused.
  */
 import { Store, type Persisted, type StaffMsg } from '../src/store';
-import { ALL_CLASSES, BASE_SCHOOL, ROLES, STUDENTS, applySchool, type School } from '../src/config/demoSchool';
+import { ALL_CLASSES, BASE_SCHOOL, ROLES, STUDENTS, applySchool, type Pupils, type School } from '../src/config/demoSchool';
 import { DOMAIN_ORDER, SECTIONS } from '../src/config/tik';
 import type { ArchivedFile } from '../src/config/archive';
 import { emptyRec } from '../src/lib/logic';
@@ -42,7 +42,7 @@ export function sectionOf(p: string[]): SectionKey | null {
 /** The rules for one person, with the school's data as it is now. */
 export function accessFor(school: SchoolData, recs: StudentRecord[], tz: string): Access {
   // every student's class in the current school year, before any rule reads it
-  applySchool((school.school as School | undefined) ?? BASE_SCHOOL);
+  applySchool((school.school as School | undefined) ?? BASE_SCHOOL, (school.pupils as Pupils | undefined) ?? {});
   const data = { ...school, recs, scale: 1, myTags: {} } as unknown as Persisted;
   const s = new Store(data);
   s.ui.user = tz;
@@ -160,6 +160,11 @@ export class Access {
     if (!s.is('hachala')) delete out.past;
     // the password-reset requests: only the inclusion coordinators, who give the temporary passwords
     if (!s.addsStaff) delete out.resetAsks;
+    // the details from Mashov: the name and class of everyone (the class lists), the rest only in the files she sees
+    if (!s.is('hachala') && school.pupils) {
+      out.pupils = Object.fromEntries(Object.entries(school.pupils as Pupils).map(([sid, p]) =>
+        [sid, this.sees(+sid) ? p : { id: '', first: p.first, last: p.last, cls: p.cls, year: p.year, at: p.at }]));
+    }
     return out;
   }
 
@@ -188,6 +193,9 @@ export class Access {
           if (!Number.isInteger(sid) || !STUDENTS[sid] || !s.canAddToList(sid)) throw new Denied(`${k}: student ${sid}`);
         }
         out[k] = v;
+      } else if (k === 'pupils') {
+        // only an upload from Mashov changes them (app/api/students/import), never a patch
+        if (J(v) !== J(cur.pupils)) throw new Denied('pupils');
       } else {
         // users, assign, school, past, graduates, rolled, resetAsks
         if (!s.is('hachala')) throw new Denied(k);

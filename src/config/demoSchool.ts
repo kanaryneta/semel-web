@@ -2,7 +2,7 @@
  * Invented school data for the demo: teachers, classes, groups and students.
  * In the real system this comes from Mashov and the school's admin screen.
  */
-import type { RemovedEntry, Role, RoleKey, SectionKey, SemelEntry, Student, Unit, User } from '../types';
+import type { Pupil, RemovedEntry, Role, RoleKey, SectionKey, SemelEntry, Student, Unit, User } from '../types';
 import { PERIOD, SECTIONS } from './tik';
 import { makeId, rng } from '../lib/util';
 
@@ -180,6 +180,17 @@ export const inGrade = (s: Student) => CLASSES.includes(s.cls);
 export const GRADE_STUDENTS = STUDENTS.filter(inGrade);
 /** Each student's class in the first year. */
 const BASE_CLS = STUDENTS.map((s) => s.cls);
+/** The demo's students as invented, before any details from Mashov replace theirs. */
+const BASE_STUDENTS: Student[] = JSON.parse(JSON.stringify(STUDENTS));
+/** The students' details from Mashov, by student number (the school's "pupils"). */
+export type Pupils = Record<string, Pupil>;
+/** A student who came only from Mashov, before the details are put in. */
+const blankStudent = (i: number): Student => ({
+  i, first: '', last: '', cls: '', level: 3, eng: 'a', id: '', birth: '', country: '', aliya: '', city: '', street: '',
+  p1: { name: '', id: '', phone: '', mail: '' }, p2: { name: '', id: '', phone: '', mail: '' }, att: { pct: 0, days: 0, lates: 0, hw: 0 },
+});
+/** The same class `n` grades up ('' once past ט׳). */
+const classesUp = (cls: string, n: number) => { let c = cls; for (let k = 0; k < n && c; k++) c = classUp(c); return c; };
 
 /** The school as it is this year: which year, how many years since the demo began, and the classes. */
 export interface School {
@@ -194,14 +205,26 @@ export interface School {
 export const BASE_SCHOOL: School = { year: 2026, shift: 0, classes: BASE_CLASSES };
 /**
  * Puts a school year in place: every student's class (a grade up for each year; '' once they finished ט׳),
+ * the details that came from Mashov (`pupils`, which also adds the students who came only from there),
  * the class lists, and the filling deadline (the one the inclusion coordinator set, or 31.12 of the school year).
  */
-export function applySchool(sc: School) {
-  STUDENTS.forEach((st, i) => {
-    let c = BASE_CLS[i];
-    for (let k = 0; k < sc.shift && c; k++) c = classUp(c);
-    st.cls = c;
-  });
+export function applySchool(sc: School, pupils: Pupils = {}) {
+  const n = Math.max(BASE_STUDENTS.length, ...Object.keys(pupils).map((k) => +k + 1).filter(Number.isInteger));
+  STUDENTS.length = Math.min(STUDENTS.length, n);
+  for (let i = 0; i < n; i++) {
+    const base = BASE_STUDENTS[i] ? JSON.parse(JSON.stringify(BASE_STUDENTS[i])) as Student : blankStudent(i);
+    if (BASE_STUDENTS[i]) base.cls = classesUp(BASE_CLS[i], sc.shift);
+    const p = pupils[String(i)];
+    if (p) {
+      const { cls, year, p1, p2, att, at: _at, ...rest } = p;
+      Object.assign(base, rest);
+      if (cls) base.cls = classesUp(cls, Math.max(0, sc.year - (year ?? sc.year)));
+      Object.assign(base.p1, p1);
+      Object.assign(base.p2, p2);
+      Object.assign(base.att, att);
+    }
+    if (STUDENTS[i]) Object.assign(STUDENTS[i], base); else STUDENTS[i] = base;
+  }
   const all = [...sc.classes].sort(byGradeThenName);
   ALL_CLASSES.splice(0, ALL_CLASSES.length, ...all);
   CLASSES.splice(0, CLASSES.length, ...all.filter((c) => gradeOf(c) === FOLLOWED_GRADE));
