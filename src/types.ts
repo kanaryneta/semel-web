@@ -252,6 +252,8 @@ export interface User {
   also?: RoleKey[];
   /** mobile number, for the sign-in code */
   phone: string;
+  /** email; only the inclusion coordinator (and she herself) gets it from the server */
+  mail?: string;
   /** addressed as a man (the titles use "מחנך", "מורה שילוב") */
   male?: boolean;
   /** shown in the demo's quick sign-in */

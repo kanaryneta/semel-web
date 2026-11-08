@@ -118,13 +118,13 @@ export type ColumnMap = (FieldKey | null)[];
  * The header row: of the first 20 lines, the one that names the most details (Mashov puts a title and a date above it).
  * Returns its place and a guess for each column, or null when no line names two details.
  */
-export function findHeader(grid: unknown[][]): { row: number; map: ColumnMap } | null {
-  let best = -1, bestN = 1, bestMap: ColumnMap = [];
+export function findHeader<K extends string = FieldKey>(grid: unknown[][], guess: (h: unknown) => K | null = guessField as (h: unknown) => K | null): { row: number; map: (K | null)[] } | null {
+  let best = -1, bestN = 1, bestMap: (K | null)[] = [];
   for (let row = 0; row < Math.min(20, grid.length); row++) {
-    const map: ColumnMap = [];
-    const seen = new Set<FieldKey>();
+    const map: (K | null)[] = [];
+    const seen = new Set<K>();
     (grid[row] ?? []).forEach((c, k) => {
-      const f = guessField(c);
+      const f = guess(c);
       map[k] = f && !seen.has(f) ? f : null;
       if (f) seen.add(f);
     });
@@ -138,7 +138,7 @@ export function findHeader(grid: unknown[][]): { row: number; map: ColumnMap } |
 /* ---- cleaning one cell ---- */
 
 const MAX = 80;
-const text = (x: unknown) => String(x ?? '').replace(/\s+/g, ' ').trim().slice(0, MAX);
+export const text = (x: unknown) => String(x ?? '').replace(/\s+/g, ' ').trim().slice(0, MAX);
 const pad2 = (n: number) => String(n).padStart(2, '0');
 
 /** The 9 digits of an ID number ('' when there aren't 5 to 9 digits). Excel drops the zeros in front: they come back. */
@@ -148,7 +148,7 @@ export function cleanId(x: unknown): string {
 }
 
 /** A grade by its letter or its number: "ח", "ח׳", "8" → "ח׳" (null: not ז׳–ט׳; '' when empty). */
-function gradeLetter(x: unknown): string | null {
+export function gradeLetter(x: unknown): string | null {
   const g = String(x ?? '').replace(/["'״׳`\s]/g, '');
   if (!g) return '';
   const byNum: Record<string, string> = { '7': 'ז', '8': 'ח', '9': 'ט' };
@@ -230,6 +230,23 @@ function cleanPct(x: unknown): number | undefined {
 
 /* ---- a line of the file ---- */
 
+/**
+ * The header again (a sheet that repeats it on each page): most of its columns name their own detail.
+ * One cell that happens to look like a header (a parent called "אבא") doesn't make a header.
+ */
+export function headerAgain<K extends string>(cells: unknown[], map: (K | null)[], guess: (h: unknown) => K | null) {
+  const mapped = map.filter(Boolean).length;
+  const asHeader = map.filter((f, k) => f && guess(cells[k]) === f).length;
+  return asHeader >= 2 && asHeader * 2 >= mapped;
+}
+
+/** A full name in one cell: "כהן דנה" (family first) or "דנה כהן". */
+export function splitName(full: unknown, familyFirst = true): { first: string; last: string } {
+  const words = text(full).split(' ').filter(Boolean);
+  if (words.length < 2) return { first: words[0] ?? '', last: '' };
+  return familyFirst ? { first: words[words.length - 1], last: words.slice(0, -1).join(' ') } : { first: words[0], last: words.slice(1).join(' ') };
+}
+
 /** The details of each line, by the columns she chose. `familyFirst`: in a full-name column the family name comes first ("כהן דנה"). */
 export function rowsFrom(grid: unknown[][], headerRow: number, map: ColumnMap, familyFirst = true): PupilRow[] {
   const col = (f: FieldKey) => map.indexOf(f);
@@ -239,11 +256,7 @@ export function rowsFrom(grid: unknown[][], headerRow: number, map: ColumnMap, f
     const v = (f: FieldKey) => { const k = col(f); return k < 0 ? undefined : cells[k]; };
     const used = map.map((f, k) => (f ? cells[k] : undefined)).filter((c) => c !== undefined && c !== null && String(c).trim() !== '');
     if (!used.length) continue;
-    // the header again (a sheet that repeats it on each page): most of its columns name their own detail.
-    // One cell that happens to look like a header (a parent called "אבא") doesn't make a header.
-    const mapped = map.filter(Boolean).length;
-    const asHeader = map.filter((f, k) => f && guessField(cells[k]) === f).length;
-    if (asHeader >= 2 && asHeader * 2 >= mapped) continue;
+    if (headerAgain(cells, map, guessField)) continue;
     const row = toRow({
       line: r + 1, id: v('id'), first: v('first'), last: v('last'), full: v('full'), familyFirst,
       cls: v('cls'), grade: v('grade'), num: v('num'), birth: v('birth'), country: v('country'), aliya: v('aliya'), city: v('city'), street: v('street'),
@@ -280,12 +293,7 @@ function toRow(x: RawRow): PupilRow {
     else row.id = id;
   }
   let first = text(x.first), last = text(x.last);
-  if (!first && !last && x.full !== undefined) {
-    const words = text(x.full).split(' ').filter(Boolean);
-    if (words.length === 1) first = words[0];
-    else if (x.familyFirst !== false) { first = words[words.length - 1]; last = words.slice(0, -1).join(' '); }
-    else { first = words[0]; last = words.slice(1).join(' '); }
-  }
+  if (!first && !last && x.full !== undefined) ({ first, last } = splitName(x.full, x.familyFirst !== false));
   if (first) row.first = first;
   if (last) row.last = last;
   if (x.has.cls || x.has.grade) {

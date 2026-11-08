@@ -15,7 +15,8 @@ import {
 import { analyze, byPerson, draftLine, draftStrengths, emptyRec, inFileOrder, sectionState, studentProgress } from './lib/logic';
 import { SERVER, Sync, api, type SyncData } from './lib/remote';
 import type { Snapshot } from './lib/sync';
-import { planImport, summary, type PlanSummary, type PupilRow } from './lib/mashov';
+import { cleanMail, planImport, summary, type PlanSummary, type PupilRow } from './lib/mashov';
+import { planTeachers, type TeacherRow, type TeacherSummary } from './lib/staffImport';
 import { seed } from './lib/seed';
 import { byName, dayISO, fmtDate, stem, todayISO, validId, yearAfter, yearBefore } from './lib/util';
 import { clearFiles, delFile, putFile, setFilePrefix } from './lib/files';
@@ -1029,7 +1030,7 @@ export class Store {
    * Adds a teacher who isn't in the system yet, and assigns her where she was needed (if added from a class).
    * Returns an error to show, or null.
    */
-  addUser(f: { first: string; last: string; tz: string; phone: string; roles: RoleKey[]; male: boolean; grades?: string[] }, slot?: { cls: string; hat: HatKey }): string | null {
+  addUser(f: { first: string; last: string; tz: string; phone: string; mail?: string; roles: RoleKey[]; male: boolean; grades?: string[] }, slot?: { cls: string; hat: HatKey }): string | null {
     if (!this.addsStaff) return 'רק רכזת ההכלה יכולה להוסיף מורים למערכת.';
     const first = f.first.trim(), last = f.last.trim();
     const name = `${first} ${last}`;
@@ -1041,6 +1042,8 @@ export class Store {
     const tz9 = tz.padStart(9, '0');
     if (this.userByTz(tz9)) return `תעודת הזהות הזו כבר רשומה במערכת, על שם ${this.userByTz(tz9)!.name}.`;
     if (!/^05\d{8}$/.test(phone)) return `מספר הטלפון הנייד לא תקין: 10 ספרות שמתחילות ב-05.${SERVER ? '' : ' אליו נשלח קוד הכניסה.'}`;
+    const mail = (f.mail ?? '').trim().toLowerCase();
+    if (mail && !cleanMail(mail)) return 'כתובת הדוא״ל לא תקינה. למשל: dana@school.org.il';
     if (!f.roles.length) return 'בחרו לפחות תפקיד אחד.';
     const per = f.roles.filter((r) => PER_GRADE.includes(r));
     const gs = GRADE_ORDER.filter((g) => f.grades?.includes(g));
@@ -1049,7 +1052,7 @@ export class Store {
     const slotRole = slot && HATS[slot.hat].role;
     const roles = slotRole && !f.roles.includes(slotRole) ? [...f.roles.filter((r) => r !== 'morah'), slotRole] : f.roles;
     this.update((d) => {
-      const u: User = { tz: tz9, name, first, role: 'morah', phone: phone.slice(-4), ...(f.male && { male: true }), addedBy: this.me.name, addedOn: todayISO() };
+      const u: User = { tz: tz9, name, first, role: 'morah', phone: phone.slice(-4), ...(mail && { mail }), ...(f.male && { male: true }), addedBy: this.me.name, addedOn: todayISO() };
       setRoles(u, roles);
       if (per.length) u.grades = Object.fromEntries(per.map((r) => [r, gs]));
       d.users.push(u);
@@ -1063,6 +1066,20 @@ export class Store {
       ? `כדי להיכנס, ${first} צריך/ה סיסמה זמנית ממך.`
       : `בגרסה האמיתית ${first} מקבל/ת SMS עם קישור, ונכנס/ת עם תעודת הזהות וקוד חד-פעמי.`}`);
     return null;
+  }
+
+  /**
+   * What taking in these teachers from an Excel file changes (the preview); `save`: and takes them in.
+   * Saved as a change to the staff list and the assignments, which the server lets only the inclusion coordinator make.
+   */
+  importTeachers(rows: TeacherRow[], save: boolean): TeacherSummary | string {
+    if (!this.addsStaff) return 'רק רכזת ההכלה מוסיפה מורים למערכת.';
+    const plan = planTeachers(rows, { users: this.data.users, assign: this.data.assign, classes: ALL_CLASSES, me: this.me.name, today: todayISO() });
+    if (save && (plan.added.length || plan.updated.length)) {
+      this.update((d) => { d.users = plan.users; d.assign = plan.assign; this.fixRoles(d); });
+    }
+    const { users: _u, assign: _a, ...rest } = plan;
+    return rest;
   }
 
   /* ---- the school year: everyone moves up a grade on 1.7 ---- */

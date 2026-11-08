@@ -9,7 +9,7 @@ import { fmtDate } from '../lib/util';
 import { useStore } from '../store';
 import type { RoleKey, User } from '../types';
 import { ConfirmDialog, Drawer } from './common';
-import { MashovImport } from './MashovImport';
+import { ExcelImport } from './ExcelImport';
 import { TeacherPicker, type PickOpt } from './TeacherPicker';
 
 const NONE = 'לא שובץ/ה';
@@ -33,6 +33,8 @@ export function StaffView() {
   const [reset, setReset] = useState(false);
   /** taking in students from Mashov (the inclusion coordinator) */
   const [mashov, setMashov] = useState(false);
+  /** taking in teachers from an Excel file (the inclusion coordinator) */
+  const [staffFile, setStaffFile] = useState(false);
   const [adding, setAdding] = useState<Adding | null>(null);
   const [swap, setSwap] = useState<string | null>(null);
   /** the teacher whose password is being reset (to a temporary one) */
@@ -66,11 +68,17 @@ export function StaffView() {
               {mashov ? 'הסתרת קליטה ממשוב' : 'קליטת תלמידים ממשוב'}
             </button>
           )}
+          {s.addsStaff && (
+            <button className="btn" aria-expanded={staffFile} aria-controls="staff-import" onClick={() => setStaffFile(!staffFile)}>
+              {staffFile ? 'הסתרת קליטת מורים' : 'קליטת מורים מאקסל'}
+            </button>
+          )}
           {s.addsStaff && <button className="btn primary" onClick={() => setAdding({})}>+ הוספת מורה חדש/ה</button>}
         </div>
       </div>
 
-      {mashov && <MashovImport onClose={() => setMashov(false)} />}
+      {mashov && <ExcelImport kind="students" onClose={() => setMashov(false)} />}
+      {staffFile && <ExcelImport kind="teachers" onClose={() => setStaffFile(false)} />}
       {reset && <ResetCard onClose={() => setReset(false)} />}
       {pool && <Pool onSwap={setSwap} onClose={() => setPool(false)} />}
 
@@ -310,7 +318,7 @@ function Pool({ onSwap, onClose }: { onSwap: (from: string) => void; onClose: ()
               const canSwap = !hasRole(u, 'hachala') && (n > 0 || (grade && s.addsStaff)) && (!grade || s.addsStaff);
               return (
                 <tr key={u.tz}>
-                  <td className="c-name"><b>{u.name}</b>{u.addedBy && <div className="small muted">נוסף/ה ע״י {u.addedBy}</div>}</td>
+                  <td className="c-name"><b>{u.name}</b>{s.addsStaff && u.mail && <div className="small muted"><bdi>{u.mail}</bdi></div>}{u.addedBy && <div className="small muted">נוסף/ה ע״י {u.addedBy}</div>}</td>
                   <td className="small">{s.titleOf(u)}</td>
                   <td className="num" data-label="שיבוצים">{where ?? (n || <span className="muted">אין עדיין</span>)}</td>
                   <td className="c-act">{canSwap && <button className="btn sm quiet" onClick={() => onSwap(u.name)}>החלפה במורה אחר/ת</button>}</td>
@@ -357,7 +365,7 @@ function NewTeacher({ slot, typed, onClose, onAdded }: { slot?: Slot; typed?: st
   const H = slot && HATS[slot.hat];
   // "דנה לוי" typed in the search: first name and the rest
   const [first, ...last] = (typed ?? '').split(/\s+/);
-  const [f, setF] = useState({ first: first ?? '', last: last.join(' '), tz: '', phone: '', roles: [H?.role ?? 'morah'] as RoleKey[], male: false, grades: [] as string[] });
+  const [f, setF] = useState({ first: first ?? '', last: last.join(' '), tz: '', phone: '', mail: '', roles: [H?.role ?? 'morah'] as RoleKey[], male: false, grades: [] as string[] });
   const toggle = (rk: RoleKey) => set({ roles: f.roles.includes(rk) ? f.roles.filter((r) => r !== rk) : [...f.roles, rk] });
   const [err, setErr] = useState('');
   const was = slot && s.assigned(slot.cls, slot.hat);
@@ -373,7 +381,7 @@ function NewTeacher({ slot, typed, onClose, onAdded }: { slot?: Slot; typed?: st
   return (
     <Drawer label="הוספת מורה חדש/ה" title="הוספת מורה חדש/ה"
       sub={slot ? `ישובץ/תשובץ: ${s.slotName(slot.cls, slot.hat)}${was ? `, במקום ${was}` : ''}` : 'יופיע/תופיע במאגר המורים, ואפשר יהיה לשבץ אותו/ה'} onClose={onClose}>
-      <form className="stack" onSubmit={submit}>
+      <form className="stack" noValidate onSubmit={submit}>
         <div className="field"><label htmlFor="nt-first">שם פרטי</label><input className="input" id="nt-first" value={f.first} onChange={(e) => set({ first: e.target.value })} autoFocus /></div>
         <div className="field"><label htmlFor="nt-last">שם משפחה</label><input className="input" id="nt-last" value={f.last} onChange={(e) => set({ last: e.target.value })} /></div>
         <div className="field">
@@ -385,6 +393,11 @@ function NewTeacher({ slot, typed, onClose, onAdded }: { slot?: Slot; typed?: st
           <label htmlFor="nt-phone">טלפון נייד</label>
           <input className="input" id="nt-phone" inputMode="tel" placeholder="05X-XXXXXXX" value={f.phone} onChange={(e) => set({ phone: e.target.value })} />
           <span className="small muted">{SERVER ? 'כדי שאפשר יהיה ליצור קשר' : 'לשם נשלח קוד הכניסה ב-SMS'}</span>
+        </div>
+        <div className="field">
+          <label htmlFor="nt-mail">דוא״ל <span className="muted">(לא חובה)</span></label>
+          <input className="input" id="nt-mail" type="email" inputMode="email" autoComplete="off" dir="ltr" placeholder="name@school.org.il" value={f.mail} onChange={(e) => set({ mail: e.target.value })} />
+          <span className="small muted">רק רכזת ההכלה רואה אותו</span>
         </div>
         <fieldset className="field role-picks">
           <legend className="lbl">תפקידים</legend>

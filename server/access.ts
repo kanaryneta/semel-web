@@ -153,7 +153,8 @@ export class Access {
     const me = this.me;
     const out: SchoolData = { ...school };
     // only the inclusion coordinator, who gives the sign-in codes, sees the others' ID numbers
-    if (!s.addsStaff) out.users = ((school.users as User[] | undefined) ?? []).map((u, i) => (u.tz === me.tz ? u : { ...u, tz: `hidden-${i}` }));
+    // (and their emails)
+    if (!s.addsStaff) out.users = ((school.users as User[] | undefined) ?? []).map((u, i) => (u.tz === me.tz ? u : (({ mail: _m, ...rest }) => ({ ...rest, tz: `hidden-${i}` }))(u)));
     out.msgs = ((school.msgs as StaffMsg[] | undefined) ?? []).filter((m) => m.to.includes(me.name) || m.from === me.name);
     if (!s.seesWholeArchive) out.graduates = ((school.graduates as ArchivedFile[] | undefined) ?? []).filter((f) => f.years.some((y) => y.homeroom === me.name));
     // the students' past classes are kept for the move up a year, which only the inclusion coordinator runs
