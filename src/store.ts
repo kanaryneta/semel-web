@@ -1071,10 +1071,11 @@ export class Store {
   /**
    * What taking in these teachers from an Excel file changes (the preview); `save`: and takes them in.
    * Saved as a change to the staff list and the assignments, which the server lets only the inclusion coordinator make.
+   * `replace`: the homeroom conflicts she chose to go ahead with (the others leave the assignment as it is).
    */
-  importTeachers(rows: TeacherRow[], save: boolean): TeacherSummary | string {
+  importTeachers(rows: TeacherRow[], save: boolean, replace?: Set<string>): TeacherSummary | string {
     if (!this.addsStaff) return 'רק רכזת ההכלה מוסיפה מורים למערכת.';
-    const plan = planTeachers(rows, { users: this.data.users, assign: this.data.assign, classes: ALL_CLASSES, me: this.me.name, today: todayISO() });
+    const plan = planTeachers(rows, { users: this.data.users, assign: this.data.assign, classes: ALL_CLASSES, me: this.me.name, today: todayISO(), replace });
     if (save && (plan.added.length || plan.updated.length)) {
       this.update((d) => { d.users = plan.users; d.assign = plan.assign; this.fixRoles(d); });
     }

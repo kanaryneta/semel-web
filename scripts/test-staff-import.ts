@@ -54,7 +54,13 @@ check('phone and email cleaned', rows[0].phone === '052-1234567' && rows[0].mail
 check('an 8-digit ID number says a digit is missing', /חסרה ספרה/.test(teacherRowsFrom([['ת.ז.'], [24843055]], 0, ['tz'])[0].bad ?? ''));
 check('a class outside the middle school is marked', /כיתה/.test(rows[5].bad ?? ''), JSON.stringify(rows[5]));
 
-const plan = planTeachers(rows, { users: SEED_USERS, assign: SEED_ASSIGN, classes: ALL_CLASSES, me: 'בשמת כנרי', today: '2026-11-08' });
+// first without deciding: ח׳1 already has a homeroom teacher, so it is asked about and left as it is
+const asked = planTeachers(rows, { users: SEED_USERS, assign: SEED_ASSIGN, classes: ALL_CLASSES, me: 'בשמת כנרי', today: '2026-11-08' });
+const conflict = asked.conflicts[0];
+check('ח׳1 having a homeroom teacher is asked about', asked.conflicts.length === 1 && conflict.kind === 'taken' && conflict.cls === 'ח׳1' && conflict.other === homeroomH1, JSON.stringify(asked.conflicts));
+check('without ticking it, ח׳1 keeps its teacher and מירי comes in without the class',
+  asked.assign.some((a) => a.cls === 'ח׳1' && a.hat === 'homeroom' && a.who === homeroomH1) && asked.added[0].sub.includes('בלי השיבוץ ל-ח׳1'.replace('-', '')) && rolesOf(asked.users.find((u) => u.tz === t1)!).join() === 'morah');
+const plan = planTeachers(rows, { users: SEED_USERS, assign: SEED_ASSIGN, classes: ALL_CLASSES, me: 'בשמת כנרי', today: '2026-11-08', replace: new Set([conflict.key]) });
 check('new teachers: מירי, יגאל and רוני', plan.added.map((a) => a.name).join() === 'מירי אלון,יגאל שמיר,רוני רז', JSON.stringify(plan.added));
 check('מירי takes ח׳1 from its homeroom teacher', plan.added[0].sub.includes(`במקום ${homeroomH1}`) && plan.assign.some((a) => a.cls === 'ח׳1' && a.hat === 'homeroom' && a.who === 'מירי אלון'));
 const miri = plan.users.find((u) => u.tz === t1)!;
@@ -71,6 +77,17 @@ check('no one was removed', plan.users.length === SEED_USERS.length + 3);
 
 // the same file again: nothing more to change
 const again = planTeachers(rows, { users: plan.users, assign: plan.assign, classes: ALL_CLASSES, me: 'בשמת כנרי', today: '2026-11-09' });
+check('the second time there is nothing to ask', !again.conflicts.length, JSON.stringify(again.conflicts));
+
+// a homeroom teacher of one class whom the file gives another class: asked whether to move her
+const hr = SEED_ASSIGN.find((a) => a.cls === 'ח׳2' && a.hat === 'homeroom')!.who;
+const hrUser = SEED_USERS.find((u) => u.name === hr)!;
+const moveRows = [{ line: 2, tz: hrUser.tz, homeroom: ['ח׳4'] }];
+const ctxM = { users: SEED_USERS, assign: SEED_ASSIGN.filter((a) => !(a.cls === 'ח׳4' && a.hat === 'homeroom')), classes: ALL_CLASSES, me: 'x', today: '2026-11-08' };
+const notMoved = planTeachers(moveRows, ctxM);
+check('a teacher who already has a class: asked before moving', notMoved.conflicts.length === 1 && notMoved.conflicts[0].kind === 'moves' && notMoved.conflicts[0].other === 'ח׳2' && notMoved.same === 1 && !notMoved.assign.some((a) => a.cls === 'ח׳4' && a.hat === 'homeroom'), JSON.stringify(notMoved));
+const moved = planTeachers(moveRows, { ...ctxM, replace: new Set([notMoved.conflicts[0].key]) });
+check('ticked: she moves, and her old class is left without a homeroom teacher', moved.assign.some((a) => a.cls === 'ח׳4' && a.hat === 'homeroom' && a.who === hr) && !moved.assign.some((a) => a.cls === 'ח׳2' && a.hat === 'homeroom') && moved.updated[0]?.fields.some((f) => f.includes('עוזב/ת את ח׳2')), JSON.stringify(moved.updated));
 check('uploading the same file again changes nothing', !again.added.length && !again.updated.length && again.same === 4, JSON.stringify({ a: again.added, u: again.updated, s: again.same }));
 
 console.log(failed ? `\n${failed} failed` : '\nall passed');

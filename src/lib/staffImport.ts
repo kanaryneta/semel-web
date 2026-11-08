@@ -150,11 +150,20 @@ export function teacherRowsFrom(grid: unknown[][], headerRow: number, map: (TFie
   return out;
 }
 
+/**
+ * A homeroom class in the file that would change someone's assignment: asked about in the preview, and done only if she ticks it.
+ * - "taken": the class already has another homeroom teacher (`other`);
+ * - "moves": the teacher is already homeroom teacher of other classes (`other`), which would be left without one.
+ */
+export interface HomeConflict { key: string; line: number; name: string; cls: string; kind: 'taken' | 'moves'; other: string }
+
 export interface TeacherPlan {
   added: { tz: string; name: string; sub: string; line: number }[];
   updated: { tz: string; name: string; sub: string; line: number; fields: string[] }[];
   same: number;
   problems: { line: number; name: string; why: string }[];
+  /** homeroom assignments to decide on; those not in `replace` are left out */
+  conflicts: HomeConflict[];
   /** the staff list and the assignments after the upload */
   users: User[];
   assign: Assignment[];
@@ -167,13 +176,16 @@ const roleList = (rks: RoleKey[], male?: boolean, otherSubject?: boolean) =>
 /**
  * Who each row is, and what the upload would change. Nothing is changed here: the result says what to save.
  * `classes`: the school's classes (a homeroom class must be one of them).
+ * `replace`: the conflicts (by key) she chose to go ahead with: a homeroom teacher replaced, or a teacher moved to another class.
+ * Any other assignment already in place stays: the teacher is taken in without that class.
  */
-export function planTeachers(rows: TeacherRow[], ctx: { users: User[]; assign: Assignment[]; classes: string[]; me: string; today: string }): TeacherPlan {
+export function planTeachers(rows: TeacherRow[], ctx: { users: User[]; assign: Assignment[]; classes: string[]; me: string; today: string; replace?: Set<string> }): TeacherPlan {
   const users: User[] = JSON.parse(JSON.stringify(ctx.users));
   let assign: Assignment[] = JSON.parse(JSON.stringify(ctx.assign));
-  const plan: TeacherPlan = { added: [], updated: [], same: 0, problems: [], users, assign };
+  const plan: TeacherPlan = { added: [], updated: [], same: 0, problems: [], conflicts: [], users, assign };
   const seenTz = new Map<string, number>();
   const homeBy = new Map<string, number>();
+  const ok = (key: string) => !!ctx.replace?.has(key);
 
   for (const row of rows) {
     const name = `${row.first ?? ''} ${row.last ?? ''}`.trim() || (row.tz ? `ת״ז ${row.tz}` : '—');
@@ -186,13 +198,35 @@ export function planTeachers(rows: TeacherRow[], ctx: { users: User[]; assign: A
     if (missing.length) { problem(`אין במערכת כיתה ${missing.join(', ')}. קולטים קודם את התלמידים, ואז הכיתה נוספת`); continue; }
     const twice = (row.homeroom ?? []).find((c) => homeBy.has(c));
     if (twice) { problem(`גם בשורה ${homeBy.get(twice)} יש מחנך/ת לכיתה ${twice}`); continue; }
+    (row.homeroom ?? []).forEach((c) => homeBy.set(c, row.line));
 
     const u = users.find((x) => x.tz === row.tz);
+    const who = u?.name ?? name;
+    const holder = (c: string) => assign.find((a) => a.cls === c && a.hat === 'homeroom')?.who;
+    // the homeroom classes she gets: a class that has someone else only if she chose to replace them
+    const homes = (row.homeroom ?? []).filter((c) => {
+      const cur = holder(c);
+      if (!cur || cur === u?.name) return true;
+      const key = `${row.tz}|${c}`;
+      plan.conflicts.push({ key, line: row.line, name: who, cls: c, kind: 'taken', other: cur });
+      return ok(key);
+    });
+    // already homeroom teacher of other classes: she moves only if she chose to (those classes are left without one)
+    let leave: string[] = [];
+    const elsewhere = u ? assign.filter((a) => a.who === u.name && a.hat === 'homeroom' && !(row.homeroom ?? []).includes(a.cls)).map((a) => a.cls) : [];
+    const newHomes = homes.filter((c) => holder(c) !== u?.name);
+    if (newHomes.length && elsewhere.length) {
+      const key = `${row.tz}|moves`;
+      plan.conflicts.push({ key, line: row.line, name: who, cls: newHomes.join(', '), kind: 'moves', other: elsewhere.join(', ') });
+      if (ok(key)) leave = elsewhere;
+      else homes.splice(0, homes.length, ...homes.filter((c) => holder(c) === u?.name));
+    }
+
     const was = u ? rolesOf(u) : [];
-    // the roles she will have: what she had, what the file adds, and homeroom teacher of the classes it gives
-    const want = [...new Set([...was, ...(row.roles ?? []), ...(row.homeroom?.length ? ['mechanech' as RoleKey] : [])])];
-    // a homeroom teacher is one who has a class: "מחנכת" with no class in the file or in the system waits for one, as a teacher
-    const hasHome = !!row.homeroom?.length || (!!u && assign.some((a) => a.who === u.name && a.hat === 'homeroom'));
+    // the roles she will have: what she had, what the file adds, and homeroom teacher of the classes she gets
+    const want = [...new Set([...was, ...(row.roles ?? []), ...(homes.length ? ['mechanech' as RoleKey] : [])])];
+    // a homeroom teacher is one who has a class: "מחנכת" with no class (in the file or in the system) waits for one, as a teacher
+    const hasHome = homes.length > 0 || (!!u && assign.some((a) => a.who === u.name && a.hat === 'homeroom' && !leave.includes(a.cls)));
     const noClass = want.includes('mechanech') && !hasHome;
     const kept = want.filter((r) => r !== 'mechanech' || hasHome);
     const many = kept.length > 1 ? kept.filter((r) => r !== 'morah' || (row.roles ?? []).includes('morah') || was.includes('morah')) : kept;
@@ -201,6 +235,8 @@ export function planTeachers(rows: TeacherRow[], ctx: { users: User[]; assign: A
     const grades = (r: RoleKey) => GRADE_ORDER.filter((g) => (row.grades ?? []).includes(g) || (u?.grades?.[r] ?? []).includes(g));
     const noGrade = per.filter((r) => !grades(r).length);
     if (noGrade.length) { problem(`חסרה שכבה ל${roleList(noGrade)}: עמודה של שכבה (ז׳, ח׳ או ט׳)`); continue; }
+    const skipped = (row.homeroom ?? []).filter((c) => !homes.includes(c));
+    const skipNote = skipped.length ? ` (בלי השיבוץ ל${skipped.join(', ')})` : '';
 
     if (!u) {
       if (!row.first || !row.last) { problem(`מורה חדש/ה בלי ${[!row.first && 'שם פרטי', !row.last && 'שם משפחה'].filter(Boolean).join(' ו')}`); continue; }
@@ -213,8 +249,8 @@ export function planTeachers(rows: TeacherRow[], ctx: { users: User[]; assign: A
       setRoles(nu, roles);
       if (per.length) nu.grades = Object.fromEntries(per.map((r) => [r, grades(r)]));
       users.push(nu);
-      const replaced = setHomeroom(row, nu.name);
-      plan.added.push({ tz: row.tz, name: full, sub: roleList(rolesOf(nu), nu.male, row.otherSubject) + homeNote(row, replaced) + (noClass ? ' (מחנך/ת: משבצים לכיתה אחר כך)' : ''), line: row.line });
+      const replaced = setHomeroom(homes, [], nu.name);
+      plan.added.push({ tz: row.tz, name: full, sub: roleList(rolesOf(nu), nu.male, row.otherSubject) + homeNote(homes, replaced) + skipNote + (noClass && !skipped.length ? ' (מחנך/ת: משבצים לכיתה אחר כך)' : ''), line: row.line });
       continue;
     }
 
@@ -227,36 +263,34 @@ export function planTeachers(rows: TeacherRow[], ctx: { users: User[]; assign: A
     if (ph && ph !== u.phone) fields.push('טלפון');
     if (row.mail && row.mail !== u.mail) fields.push('דוא״ל');
     if (row.male !== undefined && row.male !== !!u.male) fields.push('לשון פנייה');
-    const newHome = (row.homeroom ?? []).filter((c) => !assign.some((a) => a.cls === c && a.hat === 'homeroom' && a.who === u.name));
-    const prev = newHome.map((c) => assign.find((a) => a.cls === c && a.hat === 'homeroom')?.who).filter(Boolean);
-    if (newHome.length) fields.push(`מחנך/ת ${newHome.join(', ')}${prev.length ? ` במקום ${prev.join(', ')}` : ''}`);
-    (row.homeroom ?? []).forEach((c) => homeBy.set(c, row.line));
+    const prev = newHomes.filter((c) => homes.includes(c)).map(holder).filter(Boolean);
+    if (newHomes.some((c) => homes.includes(c))) fields.push(`מחנך/ת ${newHomes.filter((c) => homes.includes(c)).join(', ')}${prev.length ? ` במקום ${prev.join(', ')}` : ''}${leave.length ? ` (עוזב/ת את ${leave.join(', ')})` : ''}`);
     if (!fields.length) { plan.same++; continue; }
-    if (added.length) setRoles(u, roles);
+    if (added.length || leave.length) setRoles(u, roles);
     if (per.length) u.grades = { ...u.grades, ...Object.fromEntries(per.map((r) => [r, grades(r)])) };
     if (ph) u.phone = ph;
     if (row.mail) u.mail = row.mail;
     if (row.male === true) u.male = true;
     if (row.male === false) delete u.male;
-    setHomeroom(row, u.name);
-    plan.updated.push({ tz: row.tz, name: u.name, sub: roleList(rolesOf(u), u.male, row.otherSubject), line: row.line, fields });
+    setHomeroom(homes, leave, u.name);
+    plan.updated.push({ tz: row.tz, name: u.name, sub: roleList(rolesOf(u), u.male, row.otherSubject) + skipNote, line: row.line, fields });
   }
   plan.assign = assign;
   return plan;
 
-  /** Makes her the homeroom teacher of the row's classes; returns who had them. */
-  function setHomeroom(row: TeacherRow, who: string): string[] {
+  /** Makes her the homeroom teacher of these classes, and takes her out of `leave`; returns who had the classes. */
+  function setHomeroom(homes: string[], leave: string[], who: string): string[] {
     const had: string[] = [];
-    for (const c of row.homeroom ?? []) {
-      homeBy.set(c, row.line);
+    assign = assign.filter((a) => !(a.hat === 'homeroom' && a.who === who && leave.includes(a.cls)));
+    for (const c of homes) {
       const was = assign.find((a) => a.cls === c && a.hat === 'homeroom')?.who;
       if (was && was !== who) had.push(was);
       assign = [...assign.filter((a) => !(a.cls === c && a.hat === 'homeroom')), { cls: c, hat: 'homeroom', who }];
     }
     return had;
   }
-  function homeNote(row: TeacherRow, had: string[]) {
-    return row.homeroom?.length ? ` · מחנך/ת ${row.homeroom.join(', ')}${had.length ? ` במקום ${had.join(', ')}` : ''}` : '';
+  function homeNote(homes: string[], had: string[]) {
+    return homes.length ? ` · מחנך/ת ${homes.join(', ')}${had.length ? ` במקום ${had.join(', ')}` : ''}` : '';
   }
 }
 

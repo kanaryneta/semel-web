@@ -12,7 +12,9 @@ interface Read { file: string; sheets: Sheet[]; sheet: number; header: number; m
 
 /** One person in the preview: who, and what (her class, her roles); for an update, what changes. */
 interface Line { key: string | number; name: string; sub: string; fields?: string[] }
-interface Result { added: Line[]; updated: Line[]; same: number; problems: { line: number; name: string; why: string }[]; newClasses?: string[] }
+/** An assignment the file would change, asked about before taking it in: `ask` says what, `yes` what ticking it does, `no` what happens without. */
+interface Choice { key: string; ask: string; yes: string; no: string }
+interface Result { added: Line[]; updated: Line[]; same: number; problems: { line: number; name: string; why: string }[]; newClasses?: string[]; choices?: Choice[] }
 
 /** What differs between taking in students and taking in teachers. */
 interface Kind {
@@ -29,7 +31,7 @@ interface Kind {
   missing: (has: (f: string) => boolean) => string | null;
   /** a note under the columns */
   hint: (has: (f: string) => boolean) => string | null;
-  run: (s: Store, grid: unknown[][], header: number, map: Map, familyFirst: boolean, save: boolean) => Promise<Result | string>;
+  run: (s: Store, grid: unknown[][], header: number, map: Map, familyFirst: boolean, save: boolean, replace: Set<string>) => Promise<Result | string>;
   info: (s: Store) => string | null;
   after: (r: Result) => string[];
 }
@@ -79,13 +81,16 @@ const KINDS: Record<'students' | 'teachers', Kind> = {
     guess: guessTeacherField,
     missing: (has) => (has('tz') ? null : 'צריך עמודה של תעודת זהות: איתה המורים נכנסים למערכת.'),
     hint: (has) => (has('roles') ? null : 'אין עמודה של תפקיד. מורים חדשים ייקלטו כ״מורה״ (ומי שיש לו/ה כיתת חינוך בקובץ, כמחנך/ת), ואפשר לשנות אחר כך.'),
-    run: async (s, grid, header, map, familyFirst, save) => {
+    run: async (s, grid, header, map, familyFirst, save, replace) => {
       const rows = teacherRowsFrom(grid, header, map as (TFieldKey | null)[], familyFirst);
       if (!rows.length) return 'לא נמצאו שורות של מורים מתחת לשורת הכותרות.';
-      const r = s.importTeachers(rows, save);
+      const r = s.importTeachers(rows, save, replace);
       if (typeof r === 'string') return r;
       return {
         ...r,
+        choices: r.conflicts.map((c) => (c.kind === 'taken'
+          ? { key: c.key, ask: `שורה ${c.line}, ${c.name}: בכיתה ${c.cls} כבר משובץ/ת ${c.other} כמחנך/ת.`, yes: `להחליף את ${c.other} ב${c.name}`, no: `${c.name} ייקלט/תיקלט בלי השיבוץ ל${c.cls}, ו${c.other} נשאר/ת.` }
+          : { key: c.key, ask: `שורה ${c.line}, ${c.name}: כבר מחנך/ת של ${c.other}, ובקובץ ${c.cls}.`, yes: `להעביר ל${c.cls} (${c.other} תישאר בלי מחנך/ת)`, no: `${c.name} נשאר/ת מחנך/ת של ${c.other}, בלי ${c.cls}.` })),
         added: r.added.map((p) => ({ key: p.tz, name: p.name, sub: p.sub })),
         updated: r.updated.map((p) => ({ key: p.tz, name: p.name, sub: p.sub, fields: p.fields })),
       };
@@ -141,11 +146,13 @@ export function ExcelImport({ kind: which, onClose }: { kind: 'students' | 'teac
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [over, setOver] = useState(false);
+  /** the assignments she chose to change (replace a homeroom teacher, move a teacher) */
+  const [replace, setReplace] = useState<Set<string>>(new Set());
   const info = kind.info(s);
 
   const open = async (f: File | undefined) => {
     if (!f) return;
-    setErr(''); setPlan(null); setDone(null);
+    setErr(''); setPlan(null); setDone(null); setReplace(new Set());
     if (f.size > 15 * 1024 * 1024) { setErr('הקובץ גדול מדי (עד 15 MB).'); return; }
     if (!/\.(xlsx|xls|csv)$/i.test(f.name)) { setErr('צריך קובץ אקסל (xlsx או xls) או CSV.'); return; }
     setBusy(true);
@@ -158,10 +165,10 @@ export function ExcelImport({ kind: which, onClose }: { kind: 'students' | 'teac
     } finally { setBusy(false); }
   };
 
-  const check = async (save: boolean) => {
+  const check = async (save: boolean, chosen = replace) => {
     if (!read) return;
     setBusy(true); setErr('');
-    const r = await kind.run(s, read.sheets[read.sheet].grid, read.header, read.map, read.familyFirst, save);
+    const r = await kind.run(s, read.sheets[read.sheet].grid, read.header, read.map, read.familyFirst, save, chosen);
     setBusy(false);
     if (typeof r === 'string') { setErr(r); return; }
     if (save) { setDone(r); setPlan(null); setRead(null); } else setPlan(r);
@@ -194,7 +201,9 @@ export function ExcelImport({ kind: which, onClose }: { kind: 'students' | 'teac
 
       {read && !plan && <Columns kind={kind} read={read} setRead={setRead} busy={busy} onCheck={() => void check(false)} onOther={() => setRead(null)} />}
       {read && plan && (
-        <Preview kind={kind} plan={plan} busy={busy} onSave={() => void check(true)} onBack={() => setPlan(null)} onOther={() => { setPlan(null); setRead(null); }} />
+        <Preview kind={kind} plan={plan} busy={busy} replace={replace}
+          onReplace={(next) => { setReplace(next); void check(false, next); }}
+          onSave={() => void check(true)} onBack={() => setPlan(null)} onOther={() => { setPlan(null); setRead(null); }} />
       )}
       {err && <p className="err" role="alert">{err}</p>}
     </section>
@@ -278,7 +287,11 @@ function Columns({ kind, read, setRead, busy, onCheck, onOther }: {
 }
 
 /** What would change, before taking it in. */
-function Preview({ kind, plan, busy, onSave, onBack, onOther }: { kind: Kind; plan: Result; busy: boolean; onSave: () => void; onBack: () => void; onOther: () => void }) {
+function Preview({ kind, plan, busy, replace, onReplace, onSave, onBack, onOther }: {
+  kind: Kind; plan: Result; busy: boolean; replace: Set<string>; onReplace: (next: Set<string>) => void; onSave: () => void; onBack: () => void; onOther: () => void;
+}) {
+  const choices = plan.choices ?? [];
+  const tick = (key: string, on: boolean) => { const next = new Set(replace); if (on) next.add(key); else next.delete(key); onReplace(next); };
   const any = plan.added.length + plan.updated.length;
   const list = (title: string, lines: Line[]): ReactNode => lines.length > 0 && (
     <details>
@@ -288,6 +301,27 @@ function Preview({ kind, plan, busy, onSave, onBack, onOther }: { kind: Kind; pl
   );
   return (
     <div className="stack" role="status">
+      {choices.length > 0 && (
+        <div className="note alert stack" style={{ gap: '.6rem' }}>
+          <b>{choices.length === 1 ? 'שיבוץ אחד צריך החלטה' : `${choices.length} שיבוצים צריכים החלטה`}</b>
+          <span className="small">בקובץ יש מחנכים לכיתות שכבר יש בהן מחנך/ת, או מורים שכבר מחנכים כיתה אחרת. בלי סימון, השיבוץ הקיים נשאר.</span>
+          {choices.length > 1 && (
+            <div className="row">
+              <button type="button" className="btn sm" disabled={busy} onClick={() => onReplace(new Set(choices.map((c) => c.key)))}>לסמן הכול</button>
+              <button type="button" className="btn sm quiet" disabled={busy} onClick={() => onReplace(new Set())}>לבטל הכול</button>
+            </div>
+          )}
+          <ul className="stack" style={{ gap: '.5rem', listStyle: 'none', padding: 0 }}>
+            {choices.map((c) => (
+              <li key={c.key} className="stack" style={{ gap: '.15rem' }}>
+                <span>{c.ask}</span>
+                <label><input type="checkbox" checked={replace.has(c.key)} disabled={busy} onChange={(e) => tick(c.key, e.target.checked)} /> {c.yes}</label>
+                {!replace.has(c.key) && <span className="small muted">{c.no}</span>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <h3>מה ישתנה</h3>
       <ul className="stack" style={{ gap: '.25rem' }}>
         <li><b className="num">{plan.added.length}</b> {kind.newMany}</li>
