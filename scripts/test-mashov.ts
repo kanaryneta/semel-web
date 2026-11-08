@@ -63,6 +63,7 @@ check('the repeated header line is skipped', rows.length === 6, String(rows.leng
 const dana = rows[0];
 check('ID number, class, date, phone, percent are cleaned', dana.id === newId && dana.cls === 'ז׳3' && dana.birth === '04.05.2013' && dana.p1?.phone === '050-1112222' && dana.att?.pct === 93, JSON.stringify(dana));
 check('the zero in front of an ID number comes back', rows[1].id === zeroId && rows[1].cls === 'ח׳5', JSON.stringify(rows[1]));
+check('a parent called "אבי" or "אבא" is not taken for a header', rowsFrom([['שם פרטי', 'שם משפחה', 'שם האב'], ['דנה', 'לוי', 'אבי לוי'], ['רון', 'כהן', 'אבא']], 0, ['first', 'last', 'p1name']).length === 2);
 check('a wrong ID number is marked', !!rows[3].bad && /תעודת זהות/.test(rows[3].bad!));
 
 // ---- the plan ----

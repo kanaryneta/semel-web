@@ -71,8 +71,9 @@ export interface PupilRow {
 
 /* ---- the header row ---- */
 
-const P1_WORDS = ['אב', 'האב', 'אבא', 'אבי'];
-const P2_WORDS = ['אם', 'האם', 'אמא', 'אמו'];
+// (not "אבי": it is also a name, and a parent called אבי is not a header)
+const P1_WORDS = ['אב', 'האב', 'אבא'];
+const P2_WORDS = ['אם', 'האם', 'אמא'];
 /** "ת.ז. הורה 1" → "תז הורה 1" */
 export const normHeader = (h: unknown) =>
   String(h ?? '').replace(/["'״׳`.:_()\[\]\\]/g, '').replace(/[-/]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -238,8 +239,11 @@ export function rowsFrom(grid: unknown[][], headerRow: number, map: ColumnMap, f
     const v = (f: FieldKey) => { const k = col(f); return k < 0 ? undefined : cells[k]; };
     const used = map.map((f, k) => (f ? cells[k] : undefined)).filter((c) => c !== undefined && c !== null && String(c).trim() !== '');
     if (!used.length) continue;
-    // the header again (a sheet that repeats it on each page)
-    if (map.some((f, k) => f && guessField(cells[k]) === f)) continue;
+    // the header again (a sheet that repeats it on each page): most of its columns name their own detail.
+    // One cell that happens to look like a header (a parent called "אבא") doesn't make a header.
+    const mapped = map.filter(Boolean).length;
+    const asHeader = map.filter((f, k) => f && guessField(cells[k]) === f).length;
+    if (asHeader >= 2 && asHeader * 2 >= mapped) continue;
     const row = toRow({
       line: r + 1, id: v('id'), first: v('first'), last: v('last'), full: v('full'), familyFirst,
       cls: v('cls'), grade: v('grade'), num: v('num'), birth: v('birth'), country: v('country'), aliya: v('aliya'), city: v('city'), street: v('street'),
