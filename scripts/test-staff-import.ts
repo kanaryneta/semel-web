@@ -20,6 +20,8 @@ check('roles: "יועצת, מורה לאנגלית"', parseRoles('יועצת, מ
 check('roles: מת"לית / רכזת שכבה / רכזת הכלה', parseRoles('מת"לית')?.join() === 'matal' && parseRoles('רכזת שכבה')?.join() === 'rakezet' && parseRoles('רכזת הכלה')?.join() === 'hachala');
 check('roles: "מורה" alone is a subject teacher', parseRoles('מורה')?.join() === 'morah');
 check('roles: something unknown', parseRoles('שרת') === null);
+check('roles: other subjects and a subject coordinator are subject teachers', ['מורה להיסטוריה', 'מורה לחינוך גופני', 'רכזת מדעים'].every((t) => parseRoles(t)?.join() === 'morah'));
+check('a history teacher is shown as "מורה", not as a maths teacher', planTeachers(teacherRowsFrom([['ת.ז.', 'שם פרטי', 'שם משפחה', 'תפקיד'], [makeId('07788990'), 'דן', 'כץ', 'מורה להיסטוריה']], 0, ['tz', 'first', 'last', 'roles']), { users: [], assign: [], classes: [], me: 'x', today: '2026-11-08' }).added[0]?.sub === 'מורה');
 check('grades: "ז, ח" / "ח׳ וט׳" / 9', parseGrades('ז, ח')?.join() === 'ז׳,ח׳' && parseGrades('ח׳ וט׳')?.join() === 'ח׳,ט׳' && parseGrades(9)?.join() === 'ט׳');
 
 // ---- a staff file ----

@@ -60,7 +60,8 @@ export function parseRoles(x: unknown): RoleKey[] | null {
   if (/אנגלית/.test(h)) out.add('english');
   if (/שילוב/.test(h)) out.add('shiluv');
   if (/סל אישי/.test(h)) out.add('sal');
-  if (/מתמטיקה|חשבון/.test(h) || (!out.size && /מורה|מקצוע|הוראה/.test(h))) out.add('morah');
+  // a teacher of any other subject (history, science, a subject coordinator): in the system, a subject teacher (מורה)
+  if (/מתמטיקה|חשבון/.test(h) || (!out.size && /מורה|מקצוע|הוראה|רכז/.test(h))) out.add('morah');
   return out.size ? ROLE_ORDER.filter((r) => out.has(r)) : null;
 }
 
@@ -86,6 +87,8 @@ export interface TeacherRow {
   phone?: string;
   mail?: string;
   male?: boolean;
+  /** a subject teacher of something other than maths ("מורה להיסטוריה"): shown as "מורה", not "מורה למתמטיקה" */
+  otherSubject?: boolean;
   bad?: string;
 }
 
@@ -113,6 +116,7 @@ export function teacherRowsFrom(grid: unknown[][], headerRow: number, map: (TFie
       const rs = parseRoles(v('roles'));
       if (!rs) bad.push(`תפקיד לא מוכר (${text(v('roles'))})`);
       else if (rs.length) row.roles = rs;
+      if (rs?.includes('morah') && !/מתמטיקה|חשבון/.test(normHeader(v('roles')))) row.otherSubject = true;
     }
     if (col('grades') >= 0 && text(v('grades'))) {
       const gs = parseGrades(v('grades'));
@@ -157,7 +161,8 @@ export interface TeacherPlan {
 }
 
 /** "יועצת, מורה לאנגלית" (for a man: "יועץ") */
-const roleList = (rks: RoleKey[], male?: boolean) => rks.map((r) => (male && SHORT_M[r] && r !== 'mechanech' ? SHORT_M[r] : ROLE_LABEL[r])).join(', ');
+const roleList = (rks: RoleKey[], male?: boolean, otherSubject?: boolean) =>
+  rks.map((r) => (r === 'morah' && otherSubject ? 'מורה' : male && SHORT_M[r] && r !== 'mechanech' ? SHORT_M[r] : ROLE_LABEL[r])).join(', ');
 
 /**
  * Who each row is, and what the upload would change. Nothing is changed here: the result says what to save.
@@ -209,13 +214,13 @@ export function planTeachers(rows: TeacherRow[], ctx: { users: User[]; assign: A
       if (per.length) nu.grades = Object.fromEntries(per.map((r) => [r, grades(r)]));
       users.push(nu);
       const replaced = setHomeroom(row, nu.name);
-      plan.added.push({ tz: row.tz, name: full, sub: roleList(rolesOf(nu), nu.male) + homeNote(row, replaced) + (noClass ? ' (מחנך/ת: משבצים לכיתה אחר כך)' : ''), line: row.line });
+      plan.added.push({ tz: row.tz, name: full, sub: roleList(rolesOf(nu), nu.male, row.otherSubject) + homeNote(row, replaced) + (noClass ? ' (מחנך/ת: משבצים לכיתה אחר כך)' : ''), line: row.line });
       continue;
     }
 
     const fields: string[] = [];
     const added = roles.filter((r) => !was.includes(r));
-    if (added.length) fields.push(`תפקיד: ${roleList(added)}`);
+    if (added.length) fields.push(`תפקיד: ${roleList(added, u.male, row.otherSubject)}`);
     const moreGrades = per.filter((r) => grades(r).join() !== (u.grades?.[r] ?? []).join());
     if (moreGrades.length) fields.push('שכבה');
     const ph = row.phone?.replace(/\D/g, '').slice(-4);
@@ -234,7 +239,7 @@ export function planTeachers(rows: TeacherRow[], ctx: { users: User[]; assign: A
     if (row.male === true) u.male = true;
     if (row.male === false) delete u.male;
     setHomeroom(row, u.name);
-    plan.updated.push({ tz: row.tz, name: u.name, sub: roleList(rolesOf(u), u.male), line: row.line, fields });
+    plan.updated.push({ tz: row.tz, name: u.name, sub: roleList(rolesOf(u), u.male, row.otherSubject), line: row.line, fields });
   }
   plan.assign = assign;
   return plan;
