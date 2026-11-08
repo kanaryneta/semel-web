@@ -147,6 +147,17 @@ export function cleanId(x: unknown): string {
   return d.length >= 5 && d.length <= 9 ? d.padStart(9, '0') : '';
 }
 
+/** Why an ID number isn't valid, in words that say what to fix (the number as the file has it). */
+export function idProblem(x: unknown): string {
+  const raw = typeof x === 'number' ? String(Math.round(x)) : text(x);
+  const d = raw.replace(/\D/g, '');
+  if (!d) return 'אין תעודת זהות';
+  if (d.length < 5 || d.length > 9) return `תעודת זהות לא תקינה (${raw}): צריכות להיות בה 9 ספרות, ויש ${d.length}`;
+  return d.length < 9
+    ? `תעודת זהות לא תקינה (${raw}): יש בה רק ${d.length} ספרות, וספרת הביקורת לא מתאימה. כנראה חסרה ספרה`
+    : `תעודת זהות לא תקינה (${raw}): ספרת הביקורת (האחרונה) לא מתאימה. כנראה ספרה אחת הוקלדה לא נכון`;
+}
+
 /** A grade by its letter or its number: "ח", "ח׳", "8" → "ח׳" (null: not ז׳–ט׳; '' when empty). */
 export function gradeLetter(x: unknown): string | null {
   const g = String(x ?? '').replace(/["'״׳`\s]/g, '');
@@ -289,7 +300,7 @@ function toRow(x: RawRow): PupilRow {
   const bad: string[] = [];
   if (x.has.id) {
     const id = cleanId(x.id);
-    if (!id || !validId(id)) bad.push(`תעודת זהות לא תקינה (${text(x.id) || 'ריק'})`);
+    if (!id || !validId(id)) bad.push(idProblem(x.id));
     else row.id = id;
   }
   let first = text(x.first), last = text(x.last);

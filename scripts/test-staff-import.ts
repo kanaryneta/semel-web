@@ -51,6 +51,7 @@ check('the header row is found', h?.row === 2 && h.map.slice(0, 9).every(Boolean
 const rows = teacherRowsFrom(grid, h!.row, h!.map);
 check('every line is read', rows.length === 8, String(rows.length));
 check('phone and email cleaned', rows[0].phone === '052-1234567' && rows[0].mail === 'miri@school.org.il' && rows[0].homeroom?.join() === 'ח׳1');
+check('an 8-digit ID number says a digit is missing', /חסרה ספרה/.test(teacherRowsFrom([['ת.ז.'], [24843055]], 0, ['tz'])[0].bad ?? ''));
 check('a class outside the middle school is marked', /כיתה/.test(rows[5].bad ?? ''), JSON.stringify(rows[5]));
 
 const plan = planTeachers(rows, { users: SEED_USERS, assign: SEED_ASSIGN, classes: ALL_CLASSES, me: 'בשמת כנרי', today: '2026-11-08' });

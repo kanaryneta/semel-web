@@ -10,7 +10,7 @@
  */
 import type { RoleKey, User } from '../types';
 import { GRADE_ORDER, PER_GRADE, ROLE_LABEL, ROLE_ORDER, SHORT_M, rolesOf, setRoles, type Assignment } from '../config/demoSchool';
-import { cleanClass, cleanId, cleanMail, cleanPhone, gradeLetter, headerAgain, normHeader, splitName, text } from './mashov';
+import { cleanClass, cleanId, cleanMail, cleanPhone, gradeLetter, headerAgain, idProblem, normHeader, splitName, text } from './mashov';
 import { validId } from './util';
 
 export type TFieldKey = 'tz' | 'last' | 'first' | 'full' | 'roles' | 'grades' | 'homeroom' | 'phone' | 'mail' | 'gender';
@@ -105,7 +105,7 @@ export function teacherRowsFrom(grid: unknown[][], headerRow: number, map: (TFie
     const bad: string[] = [];
     if (col('tz') >= 0) {
       const tz = cleanId(v('tz'));
-      if (!tz || !validId(tz)) bad.push(`תעודת זהות לא תקינה (${text(v('tz')) || 'ריק'})`);
+      if (!tz || !validId(tz)) bad.push(idProblem(v('tz')));
       else row.tz = tz;
     }
     let first = text(v('first')), last = text(v('last'));
