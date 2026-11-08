@@ -100,6 +100,15 @@ export async function save(tz: string, patch: Patch): Promise<Pick<Snapshot, 'no
       }
       const data = { ...cur, ...access.checkSchool(cur, patch.school) };
       await tx.schoolDoc.update({ where: { school: SCHOOL }, data: { data: asJson(data), version: { increment: 1 }, updatedBy: tz } });
+      // people taken off the staff: their password and sign-ins go too (if she comes back, she gets a new temporary password)
+      if ('users' in patch.school) {
+        const now = new Set(((data.users as { tz: string }[] | undefined) ?? []).map((u) => u.tz));
+        const gone = ((cur.users as { tz: string }[] | undefined) ?? []).map((u) => u.tz).filter((t) => !now.has(t));
+        if (gone.length) {
+          await tx.account.deleteMany({ where: { tz: { in: gone } } });
+          await tx.auditLog.createMany({ data: gone.map((t) => ({ tz, action: 'staff-removed', target: `staff:${t}` })) });
+        }
+      }
       out.school = pick(access.schoolFor(data), SCHOOL_KEYS);
     }
 

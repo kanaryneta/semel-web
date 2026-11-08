@@ -37,6 +37,8 @@ export function StaffView() {
   const [staffFile, setStaffFile] = useState(false);
   const [adding, setAdding] = useState<Adding | null>(null);
   const [swap, setSwap] = useState<string | null>(null);
+  /** the teacher being taken off the staff */
+  const [removing, setRemoving] = useState<string | null>(null);
   /** the teacher whose password is being reset (to a temporary one) */
   const [resetFor, setResetFor] = useState<User | null>(null);
   const gapsIn = (c: string) => CLASS_HATS.filter((h) => !s.assigned(c, h)).length;
@@ -80,7 +82,7 @@ export function StaffView() {
       {mashov && <ExcelImport kind="students" onClose={() => setMashov(false)} />}
       {staffFile && <ExcelImport kind="teachers" onClose={() => setStaffFile(false)} />}
       {reset && <ResetCard onClose={() => setReset(false)} />}
-      {pool && <Pool onSwap={setSwap} onClose={() => setPool(false)} />}
+      {pool && <Pool onSwap={setSwap} onRemove={setRemoving} onClose={() => setPool(false)} />}
 
       <div className="grade-tabs" role="group" aria-label="בחירת שכבה">
         {grades.map((g) => {
@@ -112,6 +114,7 @@ export function StaffView() {
       {adding && <NewTeacher slot={adding.slot} typed={adding.typed} onClose={() => setAdding(null)} onAdded={(u) => { if (SERVER) setResetFor(u); }} />}
       {resetFor && <ResetDialog user={resetFor} onClose={() => setResetFor(null)} />}
       {swap && <SwapDialog from={swap} onClose={() => setSwap(null)} />}
+      {removing && <RemoveDialog name={removing} onClose={() => setRemoving(null)} />}
     </div>
   );
 }
@@ -294,7 +297,7 @@ function SlotRow({ slot, label, sub, onNew }: { slot: Slot; label: string; sub?:
 }
 
 /** Everyone on the staff, what they do, and "replace": hands all of a teacher's places to another. */
-function Pool({ onSwap, onClose }: { onSwap: (from: string) => void; onClose: () => void }) {
+function Pool({ onSwap, onRemove, onClose }: { onSwap: (from: string) => void; onRemove: (name: string) => void; onClose: () => void }) {
   const s = useStore();
   const users = [...s.data.users].sort(byRole);
   return (
@@ -303,7 +306,7 @@ function Pool({ onSwap, onClose }: { onSwap: (from: string) => void; onClose: ()
         <div className="spread"><h2>מאגר המורים</h2><button className="btn sm quiet" onClick={onClose}>סגירה</button></div>
         <p className="small muted">
           כל מי שיכול/ה להיכנס למערכת. מורה שעזב/ה או התחלף/ה: ״החלפה״ מעבירה את כל השיבוצים שלו/ה למורה אחר/ת בבת אחת.
-          {s.addsStaff && ' מורה שעוד לא במערכת: ״הוספת מורה חדש/ה״ למעלה.'}
+          {s.addsStaff && ' מורה שעוד לא במערכת: ״הוספת מורה חדש/ה״ למעלה. מורה שעזב/ה את בית הספר: ״הסרה מהמאגר״.'}
         </p>
       </div>
       <div className="tbl-wrap">
@@ -321,7 +324,12 @@ function Pool({ onSwap, onClose }: { onSwap: (from: string) => void; onClose: ()
                   <td className="c-name"><b>{u.name}</b>{s.addsStaff && u.mail && <div className="small muted"><bdi>{u.mail}</bdi></div>}{u.addedBy && <div className="small muted">נוסף/ה ע״י {u.addedBy}</div>}</td>
                   <td className="small">{s.titleOf(u)}</td>
                   <td className="num" data-label="שיבוצים">{where ?? (n || <span className="muted">אין עדיין</span>)}</td>
-                  <td className="c-act">{canSwap && <button className="btn sm quiet" onClick={() => onSwap(u.name)}>החלפה במורה אחר/ת</button>}</td>
+                  <td className="c-act">
+                    <div className="row" style={{ gap: '.4rem', flexWrap: 'nowrap' }}>
+                      {canSwap && <button className="btn sm quiet" onClick={() => onSwap(u.name)}>החלפה במורה אחר/ת</button>}
+                      {s.addsStaff && !s.cantRemove(u.name) && <button className="btn sm danger" onClick={() => onRemove(u.name)}>הסרה מהמאגר</button>}
+                    </div>
+                  </td>
                 </tr>
               );
             })}
@@ -354,6 +362,57 @@ function SwapDialog({ from, onClose }: { from: string; onClose: () => void }) {
             opts={others.map((u) => ({ name: u.name, sub: s.titleOf(u), group: 'מאגר המורים' }))} onPick={setTo} />
         </div>
         {s.addsStaff && <p className="small muted">המורה החדש/ה עוד לא במערכת? הוסיפו אותו/ה קודם ב״הוספת מורה חדש/ה״, ואז חזרו לכאן.</p>}
+      </div>
+    </ConfirmDialog>
+  );
+}
+
+/**
+ * Taking a teacher off the staff (one who left the school): her places pass to another teacher, or are left empty.
+ * Shown before anything changes: her places, her grade-wide role, and that what she filled stays in the files.
+ */
+function RemoveDialog({ name, onClose }: { name: string; onClose: () => void }) {
+  const s = useStore();
+  // (she is gone from the staff the moment it is confirmed, while the dialog is still closing)
+  const [u] = useState(() => s.userByName(name)!);
+  const [places] = useState(() => s.assignsOf(name).sort((a, b) => a.cls.localeCompare(b.cls)).map((a) => s.slotName(a.cls, a.hat)));
+  const gradeRole = rolesOf(u).find((r) => GRADE_ROLES.includes(r) && r !== 'hachala');
+  const gs = gradeRole && PER_GRADE.includes(gradeRole) ? gradesOf(u, gradeRole) : [];
+  const hasPlaces = places.length > 0 || !!gradeRole;
+  const [move, setMove] = useState(hasPlaces);
+  const [to, setTo] = useState('');
+  const m = !!u.male;
+  const others = s.data.users.filter((x) => x.name !== name && !hasRole(x, 'hachala')).sort(byRole);
+  const ready = !move || !!to;
+  return (
+    <ConfirmDialog title={`הסרה של ${name} מהמאגר`} danger yes={ready ? (move ? `להסיר ולהעביר ל${to}` : 'להסיר מהמאגר') : 'בחרו מי מקבל/ת את השיבוצים'}
+      onYes={() => { if (!ready) return; const bad = s.removeUser(name, move ? to : null); if (bad) s.toast(bad); }} onClose={onClose}>
+      <div className="stack">
+        <p>
+          {name} לא {m ? 'יוכל' : 'תוכל'} להיכנס יותר למערכת{SERVER ? `, והסיסמה ${m ? 'שלו' : 'שלה'} תימחק` : ''}. מה ש{u.first} כבר {m ? 'מילא' : 'מילאה'} נשאר בתיקים, {m ? 'בשמו' : 'בשמה'}.
+        </p>
+        {hasPlaces ? (
+          <>
+            <p>
+              {gradeRole && <><b>{ROLE_LABEL[gradeRole]}</b>{gs.length > 0 && ` של ${gradesLabel(gs)}`}{places.length > 0 && ', '}</>}
+              {places.length > 0 && <>שיבוצים: {places.join(' · ')}</>}
+            </p>
+            <fieldset className="field">
+              <legend className="lbl">מה לעשות עם {gradeRole && !places.length ? 'התפקיד' : 'השיבוצים'}?</legend>
+              <label><input type="radio" checked={move} onChange={() => setMove(true)} /> להעביר למורה אחר/ת מהמאגר</label>
+              <label><input type="radio" checked={!move} onChange={() => setMove(false)} /> להשאיר ריקים, ולשבץ אחר כך</label>
+            </fieldset>
+            {move && (
+              <div className="field">
+                <span className="lbl">מי מקבל/ת? {to && <span className="chip done">{to}</span>}</span>
+                <TeacherPicker label="מי מקבל/ת את השיבוצים" value={to} inline empty="הקלידו שם או בחרו מהמאגר"
+                  opts={others.map((x) => ({ name: x.name, sub: s.titleOf(x), group: 'מאגר המורים' }))} onPick={setTo} />
+              </div>
+            )}
+            {!move && <p className="small muted">המקומות יופיעו בכרטיסי הכיתות כ״לא שובץ/ה״{gradeRole ? `, ו${gs.length ? gradesLabel(gs) : 'בית הספר'} יישאר/ו בלי ${ROLE_LABEL[gradeRole]}` : ''}.</p>}
+          </>
+        ) : <p className="small muted">אין ל{u.first} שיבוצים, אז שום כיתה לא מושפעת.</p>}
+        <p className="small muted">{m ? 'הוסר' : 'הוסרה'} בטעות? מוסיפים מחדש ב״הוספת מורה חדש/ה״ או בקובץ אקסל{SERVER ? ', ונותנים סיסמה זמנית חדשה' : ''}.</p>
       </div>
     </ConfirmDialog>
   );

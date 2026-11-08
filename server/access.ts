@@ -194,6 +194,12 @@ export class Access {
           if (!Number.isInteger(sid) || !STUDENTS[sid] || !s.canAddToList(sid)) throw new Denied(`${k}: student ${sid}`);
         }
         out[k] = v;
+      } else if (k === 'users') {
+        if (!s.is('hachala')) throw new Denied(k);
+        // she can't take herself off the staff, and the school always keeps an inclusion coordinator
+        const next = (v as User[] | undefined) ?? [];
+        if (!next.some((u) => u.tz === this.me.tz) || !next.some((u) => (u.role === 'hachala' || u.also?.includes('hachala')))) throw new Denied('users: coordinator');
+        out[k] = v;
       } else if (k === 'pupils') {
         // only an upload from Mashov changes them (app/api/students/import), never a patch
         if (J(v) !== J(cur.pupils)) throw new Denied('pupils');

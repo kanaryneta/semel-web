@@ -978,24 +978,61 @@ export class Store {
     const n = this.assignsOf(from).length;
     const gradeRole = rolesOf(old).find((r) => GRADE_ROLES.includes(r)) ?? null;
     if (gradeRole === 'hachala' || (gradeRole && !this.addsStaff)) return;
+    this.update((d) => { this.handOver(d, from, to, gradeRole); this.fixRoles(d); });
+    this.toast(`${to} מחליף/ה את ${from}${gradeRole ? ` כ${ROLE_LABEL[gradeRole]}` : ''}${n === 1 ? ' בשיבוץ אחד' : n ? ` ב-${n} שיבוצים` : ''}. מה ש${from} כבר מילא/ה נשאר בתיקים בשמו/ה.`);
+  }
+  /** Everything `from` is assigned (and her grade-wide role, if any) passes to `to`, in the data being changed. */
+  private handOver(d: Persisted, from: string, to: string, gradeRole: RoleKey | null) {
+    d.assign = d.assign.filter((a) => !(a.who === from && d.assign.some((x) => x.who === to && x.cls === a.cls && x.hat === a.hat)))
+      .map((a) => (a.who === from ? { ...a, who: to } : a));
+    const u = d.users.find((x) => x.name === to)!;
+    const o = d.users.find((x) => x.name === from)!;
+    if (gradeRole) {
+      // a per-grade role: the grades she covered go with it
+      if (PER_GRADE.includes(gradeRole)) u.grades = { ...u.grades, [gradeRole]: [...new Set([...gradesOf(u, gradeRole), ...gradesOf(o, gradeRole)])] };
+      setRoles(u, [...rolesOf(u), gradeRole]);
+      const left = rolesOf(o).filter((r) => r !== gradeRole);
+      setRoles(o, left.length ? left : ['morah']);
+      if (o.grades) { delete o.grades[gradeRole]; if (!Object.keys(o.grades).length) delete o.grades; }
+    }
+    // the new teacher does the old one's job: a shiluv teacher's classes go to someone who is now the shiluv teacher
+    else if (u.role === 'morah' && !u.also?.length && !hasRole(o, 'mechanech')) setRoles(u, rolesOf(o));
+  }
+  /** Why this person can't be taken off the staff, or null. */
+  cantRemove(name: string): string | null {
+    const u = this.userByName(name);
+    if (!this.addsStaff) return 'רק רכזת ההכלה מסירה מורים מהמאגר.';
+    if (!u) return 'המורה כבר לא במאגר.';
+    if (u.tz === this.me.tz) return 'אי אפשר להסיר את עצמך מהמאגר.';
+    if (hasRole(u, 'hachala') && this.holders('hachala').length < 2) return 'זו רכזת ההכלה היחידה. קודם מוסיפים רכזת הכלה נוספת.';
+    return null;
+  }
+  /**
+   * Takes a teacher off the staff: she can no longer sign in (on the server her password goes too).
+   * Her places pass to `to`, with her grade-wide role (the counsellor, the grade coordinator); without `to` they are left empty.
+   * What she filled stays in the files, under her name. Returns an error to show, or null.
+   */
+  removeUser(name: string, to: string | null): string | null {
+    const bad = this.cantRemove(name);
+    if (bad) return bad;
+    const o = this.userByName(name)!;
+    const next = to ? this.userByName(to) : undefined;
+    if (to && (!next || to === name)) return 'בחרו מהמאגר את מי שמקבל/ת את השיבוצים.';
+    const n = this.assignsOf(name).length;
+    // the inclusion coordinator's role isn't handed over here: the others still have it
+    const gradeRole = rolesOf(o).find((r) => GRADE_ROLES.includes(r) && r !== 'hachala') ?? null;
     this.update((d) => {
-      d.assign = d.assign.filter((a) => !(a.who === from && d.assign.some((x) => x.who === to && x.cls === a.cls && x.hat === a.hat)))
-        .map((a) => (a.who === from ? { ...a, who: to } : a));
-      const u = d.users.find((x) => x.name === to)!;
-      const o = d.users.find((x) => x.name === from)!;
-      if (gradeRole) {
-        // a per-grade role: the grades she covered go with it
-        if (PER_GRADE.includes(gradeRole)) u.grades = { ...u.grades, [gradeRole]: [...new Set([...gradesOf(u, gradeRole), ...gradesOf(o, gradeRole)])] };
-        setRoles(u, [...rolesOf(u), gradeRole]);
-        const left = rolesOf(o).filter((r) => r !== gradeRole);
-        setRoles(o, left.length ? left : ['morah']);
-        if (o.grades) { delete o.grades[gradeRole]; if (!Object.keys(o.grades).length) delete o.grades; }
-      }
-      // the new teacher does the old one's job: a shiluv teacher's classes go to someone who is now the shiluv teacher
-      else if (u.role === 'morah' && !u.also?.length && !hasRole(o, 'mechanech')) setRoles(u, rolesOf(o));
+      if (next) this.handOver(d, name, next.name, gradeRole);
+      d.assign = d.assign.filter((a) => a.who !== name);
+      d.users = d.users.filter((u) => u.name !== name);
       this.fixRoles(d);
     });
-    this.toast(`${to} מחליף/ה את ${from}${gradeRole ? ` כ${ROLE_LABEL[gradeRole]}` : ''}${n === 1 ? ' בשיבוץ אחד' : n ? ` ב-${n} שיבוצים` : ''}. מה ש${from} כבר מילא/ה נשאר בתיקים בשמו/ה.`);
+    const m = !!o.male;
+    const his = m ? 'שלו' : 'שלה';
+    const places = n === 1 ? `השיבוץ ${his}` : n ? `${n} השיבוצים ${his}` : '';
+    const moved = n === 1 ? (next ? `עבר ל${next.name}` : 'נשאר ריק') : (next ? `עברו ל${next.name}` : 'נשארו ריקים');
+    this.toast(`${name} ${m ? 'הוסר' : 'הוסרה'} מהמאגר ולא ${m ? 'יכול' : 'יכולה'} להיכנס יותר.${places ? ` ${places} ${moved}.` : ''}${gradeRole && !next ? ` ${gradesOf(o, gradeRole).length ? gradesLabel(gradesOf(o, gradeRole)) : 'השכבה'} בלי ${ROLE_LABEL[gradeRole]} עד שמשבצים מישהי.` : ''} מה ש${o.first} ${m ? 'מילא' : 'מילאה'} נשאר בתיקים.`);
+    return null;
   }
   /**
    * Hands a grade-wide role to another person, in place of `from` (or as one more, without `from`).
