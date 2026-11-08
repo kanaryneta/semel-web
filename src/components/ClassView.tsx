@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { STUDENTS } from '../config/demoSchool';
 import { periodOf } from '../config/tik';
 import { byName } from '../lib/util';
@@ -38,6 +39,8 @@ function Score({ v, level, l, short }: { v?: string; level?: string; l: string; 
  */
 export function ClassView() {
   const s = useStore();
+  // only the yellow cards: the students with a Semel file
+  const [onlyFile, setOnlyFile] = useState(false);
   const classes = s.viewClasses();
   if (!classes.length) return (
     <div className="stack" style={{ gap: '1.5rem' }}>
@@ -50,7 +53,7 @@ export function ClassView() {
   // the personal-basket teacher sees only her students
   const all = STUDENTS.filter((x) => x.cls === cls && s.seesInClassView(x.i)).sort(byName);
   const limited = STUDENTS.some((x) => x.cls === cls && !s.seesInClassView(x.i));
-  const shown = s.ui.q ? all.filter((x) => `${x.first} ${x.last}`.includes(s.ui.q)) : all;
+  const shown = all.filter((x) => (!s.ui.q || `${x.first} ${x.last}`.includes(s.ui.q)) && (!onlyFile || s.inSemel(x.i)));
   const withFile = all.filter((x) => s.inSemel(x.i));
   const mine = new Set(s.units().flatMap((u) => u.ids));
   const openFile = (sid: number) => (s.fills ? s.openStudent(sid) : s.go('print', { sid }));
@@ -83,7 +86,10 @@ export function ClassView() {
       </div>
 
       <div className="spread cv-sum">
-        <span className="cv-count">עם תיק סמ״ל: <b className="num">{withFile.length}/{all.length}</b></span>
+        <span className="row" style={{ gap: '1.25rem', flexWrap: 'wrap' }}>
+          <span className="cv-count">עם תיק סמ״ל: <b className="num">{withFile.length}/{all.length}</b></span>
+          <label className="row small"><input type="checkbox" checked={onlyFile} onChange={(e) => setOnlyFile(e.target.checked)} /> הצג רק תלמידים בעלי תיק סמ״ל</label>
+        </span>
         {counts.length > 0 && (
           <span className="cv-legend small">
             {counts.map(([t, n]) => <span key={t} className="chip itype">{t} · <span className="num">{n}</span></span>)}
@@ -142,7 +148,7 @@ export function ClassView() {
             );
           })}
         </div>
-      ) : <p className="muted">לא נמצאו תלמידים בשם הזה.</p>}
+      ) : <p className="muted">{s.ui.q ? `לא נמצאו תלמידים בשם הזה${onlyFile ? ' עם תיק סמ״ל' : ''}.` : onlyFile ? 'אין בכיתה תלמידים עם תיק סמ״ל.' : 'אין תלמידים בכיתה.'}</p>}
     </div>
   );
 }
