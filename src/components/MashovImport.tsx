@@ -1,6 +1,5 @@
 import { useRef, useState } from 'react';
 import { FIELDS, FIELD_LABEL, findHeader, rowsFrom, type ColumnMap, type FieldKey, type PlanSummary } from '../lib/mashov';
-import { SERVER } from '../lib/remote';
 import { fmtDate } from '../lib/util';
 import { useStore } from '../store';
 
@@ -80,7 +79,6 @@ export function MashovImport({ onClose }: { onClose: () => void }) {
     if (save) { setDone(r); setPlan(null); setRead(null); } else setPlan(r);
   };
 
-  const demo = !SERVER || s.demoServer;
   return (
     <section className="card stack" id="mashov-import" aria-label="קליטת תלמידים ממשוב">
       <div className="stack" style={{ gap: '.1rem' }}>
@@ -92,15 +90,6 @@ export function MashovImport({ onClose }: { onClose: () => void }) {
         </p>
         {info.n > 0 && <p className="small">פרטים ממשוב יש כבר ל-<b className="num">{info.n}</b> תלמידים. הקליטה האחרונה: {fmtDate(info.last)}.</p>}
       </div>
-      {demo && (
-        <div className="note alert" role="note">
-          <b>זו עדיין מערכת הדגמה.</b>
-          <span>
-            לא מעלים כאן נתונים אמיתיים של תלמידים עד שהרשות מאשרת. לניסיון: קובץ עם שמות ומספרים מומצאים,
-            כמו <a href="/mashov-sample.xlsx" download>הקובץ לדוגמה</a> (8 תלמידי ז׳ מומצאים, במבנה של ייצוא ממשוב).
-          </span>
-        </div>
-      )}
 
       {done && <Done r={done} />}
 

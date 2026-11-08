@@ -114,7 +114,7 @@ src/
 - רק רכזת ההכלה קולטת. השרת בודק שוב כל שורה ומחשב את הקליטה מחדש על הנתונים שלו (`server/pupils.ts`, `app/api/students/import`), ושינוי של הפרטים בדרך אחרת נדחה. כל קליטה נרשמת ביומן.
 - ״איפוס נתוני ההדגמה״ מוחק את מה שנקלט.
 
-קובץ לדוגמה עם 8 תלמידי ז׳ מומצאים: `public/mashov-sample.xlsx` (יש אליו קישור בכרטיס הקליטה; נוצר ב-`npx tsx scripts/mashov-sample.ts`). בדיקה: `npx tsx scripts/test-mashov.ts` (בלי מסד נתונים). הכללים עצמם ב-`src/lib/mashov.ts`.
+קובץ לדוגמה עם 8 תלמידי ז׳ מומצאים: `public/mashov-sample.xlsx` (באתר: `/mashov-sample.xlsx`; נוצר ב-`npx tsx scripts/mashov-sample.ts`). בדיקה: `npx tsx scripts/test-mashov.ts` (בלי מסד נתונים). הכללים עצמם ב-`src/lib/mashov.ts`.
 
 ## קבצים וסריקה
 
