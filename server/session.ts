@@ -74,18 +74,18 @@ export const ipBlocked = (req: Request) => ipWait(req, FAILS, IP_MAX_FAILS);
 export const IP_MAX_ASKS = 5;
 export const askBlocked = (req: Request) => ipWait(req, ['reset-asked'], IP_MAX_ASKS);
 
-/** The minutes left until this address may try again, after `max` of these actions in 15 minutes; 0 when it may. */
-async function ipWait(req: Request, actions: string[], max: number): Promise<number> {
+/** The minutes left until this address may try again, after `max` of these actions in `window` (15 minutes); 0 when it may. */
+export async function ipWait(req: Request, actions: string[], max: number, window = IP_WINDOW_MS): Promise<number> {
   const ip = ipOf(req);
   if (!ip) return 0;
-  const since = new Date(Date.now() - IP_WINDOW_MS);
+  const since = new Date(Date.now() - window);
   const rows = await prisma.auditLog.findMany({
     where: { ip, action: { in: actions }, at: { gt: since } },
     select: { at: true }, orderBy: { at: 'asc' }, take: max,
   });
   if (rows.length < max) return 0;
-  // free again once the oldest of them is 15 minutes old
-  return Math.max(1, Math.ceil((rows[0].at.getTime() + IP_WINDOW_MS - Date.now()) / 60_000));
+  // free again once the oldest of them is out of the window
+  return Math.max(1, Math.ceil((rows[0].at.getTime() + window - Date.now()) / 60_000));
 }
 
 /** Writes a line in the audit log. Never fails the request. */

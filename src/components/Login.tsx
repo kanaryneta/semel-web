@@ -101,6 +101,7 @@ function ServerLogin() {
     <main className="login wrap">
       <div className="login-card">
         <div className="login-head"><img className="login-logo" src="/logo.svg" alt="" width={90} height={90} /><div className="brand">מערכת סמ״ל</div><p className="muted">סיכום · מעקב · למידה</p></div>
+        {step === 'login' && <DemoUsers />}
         <form className="card stack" onSubmit={submit} aria-describedby={err ? 'login-err' : undefined}>
           {step === 'login' ? (
             <>
@@ -163,7 +164,6 @@ function ServerLogin() {
             </div>
           )}
         </form>
-        {step === 'login' && <DemoUsers onPick={(u) => { setHello(''); setTz(u.tz); setErr(''); document.getElementById('login-pw')?.focus(); }} />}
         <ul className="checks">
           <li>כניסה עם תעודת זהות וסיסמה אישית</li>
           <li>רק מי שברשימת הצוות של בית הספר יכול/ה להיכנס</li>
@@ -176,46 +176,45 @@ function ServerLogin() {
 }
 
 /**
- * While the site is being built: the demo's made-up staff, to sign in as any of them.
- * Shown only on a demo server (the server says so); a row fills in the ID number.
+ * On a demo server only (the server says so, and checks it again on sign-in): a quick way in for a visitor,
+ * as one of the demo's made-up staff, without a password.
  */
-function DemoUsers({ onPick }: { onPick: (u: { name: string; tz: string }) => void }) {
+function DemoUsers() {
+  const s = useStore();
   const [list, setList] = useState<{ name: string; title: string; tz: string }[] | null>(null);
-  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState('');
+  const [err, setErr] = useState('');
   useEffect(() => {
     let live = true;
     void fetch('/api/demo/users', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((x) => { if (live) setList(x); }).catch(() => {});
     return () => { live = false; };
   }, []);
   if (!list?.length) return null;
+  const go = async (tz: string) => {
+    if (busy) return;
+    setBusy(tz); setErr('');
+    const bad = await s.demoSignIn(tz);
+    setBusy('');
+    if (bad) setErr(bad);
+  };
   return (
-    <div className="demo stack">
-      <div><button className="btn" type="button" aria-expanded={open} aria-controls="demo-users" onClick={() => setOpen(!open)}>
-        {open ? 'הסתרת המשתמשים לדוגמה' : 'הצג משתמשים לדוגמה'}
-      </button></div>
-      {open && (
-        <div className="stack" id="demo-users">
-          <p className="small muted">
-            גרסת הדגמה: כל השמות והמספרים מומצאים. לחיצה על שם ממלאת את תעודת הזהות. הסיסמה היא זו שנבחרה למורה,
-            או סיסמה זמנית מרכזת ההכלה (״שיבוץ מורים״ ← ״איפוס סיסמה״).
-          </p>
-          <div className="tbl-wrap">
-            <table className="tbl">
-              <thead><tr><th>שם</th><th>תפקיד</th><th>תעודת זהות</th></tr></thead>
-              <tbody>
-                {list.map((u) => (
-                  <tr key={u.tz}>
-                    <td><button className="btn link" type="button" onClick={() => onPick(u)}>{u.name}</button></td>
-                    <td className="small">{u.title}</td>
-                    <td className="num">{u.tz}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-    </div>
+    <section className="demo" aria-labelledby="demo-title">
+      <div>
+        <b id="demo-title">כניסה להדגמה, בלי סיסמה</b>
+        <p className="small muted">
+          כל השמות, המספרים והנתונים כאן מומצאים. בוחרים תפקיד ונכנסים: כל תפקיד רואה במערכת דברים אחרים.
+          אפשר לשנות הכול. הנתונים חוזרים להתחלה פעם ביום.
+        </p>
+      </div>
+      <div className="demo-roles">
+        {list.map((u) => (
+          <button key={u.tz} className="btn quiet" type="button" disabled={!!busy} onClick={() => void go(u.tz)}>
+            {busy === u.tz ? 'נכנסים…' : u.name}<small>{u.title}</small>
+          </button>
+        ))}
+      </div>
+      {err && <p className="err small" role="alert">{err}</p>}
+    </section>
   );
 }
 

@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { ACCEPT, MAX_BYTES, fmtSize, openFile, usePhone } from '../lib/files';
+import { ACCEPT, DEMO_MAX_BYTES, MAX_BYTES, fmtSize, openFile, usePhone } from '../lib/files';
 import { stem } from '../lib/util';
 import { useStore } from '../store';
 import { Scanner } from './Scanner';
@@ -21,12 +21,13 @@ export function AddFile({ onFiles, scanName, multiple, compact }: {
   const pick = useRef<HTMLInputElement>(null);
   const [scan, setScan] = useState(false);
   const [over, setOver] = useState(false);
+  const max = s.demoServer ? DEMO_MAX_BYTES : MAX_BYTES;
 
   const take = (list: FileList | File[] | null | undefined) => {
     const fs = Array.from(list ?? []);
-    const big = fs.filter((f) => f.size > MAX_BYTES);
-    const ok = fs.filter((f) => f.size <= MAX_BYTES).slice(0, multiple ? undefined : 1);
-    if (big.length) s.toast(`${big.map((f) => `״${f.name}״`).join(', ')} ${big.length === 1 ? 'גדול' : 'גדולים'} מדי (עד ${fmtSize(MAX_BYTES)}). אפשר לסרוק מחדש או לכווץ.`);
+    const big = fs.filter((f) => f.size > max);
+    const ok = fs.filter((f) => f.size <= max).slice(0, multiple ? undefined : 1);
+    if (big.length) s.toast(`${big.map((f) => `״${f.name}״`).join(', ')} ${big.length === 1 ? 'גדול' : 'גדולים'} מדי (עד ${fmtSize(max)}). אפשר לסרוק מחדש או לכווץ.`);
     if (ok.length) onFiles(ok);
   };
 
@@ -66,7 +67,7 @@ export function AddFile({ onFiles, scanName, multiple, compact }: {
       <UpIcon />
       <div className="stack" style={{ gap: '.15rem' }}>
         <b>{over ? 'אפשר לשחרר כאן' : `גוררים ${multiple ? 'קבצים' : 'קובץ'} לכאן`}</b>
-        <span className="small muted">PDF, תמונה או Word, עד <bdi>{fmtSize(MAX_BYTES)}</bdi>{multiple ? '. אפשר כמה יחד' : ''}</span>
+        <span className="small muted">PDF, תמונה או Word, עד <bdi>{fmtSize(max)}</bdi>{multiple ? '. אפשר כמה יחד' : ''}</span>
       </div>
       <button className="btn primary" onClick={() => pick.current?.click()}>העלאת {multiple ? 'קבצים' : 'קובץ'} מהמחשב</button>
       {input}

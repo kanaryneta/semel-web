@@ -264,6 +264,11 @@ export class Store {
     if (r.data.mustChange) return 'mustChange';
     return (await this.enter(true)) ?? (this.ui.user ? null : 'הכניסה נכשלה. נסו שוב.');
   }
+  /** Quick sign-in on the demo server, as one of its made-up staff (no password). Returns an error to show, or null. */
+  async demoSignIn(tz: string): Promise<string | null> {
+    const r = await api('/api/demo/login', { body: { tz } });
+    return r.ok ? (await this.enter(true)) ?? (this.ui.user ? null : 'הכניסה נכשלה. נסו שוב.') : r.error;
+  }
   /** After a temporary password: the password she chose. Signs her in. Returns an error to show, or null. */
   async setPassword(tz: string, temp: string, password: string): Promise<string | null> {
     const r = await api('/api/auth/setup', { body: { tz, temp, password } });

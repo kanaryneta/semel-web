@@ -14,6 +14,8 @@ const DB = 'semel-web-files';
 const OS = 'files';
 /** a bigger file is refused (scans are usually 0.3–1 MB a page) */
 export const MAX_BYTES = 20 * 1024 * 1024;
+/** on the demo server, smaller (as the server checks: server/demo.ts) */
+export const DEMO_MAX_BYTES = 5 * 1024 * 1024;
 /** what the upload button offers: photos, PDF, Word */
 export const ACCEPT = 'image/*,application/pdf,.pdf,.doc,.docx';
 
