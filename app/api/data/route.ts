@@ -1,6 +1,8 @@
+import { after } from 'next/server';
 import { BadPatch, Conflict, Denied, checkPatch, load, save } from '../../../server/data';
 import { body, fail, json, sameOrigin } from '../../../server/http';
 import { schoolData, staffMember } from '../../../server/school';
+import { pushNewSafe } from '../../../server/push';
 import { audit, currentTz, endSession } from '../../../server/session';
 
 /** The signed-in person (תעודת זהות), if she is still on the staff; otherwise the answer to send. */
@@ -27,7 +29,11 @@ export async function POST(req: Request) {
   const tz = await who(req);
   if (tz instanceof Response) return tz;
   try {
-    return json(await save(tz, checkPatch(await body(req))));
+    const patch = checkPatch(await body(req));
+    const out = await save(tz, patch);
+    // what this change put in other people's bells goes to their phones too (after the answer, not holding it up)
+    if (patch.school || patch.recs) after(() => pushNewSafe(tz));
+    return json(out);
   } catch (e) {
     if (e instanceof Conflict) return fail(409, 'מישהו אחר כבר העביר את בית הספר לשנה הבאה. הנתונים נטענים מחדש.');
     if (e instanceof BadPatch) return fail(400, 'השינוי לא נשמר: הוא לא במבנה הנכון.');

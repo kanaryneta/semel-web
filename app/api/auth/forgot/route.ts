@@ -1,5 +1,7 @@
+import { after } from 'next/server';
 import { askReset } from '../../../../server/accounts';
 import { body, fail, json, sameOrigin, tzOf } from '../../../../server/http';
+import { pushNewSafe } from '../../../../server/push';
 import { askBlocked, audit } from '../../../../server/session';
 
 /**
@@ -16,5 +18,6 @@ export async function POST(req: Request) {
   if (!tz) return fail(400, 'הקלידו את מספר תעודת הזהות.');
   const added = await askReset(tz);
   await audit(req, null, 'reset-asked', `staff:${tz}${added ? '' : ' (not added)'}`);
+  if (added) after(() => pushNewSafe(null));
   return json({ ok: true });
 }

@@ -33,12 +33,14 @@ export async function ensureSeeded() {
   ]);
 }
 
-/** Back to the demo's start: the school, the files and everyone's settings. Sign-ins (passwords) stay. */
+/** Back to the demo's start: the school, the files, everyone's settings and notifications to the phone. Sign-ins (passwords) stay. */
 export async function resetDemo(tz: string) {
   const d = demoStart();
   await prisma.$transaction([
     prisma.studentFile.deleteMany({ where: { school: SCHOOL } }),
     prisma.prefs.deleteMany({}),
+    prisma.pushSub.deleteMany({}),
+    prisma.pushSent.deleteMany({}),
     prisma.schoolDoc.upsert({ where: { school: SCHOOL }, create: { school: SCHOOL, data: asJson(d.school), updatedBy: tz }, update: { data: asJson(d.school), version: { increment: 1 }, updatedBy: tz } }),
     prisma.studentFile.createMany({ data: d.recs.map((r, sid) => ({ school: SCHOOL, sid, data: asJson(r), updatedBy: tz })) }),
     prisma.prefs.createMany({ data: d.prefs.map((p) => ({ tz: p.tz, data: asJson(p.data) })) }),

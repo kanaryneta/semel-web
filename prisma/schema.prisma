@@ -87,3 +87,28 @@ model AuditLog {
   @@index([at])
   @@index([tz])
 }
+
+/// A phone or browser that gets the bell's notifications (Web Push). One person may have several.
+model PushSub {
+  /// the push service's address for this device: unique to it
+  endpoint  String   @id
+  tz        String
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
+
+  @@index([tz])
+}
+
+/// The bell's notifications already sent to a person's phone (their ids), so each one is sent once.
+model PushSent {
+  tz        String   @id
+  ids       Json
+  updatedAt DateTime @updatedAt
+}
+
+/// Keys the server makes for itself on first use, e.g. the Web Push (VAPID) key pair.
+model ServerKey {
+  name  String @id
+  value String
+}

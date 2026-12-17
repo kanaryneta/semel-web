@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { gradesLabel } from '../config/demoSchool';
+import { pushHint } from '../lib/push';
 import { SERVER } from '../lib/remote';
 import { fmtDate, timeHM } from '../lib/util';
 import { useStore, type Notif } from '../store';
@@ -135,9 +136,9 @@ function Bell() {
           <div className="push-row">
             <span className="stack" style={{ gap: '.1rem' }}>
               <b className="small">התראות לטלפון</b>
-              <span className="small muted">בגרסת ההדגמה לא נשלחות התראות</span>
+              <span className="small muted">{s.pushBusy ? 'רגע...' : SERVER ? pushHint() : 'בגרסה שבדפדפן לא נשלחות התראות'}</span>
             </span>
-            <button className="switch" role="switch" aria-checked={s.pushOn} aria-label="התראות לטלפון" onClick={() => s.setPush(!s.pushOn)}><i /></button>
+            <button className="switch" role="switch" aria-checked={s.pushOn} aria-busy={s.pushBusy} disabled={s.pushBusy} aria-label="התראות לטלפון" onClick={() => void s.setPush(!s.pushOn)}><i /></button>
           </div>
         </>
       )}

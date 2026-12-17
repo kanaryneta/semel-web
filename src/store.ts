@@ -14,6 +14,7 @@ import {
 } from './config/demoSchool';
 import { analyze, byPerson, draftLine, draftStrengths, emptyRec, inFileOrder, sectionState, studentProgress } from './lib/logic';
 import { SERVER, Sync, api, type SyncData } from './lib/remote';
+import { disablePush, enablePush } from './lib/push';
 import type { Snapshot } from './lib/sync';
 import { cleanMail, planImport, summary, type PlanSummary, type PupilRow } from './lib/mashov';
 import { planTeachers, type TeacherRow, type TeacherSummary } from './lib/staffImport';
@@ -73,7 +74,7 @@ export interface Persisted {
   seenHelp?: Record<string, string[]>;
   /** the notifications each teacher has already seen in the bell (by תעודת זהות) */
   notifSeen?: Record<string, string[]>;
-  /** who turned on notifications to the phone (by תעודת זהות); in the demo nothing is sent */
+  /** who turned on notifications to the phone (by תעודת זהות); on the server they are sent (server/push.ts) */
   push?: Record<string, boolean>;
   /** the notifications each teacher cleared from the bell with "ניקוי הכל" (by תעודת זהות) */
   notifCleared?: Record<string, string[]>;
@@ -533,9 +534,22 @@ export class Store {
   }
 
   get pushOn() { return !!this.data.push?.[this.me.tz]; }
-  setPush(on: boolean) {
+  /** while the browser asks for permission and the server registers the device */
+  pushBusy = false;
+  /** Notifications to the phone (lib/push.ts, server/push.ts); in the demo kept in the browser, only the switch. */
+  async setPush(on: boolean) {
+    if (this.pushBusy) return;
+    if (SERVER) {
+      this.pushBusy = true;
+      this.emit();
+      const err = await (on ? enablePush() : disablePush());
+      this.pushBusy = false;
+      if (err) { this.emit(); this.toast(err); return; }
+    }
     this.update((d) => { (d.push ??= {})[this.me.tz] = on; });
-    this.toast(on ? 'בגרסה האמיתית תקבלו מעכשיו התראות גם לטלפון.' : 'ההתראות לטלפון כבויות. הן ימשיכו להופיע בפעמון.');
+    this.toast(!on ? 'ההתראות לטלפון כבויות. הן ימשיכו להופיע בפעמון.'
+      : SERVER ? 'התראות לטלפון פועלות: כל התראה חדשה בפעמון תגיע גם למכשיר הזה. נשלחה עכשיו התראת ניסיון.'
+      : 'בגרסה שבדפדפן לא נשלחות התראות. באתר עם השרת הן מגיעות גם לטלפון.');
   }
 
   /* ---- the Semel list: who gets a file ---- */
