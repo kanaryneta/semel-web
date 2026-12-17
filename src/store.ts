@@ -14,7 +14,7 @@ import {
 } from './config/demoSchool';
 import { analyze, byPerson, draftLine, draftStrengths, emptyRec, inFileOrder, sectionState, studentProgress } from './lib/logic';
 import { SERVER, Sync, api, type SyncData } from './lib/remote';
-import { disablePush, enablePush } from './lib/push';
+import { disablePush, enablePush, onNotifTap, pushOnHere, showBell, takeTappedNotif } from './lib/push';
 import type { Snapshot } from './lib/sync';
 import { cleanMail, planImport, summary, type PlanSummary, type PupilRow } from './lib/mashov';
 import { planTeachers, type TeacherRow, type TeacherSummary } from './lib/staffImport';
@@ -74,8 +74,10 @@ export interface Persisted {
   seenHelp?: Record<string, string[]>;
   /** the notifications each teacher has already seen in the bell (by תעודת זהות) */
   notifSeen?: Record<string, string[]>;
-  /** who turned on notifications to the phone (by תעודת זהות); on the server they are sent (server/push.ts) */
+  /** who turned on notifications to the phone (by תעודת זהות); in the browser-only demo, where nothing is sent */
   push?: Record<string, boolean>;
+  /** the kinds of notification each person doesn't want on the phone (by תעודת זהות); they stay in the bell */
+  pushOff?: Record<string, Notif['kind'][]>;
   /** the notifications each teacher cleared from the bell with "ניקוי הכל" (by תעודת זהות) */
   notifCleared?: Record<string, string[]>;
   /** the quick actions each teacher keeps on the home page, in order (by תעודת זהות); unset: their role's usual ones */
@@ -235,6 +237,8 @@ export class Store {
   async boot() {
     if (!SERVER || this.booted) return;
     this.booted = true;
+    this.tapped = takeTappedNotif();
+    onNotifTap((id) => { this.tapped = id; this.openTapped(); });
     const err = await this.enter(true);
     if (err) this.toast(err);
     this.booting = false;
@@ -252,7 +256,9 @@ export class Store {
     this.saveOk = null;
     if (start || !this.userByTz(this.ui.user ?? '')) this.login(r.data.me);
     this.catchUp();
+    this.openTapped();
     this.emit();
+    void pushOnHere().then((on) => { if (on !== this.pushHere) { this.pushHere = on; this.emit(); } });
     return null;
   }
   /**
@@ -289,6 +295,7 @@ export class Store {
   private endLocal(msg?: string) {
     this.sync.clear();
     this.data = blankData();
+    this.pushHere = false;
     this.ui = { ...this.ui, user: null, view: 'home', unit: null, editTags: false, resetArm: false };
     this.emit();
     window.scrollTo({ top: 0 });
@@ -533,10 +540,12 @@ export class Store {
     this.toast(on ? `${st.first} ${st.last} נוסף/ה לתלמידים שדורשים תשומת לב.` : `${st.first} ${st.last} הוסר/ה מהרשימה.`);
   }
 
-  get pushOn() { return !!this.data.push?.[this.me.tz]; }
+  /** On the server: whether this device gets her notifications (each device is turned on by itself). */
+  pushHere = false;
+  get pushOn() { return SERVER ? this.pushHere : !!this.data.push?.[this.me.tz]; }
   /** while the browser asks for permission and the server registers the device */
   pushBusy = false;
-  /** Notifications to the phone (lib/push.ts, server/push.ts); in the demo kept in the browser, only the switch. */
+  /** Notifications to the phone (lib/push.ts, server/push.ts) on this device; in the browser-only demo, only the switch. */
   async setPush(on: boolean) {
     if (this.pushBusy) return;
     if (SERVER) {
@@ -544,12 +553,54 @@ export class Store {
       this.emit();
       const err = await (on ? enablePush() : disablePush());
       this.pushBusy = false;
-      if (err) { this.emit(); this.toast(err); return; }
-    }
-    this.update((d) => { (d.push ??= {})[this.me.tz] = on; });
+      if (!err) this.pushHere = on;
+      this.emit();
+      if (err) { this.toast(err); return; }
+    } else this.update((d) => { (d.push ??= {})[this.me.tz] = on; });
     this.toast(!on ? 'ההתראות לטלפון כבויות. הן ימשיכו להופיע בפעמון.'
       : SERVER ? 'התראות לטלפון פועלות: כל התראה חדשה בפעמון תגיע גם למכשיר הזה. נשלחה עכשיו התראת ניסיון.'
       : 'בגרסה שבדפדפן לא נשלחות התראות. באתר עם השרת הן מגיעות גם לטלפון.');
+  }
+  /** The kinds of notification this person may get, with their names, for choosing which go to the phone. */
+  pushKinds(): { kind: Notif['kind']; label: string }[] {
+    const all: { kind: Notif['kind']; label: string; mine: boolean }[] = [
+      { kind: 'msg', label: 'הודעות ותזכורות שנשלחו אליך', mine: true },
+      { kind: 'alert', label: 'התראות מהיגד רגיש', mine: this.is('yoetzet', 'psych', 'hachala', 'matal', 'rakezet') || this.homeClasses().length > 0 },
+      { kind: 'added', label: 'תיק חדש למילוי', mine: !this.editsAll },
+      { kind: 'removed', label: 'תלמיד/ה יצא/ה מרשימת תיקי סמ״ל', mine: true },
+      { kind: 'deadline', label: 'מועד המילוי מתקרב', mine: this.fills },
+      { kind: 'reset', label: 'בקשות איפוס סיסמה', mine: this.addsStaff },
+    ];
+    return all.filter((k) => k.mine).map(({ kind, label }) => ({ kind, label }));
+  }
+  pushOff(): Notif['kind'][] { return this.data.pushOff?.[this.me.tz] ?? []; }
+  setPushKind(kind: Notif['kind'], on: boolean) {
+    const tz = this.me.tz;
+    this.update((d) => {
+      const cur = (d.pushOff ??= {})[tz] ?? [];
+      d.pushOff[tz] = on ? cur.filter((k) => k !== kind) : [...new Set([...cur, kind])];
+    });
+  }
+  /** Signing out on purpose (the button): this device also stops getting her notifications. */
+  async signOut() {
+    if (SERVER && this.pushHere) {
+      await disablePush();
+      this.pushHere = false;
+      void showBell([]);
+    }
+    this.logout();
+  }
+  /** a notification tapped on the phone, to open once she is in */
+  private tapped: string | null = null;
+  /** Opens the notification tapped on the phone (the student's file, when it is about one), and marks it read. */
+  private openTapped() {
+    const id = this.tapped;
+    if (!id || !this.ui.user) return;
+    this.tapped = null;
+    const n = this.notifications().find((x) => x.id === id);
+    if (!n) return;
+    if (!this.notifSeen().includes(id)) this.update((d) => { (d.notifSeen ??= {})[this.me.tz] = [...this.notifSeen(), id]; });
+    this.openNotif(n);
   }
 
   /* ---- the Semel list: who gets a file ---- */

@@ -5,7 +5,11 @@
  * - The bell's list is the app's own (Store.notifications()): the server builds a Store for each person who
  *   turned it on, as the screens do (access.ts), so the phone gets exactly what the bell shows.
  * - After every change (a save, a password-reset request) and once a day (the filling deadline), each such person
- *   gets what is new in her bell since the last time. Changes she made herself are not sent to her.
+ *   gets what is new in her bell since the last time. Changes she made herself are not sent to her, nor the kinds
+ *   she turned off (her setting `pushOff`).
+ * - Each notification carries how many are unread in her bell (the number on the app's icon) and which ones,
+ *   so the phone closes the ones she already read elsewhere.
+ * - A device belongs to one person: signing out on it on purpose, or someone else turning it on there, ends hers.
  * - The key pair the push services require (VAPID) is made by the server on first use and kept in the database,
  *   so nothing has to be set up (VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY in the environment take its place).
  */
@@ -38,7 +42,9 @@ export function vapidKeys(): Promise<Keys> {
   return keys;
 }
 
-type Payload = { title: string; body: string; tag: string; url: string };
+type Payload = { title: string; body: string; tag: string; url: string; badge?: number; open?: string[] };
+/** the unread ids sent along, at most this many (a push may hold about 4 KB) */
+const OPEN_MAX = 40;
 
 async function send(sub: { endpoint: string; p256dh: string; auth: string }, p: Payload) {
   const { publicKey, privateKey } = await vapidKeys();
@@ -69,26 +75,40 @@ async function everything() {
   return { data: school.data as Record<string, unknown>, recs };
 }
 
-/** What is in this person's bell now; null when she is no longer on the staff. */
-function bellOf(all: { data: Record<string, unknown>; recs: StudentRecord[] }, tz: string): Notif[] | null {
+type Prefs = { notifSeen?: string[]; notifCleared?: string[]; pushOff?: string[] };
+type Bell = { all: Notif[]; unread: Notif[] };
+
+/** What is in this person's bell now (without what she cleared), and what of it she hasn't seen; null when she is no longer on the staff. */
+function bellOf(all: { data: Record<string, unknown>; recs: StudentRecord[] }, tz: string, prefs: Prefs = {}): Bell | null {
   try {
-    return accessFor(all.data, all.recs, tz).s.notifications();
+    const mine = { ...all.data, notifSeen: { [tz]: prefs.notifSeen ?? [] }, notifCleared: { [tz]: prefs.notifCleared ?? [] } };
+    const s = accessFor(mine, all.recs, tz).s;
+    return { all: s.notifications(), unread: s.unread() };
   } catch {
     return null;
   }
 }
 
-/** One notification as the phone shows it. */
-const one = (n: Notif): Payload => ({ title: n.text, body: n.sub, tag: n.id, url: '/' });
+/** The number on the icon, and the notifications the phone may keep showing. */
+const counts = (b: Bell) => ({ badge: b.unread.length, ...(b.unread.length <= OPEN_MAX && { open: b.unread.map((n) => n.id) }) });
+
+/** One notification as the phone shows it; a tap opens it in the app (the student's file, when it is about one). */
+const one = (n: Notif, b: Bell): Payload => ({ title: n.text, body: n.sub, tag: n.id, url: `/?n=${encodeURIComponent(n.id)}`, ...counts(b) });
 
 /** Several at once: one notification that says how many, with the newest ones. */
-function many(list: Notif[]): Payload {
+function many(list: Notif[], b: Bell): Payload {
   return {
     title: `${list.length} התראות חדשות במערכת סמ״ל`,
     body: list.slice(0, 3).map((n) => n.text).join('\n'),
     tag: 'semel-many',
     url: '/',
+    ...counts(b),
   };
+}
+
+async function prefsOf(tzs: string[], db: Pick<typeof prisma, 'prefs'> = prisma): Promise<Map<string, Prefs>> {
+  const rows = await db.prefs.findMany({ where: { tz: { in: tzs } } });
+  return new Map(rows.map((r) => [r.tz, r.data as Prefs]));
 }
 
 /**
@@ -98,29 +118,32 @@ function many(list: Notif[]): Payload {
 export async function pushNew(by?: string | null) {
   const subs = await prisma.pushSub.findMany();
   if (!subs.length) return;
-  const out: { tz: string; list: Notif[] }[] = [];
+  const out: { tz: string; list: Notif[]; bell: Bell }[] = [];
   await prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(${LOCK})`;
     const all = await everything();
     const tzs = [...new Set(subs.map((s) => s.tz))];
     const sent = new Map((await tx.pushSent.findMany({ where: { tz: { in: tzs } } })).map((r) => [r.tz, new Set(r.ids as string[])]));
+    const prefs = await prefsOf(tzs, tx);
     for (const tz of tzs) {
-      const bell = bellOf(all, tz);
+      const p = prefs.get(tz) ?? {};
+      const bell = bellOf(all, tz, p);
       if (!bell) { await tx.pushSub.deleteMany({ where: { tz } }); continue; }
       const had = sent.get(tz);
-      // the first time (or after the demo's reset): what is already there counts as known
-      const fresh = had && tz !== by ? bell.filter((n) => !had.has(n.id)) : [];
+      const off = new Set(p.pushOff ?? []);
+      // the first time (or after the demo's reset): what is already there counts as known; the kinds she turned off are never sent
+      const fresh = had && tz !== by ? bell.unread.filter((n) => !had.has(n.id) && !off.has(n.kind)) : [];
       // only what is in the bell now is kept: an old notification never comes back
-      const ids = bell.map((n) => n.id);
+      const ids = bell.all.map((n) => n.id);
       if (!had || fresh.length || ids.length !== had.size || ids.some((i) => !had.has(i))) {
         await tx.pushSent.upsert({ where: { tz }, create: { tz, ids: ids as Prisma.InputJsonValue }, update: { ids: ids as Prisma.InputJsonValue } });
       }
-      if (fresh.length) out.push({ tz, list: fresh });
+      if (fresh.length) out.push({ tz, list: fresh, bell });
     }
   }, { timeout: 30_000, maxWait: 20_000 });
 
-  await Promise.all(out.flatMap(({ tz, list }) => {
-    const payloads = list.length > ONE_BY_ONE ? [many(list)] : list.map(one);
+  await Promise.all(out.flatMap(({ tz, list, bell }) => {
+    const payloads = list.length > ONE_BY_ONE ? [many(list, bell)] : list.map((n) => one(n, bell));
     return subs.filter((s) => s.tz === tz).flatMap((s) => payloads.map((p) => send(s, p)));
   }));
 }
@@ -130,22 +153,39 @@ export async function pushNewSafe(by?: string | null) {
   try { await pushNew(by); } catch (e) { console.error('pushNew', e); }
 }
 
-/** This device now gets this person's notifications; it gets a first one at once, to show that it works. */
+/**
+ * This device now gets this person's notifications (if it got someone else's, not any more);
+ * it gets a first one at once, to show that it works.
+ */
 export async function subscribe(tz: string, sub: { endpoint: string; p256dh: string; auth: string }) {
   await prisma.pushSub.upsert({ where: { endpoint: sub.endpoint }, create: { ...sub, tz }, update: { ...sub, tz } });
   // what is already in her bell is not sent now
-  const bell = bellOf(await everything(), tz) ?? [];
-  const ids = bell.map((n) => n.id) as Prisma.InputJsonValue;
+  const bell = bellOf(await everything(), tz, (await prefsOf([tz])).get(tz));
+  const ids = (bell?.all ?? []).map((n) => n.id) as Prisma.InputJsonValue;
   await prisma.pushSent.upsert({ where: { tz }, create: { tz, ids }, update: { ids } });
   await send(sub, {
     title: 'התראות לטלפון פועלות',
     body: 'מעכשיו כל התראה חדשה בפעמון תגיע גם לכאן.',
     tag: 'semel-on',
     url: '/',
+    ...(bell && { badge: bell.unread.length }),
   });
 }
 
-/** Notifications to the phone off, for this person: on every device. */
-export async function unsubscribe(tz: string) {
-  await prisma.$transaction([prisma.pushSub.deleteMany({ where: { tz } }), prisma.pushSent.deleteMany({ where: { tz } })]);
+/** This device no longer gets this person's notifications (her other devices still do). */
+export async function unsubscribe(tz: string, endpoint: string) {
+  await prisma.pushSub.deleteMany({ where: { tz, endpoint } });
+  if (!(await prisma.pushSub.count({ where: { tz } }))) await prisma.pushSent.deleteMany({ where: { tz } });
+}
+
+/**
+ * Whether this device gets this person's notifications. A device that gets someone else's
+ * (she didn't sign out on purpose, and now another person signed in on it) stops getting them.
+ */
+export async function deviceState(tz: string, endpoint: string): Promise<'mine' | 'none' | 'other'> {
+  const row = await prisma.pushSub.findUnique({ where: { endpoint } });
+  if (!row) return 'none';
+  if (row.tz === tz) return 'mine';
+  await unsubscribe(row.tz, endpoint);
+  return 'other';
 }

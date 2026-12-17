@@ -109,6 +109,10 @@ button.brand:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 .pill-btn{min-height:2rem;padding:.15rem .8rem;border:1px solid var(--line);border-radius:999px;background:var(--surface-2);color:var(--ink);font-size:.82rem;font-weight:700;cursor:pointer}
 .pill-btn:hover{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
 .push-row{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding-top:.75rem;border-top:1px solid var(--line)}
+.push-kinds{padding-top:.6rem}
+.push-kinds fieldset{display:flex;flex-direction:column;gap:.45rem;margin:.6rem 0 0;padding:0;border:none}
+.push-kinds legend{padding:0;margin-bottom:.35rem}
+.push-kinds input{width:1.15rem;height:1.15rem;accent-color:var(--accent);flex:none}
 .switch{flex:none;position:relative;width:2.9rem;height:1.6rem;padding:0;border:none;border-radius:999px;background:var(--line);cursor:pointer}
 .switch i{position:absolute;top:.2rem;inset-inline-start:.2rem;width:1.2rem;height:1.2rem;border-radius:50%;background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.25);transition:inset-inline-start .15s}
 .switch[aria-checked="true"]{background:var(--accent)}

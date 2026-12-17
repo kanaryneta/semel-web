@@ -60,12 +60,63 @@ export async function enablePush(): Promise<string | null> {
   }
 }
 
-/** Turns notifications off: on the server for every device of this person, and here. */
+async function registration(): Promise<ServiceWorkerRegistration | undefined> {
+  try { return supported() ? await navigator.serviceWorker.getRegistration('/sw.js') : undefined; } catch { return undefined; }
+}
+
+/** This device's push address, when it has one (asks nothing of the person). */
+export async function deviceEndpoint(): Promise<string | null> {
+  try { return (await (await registration())?.pushManager.getSubscription())?.endpoint ?? null; } catch { return null; }
+}
+
+/**
+ * Whether this device gets the signed-in person's notifications. When it got someone else's
+ * (they didn't sign out on purpose), the server stops that, and the answer is false.
+ */
+export async function pushOnHere(): Promise<boolean> {
+  if (typeof window === 'undefined' || !supported() || Notification.permission !== 'granted') return false;
+  const endpoint = await deviceEndpoint();
+  if (!endpoint) return false;
+  const r = await api<{ state: 'mine' | 'none' | 'other' }>('/api/push/state', { body: { endpoint } });
+  return r.ok && r.data.state === 'mine';
+}
+
+/** Turns notifications off on this device (her other devices keep getting them). */
 export async function disablePush(): Promise<string | null> {
-  const r = await api('/api/push', { method: 'DELETE', body: {} });
-  try {
-    const reg = supported() ? await navigator.serviceWorker.getRegistration('/sw.js') : undefined;
-    await (await reg?.pushManager.getSubscription())?.unsubscribe();
-  } catch { /* the server no longer sends: enough */ }
-  return r.ok ? null : r.error;
+  const endpoint = await deviceEndpoint();
+  if (!endpoint) return null;
+  const r = await api('/api/push', { method: 'DELETE', body: { endpoint } });
+  if (!r.ok) return r.error;
+  try { await (await (await registration())?.pushManager.getSubscription())?.unsubscribe(); } catch { /* the server no longer sends: enough */ }
+  return null;
+}
+
+/**
+ * The bell as it is now, for the phone: the number on the app's icon, and the notifications on the screen
+ * that were read already (here or elsewhere) are closed.
+ */
+export async function showBell(unread: string[]) {
+  if (typeof window === 'undefined') return;
+  const nav = navigator as Navigator & { setAppBadge?: (n: number) => Promise<void>; clearAppBadge?: () => Promise<void> };
+  try { await (unread.length ? nav.setAppBadge?.(unread.length) : nav.clearAppBadge?.()); } catch { /* no badges here */ }
+  (await registration())?.active?.postMessage({ type: 'bell', open: unread, badge: unread.length });
+}
+
+/** A tap on a notification while the site is open: `open` gets the notification's id. Returns the way to stop listening. */
+export function onNotifTap(open: (id: string) => void): () => void {
+  if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return () => {};
+  const f = (e: MessageEvent) => { if (e.data?.type === 'open-notif' && typeof e.data.id === 'string') open(e.data.id); };
+  navigator.serviceWorker.addEventListener('message', f);
+  return () => navigator.serviceWorker.removeEventListener('message', f);
+}
+
+/** The site opened from a tap on a notification (/?n=<id>): its id, once; the address goes back to /. */
+export function takeTappedNotif(): string | null {
+  if (typeof window === 'undefined') return null;
+  const u = new URL(location.href);
+  const id = u.searchParams.get('n');
+  if (!id) return null;
+  u.searchParams.delete('n');
+  history.replaceState(history.state, '', u.pathname + u.search + u.hash);
+  return id;
 }

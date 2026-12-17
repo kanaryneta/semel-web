@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { gradesLabel } from '../config/demoSchool';
-import { pushHint } from '../lib/push';
+import { pushHint, showBell } from '../lib/push';
 import { SERVER } from '../lib/remote';
 import { fmtDate, timeHM } from '../lib/util';
 import { useStore, type Notif } from '../store';
@@ -104,6 +104,11 @@ function Bell() {
   // what was new when the panel opened stays marked while it is open
   const [fresh, setFresh] = useState<Set<string>>(new Set());
   const list = s.notifications();
+  /** the kinds of notification sent to the phone: open for choosing */
+  const [kinds, setKinds] = useState(false);
+  // the number on the app's icon, and the phone's notifications that were read already
+  const unreadKey = unread.map((n) => n.id).join('|');
+  useEffect(() => { if (SERVER) void showBell(unreadKey ? unreadKey.split('|') : []); }, [unreadKey]);
   /** a password-reset request opened from the bell */
   const [resetTz, setResetTz] = useState<string | null>(null);
   const resetUser = resetTz ? s.userByTz(resetTz) : undefined;
@@ -140,6 +145,24 @@ function Bell() {
             </span>
             <button className="switch" role="switch" aria-checked={s.pushOn} aria-busy={s.pushBusy} disabled={s.pushBusy} aria-label="התראות לטלפון" onClick={() => void s.setPush(!s.pushOn)}><i /></button>
           </div>
+          {SERVER && s.pushOn && (
+            <div className="push-kinds">
+              <button className="pill-btn" aria-expanded={kinds} aria-controls="push-kinds" onClick={() => setKinds(!kinds)}>
+                {kinds ? 'סגירת ההגדרות' : 'בחירת סוגי ההתראות לטלפון'}
+              </button>
+              {kinds && (
+                <fieldset id="push-kinds">
+                  <legend className="small muted">מה יישלח לטלפון (בפעמון מופיע הכול)</legend>
+                  {s.pushKinds().map((k) => (
+                    <label key={k.kind} className="row small">
+                      <input type="checkbox" checked={!s.pushOff().includes(k.kind)} onChange={(e) => s.setPushKind(k.kind, e.target.checked)} />
+                      {k.label}
+                    </label>
+                  ))}
+                </fieldset>
+              )}
+            </div>
+          )}
         </>
       )}
     </Pop>
@@ -167,7 +190,7 @@ function UserMenu() {
           <>
             <span className="stack" style={{ gap: '.1rem' }}><b>{R.name}</b><span className="small muted">{R.title}</span></span>
             {SERVER && <button className="btn sm quiet" onClick={() => setPw(true)}>שינוי סיסמה</button>}
-            <button className="btn sm quiet" onClick={() => s.logout()}>התנתקות</button>
+            <button className="btn sm quiet" onClick={() => void s.signOut()}>התנתקות</button>
           </>
         )}
       </Pop>
@@ -256,7 +279,7 @@ export function Shell() {
           <div className="menu-sec"><b>נגישות</b><A11yControls /></div>
           <div className="menu-sec"><span className="small muted">חטיבת הביניים{s.myGrades().length > 0 && ` · ${gradesLabel(s.myGrades())}`} · {s.yearLabel}</span>{demo && <span className="small muted">{DEMO}</span>}</div>
           {SERVER && <button className="btn quiet" onClick={() => { setMenu(false); setPw(true); }}>שינוי סיסמה</button>}
-          <button className="btn quiet menu-out" onClick={() => s.logout()}>יציאה</button>
+          <button className="btn quiet menu-out" onClick={() => void s.signOut()}>יציאה</button>
         </Drawer>
       )}
       {pw && <PasswordDialog onClose={() => setPw(false)} />}

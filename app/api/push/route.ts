@@ -1,4 +1,4 @@
-import { fail, json, sameOrigin, body } from '../../../server/http';
+import { body, endpointOf, fail, json, sameOrigin } from '../../../server/http';
 import { subscribe, unsubscribe, vapidKeys } from '../../../server/push';
 import { schoolData, staffMember } from '../../../server/school';
 import { audit, currentTz } from '../../../server/session';
@@ -18,6 +18,7 @@ export async function GET(req: Request) {
 type Sub = { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } };
 const str = (x: unknown, max: number) => (typeof x === 'string' && x.length > 0 && x.length <= max ? x : null);
 
+
 /** This device gets her notifications: { endpoint, keys: { p256dh, auth } } (the browser's PushSubscription). */
 export async function POST(req: Request) {
   if (!sameOrigin(req)) return fail(403, 'הבקשה נחסמה.');
@@ -31,12 +32,14 @@ export async function POST(req: Request) {
   return json({ ok: true });
 }
 
-/** Notifications to the phone off, on all her devices. */
+/** Notifications off on this device: { endpoint }. */
 export async function DELETE(req: Request) {
   if (!sameOrigin(req)) return fail(403, 'הבקשה נחסמה.');
   const tz = await who(req);
   if (!tz) return fail(401, 'צריך להיכנס שוב.');
-  await unsubscribe(tz);
+  const endpoint = endpointOf(await body(req, 5000));
+  if (!endpoint) return fail(400, 'חסרים פרטי המכשיר.');
+  await unsubscribe(tz, endpoint);
   await audit(req, tz, 'push-off');
   return json({ ok: true });
 }

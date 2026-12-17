@@ -25,6 +25,12 @@ export async function body<T>(req: Request, max = 4_000_000): Promise<T | null> 
   try { return JSON.parse(text) as T; } catch { return null; }
 }
 
+/** The device's push address from a request's body ({ endpoint }), or null. */
+export function endpointOf(b: unknown): string | null {
+  const e = (b as { endpoint?: unknown } | null)?.endpoint;
+  return typeof e === 'string' && e.startsWith('https://') && e.length <= 1000 ? e : null;
+}
+
 export const ipOf = (req: Request) => (req.headers.get('x-forwarded-for') ?? '').split(',')[0].trim() || null;
 
 /** "012345678": the 9 digits of an ID number, from whatever was typed. */
