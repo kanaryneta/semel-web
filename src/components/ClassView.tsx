@@ -3,6 +3,7 @@ import { STUDENTS } from '../config/demoSchool';
 import { periodOf } from '../config/tik';
 import { byName } from '../lib/util';
 import { useStore } from '../store';
+import { Slide } from './Slide';
 import type { FormValues, Student } from '../types';
 import { SearchBox } from './common';
 
@@ -76,11 +77,11 @@ export function ClassView() {
       </div>
       <div className="spread">
         {classes.length > 1 ? (
-          <div className="tabs" role="group" aria-label="בחירת כיתה">
+          <Slide className="tabs" role="group" aria-label="בחירת כיתה">
             {classes.map((c) => (
               <button key={c} aria-pressed={c === cls} onClick={() => s.setUi({ cls: c })}>{c}</button>
             ))}
-          </div>
+          </Slide>
         ) : <span />}
         <SearchBox placeholder="חיפוש לפי שם" />
       </div>

@@ -75,14 +75,16 @@ dialog.confirm p{margin:0}
 .topbar .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem 1rem;padding-block:.7rem}
 .brand{font-family:var(--display);font-weight:800;font-size:1.55rem;letter-spacing:-.01em;color:var(--accent);white-space:nowrap}
 button.brand{display:inline-flex;align-items:center;gap:.55rem;background:none;border:0;padding:0;margin:0;cursor:pointer;border-radius:12px;line-height:inherit}
-.brand img{width:2.4rem;height:2.4rem;flex:none}
+/* the name faces the folder's middle; the flower rises above it */
+.brand img{width:2.4rem;height:2.4rem;flex:none;translate:0 -17%}
 button.brand:hover{opacity:.8}
 button.brand:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 .nav-ico{flex:none}
 .mainnav{display:flex;flex-wrap:wrap;gap:.2rem;flex-basis:100%;min-width:0}
 .mainnav button{display:inline-flex;align-items:center;gap:.5rem;min-height:2.6rem;padding:.2rem .85rem;border-radius:12px;border:none;background:none;font-weight:700;color:var(--muted);cursor:pointer;white-space:nowrap}
 .mainnav button:hover{background:var(--surface-2);color:var(--ink)}
-.mainnav button[aria-current="page"]{background:var(--accent-soft);color:var(--accent)}
+.mainnav button[aria-current="page"]{color:var(--accent)}
+.mainnav .slide-pill{border-radius:12px;background:var(--accent-soft)}
 /* phone: a floating glass capsule with the pages, a tinted capsule behind the current one */
 .dock{display:none}
 /* bell, accessibility and the user, at the far side */
@@ -95,10 +97,10 @@ button.brand:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 .tool-badge{position:absolute;top:-.3rem;inset-inline-end:-.35rem;min-width:1.25rem;height:1.25rem;padding-inline:.25rem;border-radius:999px;background:var(--bad);color:var(--surface);font-size:.72rem;font-weight:800;line-height:1.25rem;text-align:center;box-shadow:0 0 0 2px var(--surface)}
 .pop-panel{position:absolute;top:calc(100% + .5rem);inset-inline-end:0;z-index:6;display:flex;flex-direction:column;align-items:flex-start;gap:.75rem;min-width:15rem;width:max-content;max-width:min(24rem,calc(100vw - 32px));padding:1rem;background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 30px -10px rgba(0,0,0,.3)}
 #bell-panel{width:min(24rem,calc(100vw - 32px));align-items:stretch}
-.seg{display:inline-flex;border:1px solid var(--line-2);border-radius:12px;overflow:hidden}
-.seg button{border:none;background:var(--surface);min-width:2.6rem;min-height:2.4rem;padding-inline:.7rem;cursor:pointer;font-weight:800;color:var(--ink)}
+.seg{background:var(--surface);display:inline-flex;border:1px solid var(--line-2);border-radius:12px;overflow:hidden}
+.seg button{border:none;background:none;min-width:2.6rem;min-height:2.4rem;padding-inline:.7rem;cursor:pointer;font-weight:800;color:var(--ink)}
 .seg button+button{border-inline-start:1px solid var(--line-2)}
-.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.seg button[aria-pressed="true"]{color:var(--accent-ink)}
 .a11y-row{display:flex;flex-direction:column;align-items:flex-start;gap:.35rem}
 /* the bell's list */
 .notif-list{list-style:none;margin:0 -.5rem;padding:0;display:flex;flex-direction:column;gap:.15rem;max-height:min(22rem,60vh);overflow-y:auto}
@@ -197,10 +199,12 @@ input.input[type=date]::-webkit-date-and-time-value{text-align:start;min-height:
 .login-hello{margin:0;font-size:1.05rem}
 .ok-note{margin:0;padding:.5rem .7rem;border-radius:8px;background:var(--ok-soft);color:var(--ok);font-weight:600}
 .login-hello .btn.link{margin-inline-start:.4rem;font-size:.9rem}
-.demo{border:1px solid var(--line);background:var(--surface);border-radius:20px;padding:1rem;display:flex;flex-direction:column;gap:.75rem}
-.demo-roles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
-.demo-roles .btn{flex-direction:column;gap:0;line-height:1.25;padding-block:.5rem}
-.demo-roles .btn small{font-weight:600;color:var(--muted)}
+/* a visitor's way in, under the real sign-in and quieter than it */
+.demo{border-top:1px solid var(--line);padding-top:1.1rem;display:flex;flex-direction:column;gap:.6rem;font-size:.9rem;color:var(--muted)}
+.demo p{margin:0;font-size:.82rem}
+.demo-roles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem}
+.demo-roles .btn{flex-direction:column;gap:0;min-width:0;min-height:2.75rem;line-height:1.25;padding:.3rem .5rem;border-color:var(--line);background:none;font-size:.88rem;font-weight:600}
+.demo-roles .btn small{font-size:.76rem;font-weight:500;color:var(--muted)}
 /* the sample users on the server's sign-in page: three short columns, they fit a phone */
 .login-card{min-width:0}
 #demo-users table.tbl{min-width:0}
@@ -230,9 +234,19 @@ input.input[type=date]::-webkit-date-and-time-value{text-align:start;min-height:
 .deadline .muted{color:inherit}
 .deadline .big{font-family:var(--display);font-weight:800;font-size:2.6rem;line-height:1}
 .prog-pct{display:block;font-family:var(--display);font-weight:800;font-size:2.2rem;line-height:1;color:var(--accent)}
+/* A row of buttons whose chosen background slides from one to the next (components/Slide.tsx) */
+.slide{position:relative}
+.slide>button{position:relative;z-index:1}
+.slide-pill{position:absolute;z-index:0;top:0;left:0;pointer-events:none;background:var(--accent);opacity:0}
+@media (prefers-reduced-motion:no-preference){
+  .slide-pill{transition:translate .38s cubic-bezier(.3,1.08,.5,1),width .38s cubic-bezier(.3,1.08,.5,1),height .38s}
+  .slide>button{transition:color .25s}
+  .opt,.tag,.domchips button,.grade-tab,.cv-only{transition:background-color .2s,border-color .2s,color .2s}
+}
 .tabs{display:inline-flex;flex-wrap:wrap;gap:.15rem;background:color-mix(in srgb,var(--accent-soft) 60%,var(--surface));border-radius:1.5rem;padding:.25rem}
 .tabs button{min-height:2.4rem;padding:.1rem 1rem;border:none;border-radius:999px;background:none;font-weight:700;color:var(--muted);cursor:pointer}
-.tabs button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.tabs button[aria-pressed="true"]{color:var(--accent-ink)}
+.tabs .slide-pill{border-radius:999px}
 .students{display:flex;flex-direction:column;gap:.6rem}
 .srow{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) auto;gap:1rem;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:.8rem 1.1rem}
 .srow .name{font-size:1.15rem;font-weight:800}
@@ -484,7 +498,8 @@ dialog.scanner::backdrop{background:#000}
 .pagebar-text>*{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .burger{flex:none;color:var(--accent)}
 .drawer{margin:0;padding:0;border:none;inset-block:0;inset-inline-start:0;inset-inline-end:auto;height:100dvh;max-height:none;width:min(23rem,88vw);max-width:none;background:var(--bg);color:var(--ink);box-shadow:0 0 40px rgba(0,0,0,.3)}
-.drawer::backdrop{background:rgba(10,25,30,.45)}
+.drawer::backdrop{background:rgba(10,25,30,calc(.45*(1 - var(--away,0))))}
+.grabber{display:none}
 .drawer-in{display:flex;flex-direction:column;gap:1rem;min-height:100%;padding:calc(.9rem + env(safe-area-inset-top,0px)) .9rem calc(1.2rem + env(safe-area-inset-bottom,0px))}
 .drawer-head b{font-size:1.1rem;color:var(--accent)}
 .drawer-head{display:flex;align-items:center;justify-content:space-between;gap:.75rem;padding-bottom:.6rem;border-bottom:1px solid var(--line)}
@@ -580,7 +595,6 @@ select.input{cursor:pointer}
   .srow{grid-template-columns:minmax(0,1fr)}
   .brow{grid-template-columns:minmax(0,1fr)}
   .convo-entry{grid-template-columns:minmax(0,1fr)}
-  .demo-roles{grid-template-columns:minmax(0,1fr)}
   /* phone: progress and days left as two small tiles, each a heading, a big number and a short line */
   .hero-row.duo{gap:.75rem}
   .hero-row.duo>.card{padding:.9rem;gap:.5rem}
@@ -867,7 +881,8 @@ select.input{cursor:pointer}
   html{scroll-padding-bottom:calc(var(--dock-h) + var(--dock-gap) + .75rem)}
   .dock{position:fixed;z-index:8;bottom:var(--dock-gap);inset-inline:.75rem;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);height:var(--dock-h);padding:.3rem;border-radius:999px;border:1px solid color-mix(in srgb,var(--surface) 70%,var(--line-2));background:color-mix(in srgb,var(--surface) 76%,transparent);-webkit-backdrop-filter:blur(22px) saturate(180%);backdrop-filter:blur(22px) saturate(180%);box-shadow:0 10px 30px rgba(15,40,48,.18)}
   .dock button{display:grid;justify-items:center;align-content:center;gap:.05rem;min-width:0;padding:0 .1rem;border:none;border-radius:999px;background:none;color:var(--ink);font-size:min(.74rem,14px,3.15vw);font-weight:700;line-height:1.25;white-space:nowrap;cursor:pointer}
-  .dock button[aria-current="page"]{background:var(--accent-soft);color:var(--accent)}
+  .dock button[aria-current="page"]{color:var(--accent)}
+  .dock .slide-pill{border-radius:999px;background:var(--accent-soft)}
   /* while typing the keyboard needs the room */
   body:has(.input:focus):not(:has(select.input:focus)) .dock{display:none}
   #toast{bottom:calc(var(--dock-h) + var(--dock-gap) + .75rem)}
@@ -878,7 +893,9 @@ select.input{cursor:pointer}
   .crumbs>button:not(:has(~button))::before{content:"";width:.55rem;height:.55rem;border:solid currentColor;border-width:2.5px 2.5px 0 0;rotate:45deg;margin-inline-end:.25rem}
   /* choosing a page of the file or a student: from the bottom, near the thumb */
   .drawer.up{inset-block:auto 0;inset-inline:0;width:100%;height:auto;max-height:84dvh;border-radius:26px 26px 0 0}
-  .drawer.up .drawer-in{min-height:0;padding-top:1.1rem}
+  .drawer.up{overscroll-behavior:contain}
+  .drawer.up .drawer-in{min-height:0;padding-top:.6rem}
+  .grabber{display:block;flex:none;width:2.4rem;height:.3rem;margin-inline:auto;border-radius:99px;background:var(--line-2)}
 }
 @media (max-width:760px) and (prefers-reduced-motion:no-preference){
   .drawer.up[open]{animation:drawer-up .22s ease-out}

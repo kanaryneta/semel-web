@@ -3,6 +3,7 @@ import { DECISIONS, GRADES, YEARS, type ArchivedFile, type Grade } from '../conf
 import { DOMAINS, DOMAIN_ORDER } from '../config/tik';
 import { fmtDate } from '../lib/util';
 import { useStore } from '../store';
+import { Slide } from './Slide';
 import type { DomainKey } from '../types';
 
 /** Every filter on the page; an empty string is "all". */
@@ -130,10 +131,10 @@ export function ArchiveView() {
         </div>
         <div className="field">
           <span className="lbl" id="af-grad-l">מחזור <span className="small muted">(השנה שבה סיימו את ט׳)</span></span>
-          <div className="tabs" role="group" aria-labelledby="af-grad-l">
+          <Slide className="tabs" role="group" aria-labelledby="af-grad-l">
             <button aria-pressed={!f.grad} onClick={() => set({ grad: '' })}>כל המחזורים</button>
             {opts.grad.map((c) => <button key={c} aria-pressed={f.grad === c} onClick={() => set({ grad: f.grad === c ? '' : c })}>{c}</button>)}
-          </div>
+          </Slide>
         </div>
         <div className="agrid">
           {sel('year', opts.year, 'כל השנים')}

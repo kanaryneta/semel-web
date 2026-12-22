@@ -101,7 +101,6 @@ function ServerLogin() {
     <main className="login wrap">
       <div className="login-card">
         <div className="login-head"><img className="login-logo" src="/logo.svg" alt="" width={90} height={90} /><div className="brand">מערכת סמ״ל</div><p className="muted">סיכום · מעקב · למידה</p></div>
-        {step === 'login' && <DemoUsers />}
         <form className="card stack" onSubmit={submit} aria-describedby={err ? 'login-err' : undefined}>
           {step === 'login' ? (
             <>
@@ -164,6 +163,7 @@ function ServerLogin() {
             </div>
           )}
         </form>
+        {step === 'login' && <DemoUsers />}
         <ul className="checks">
           <li>כניסה עם תעודת זהות וסיסמה אישית</li>
           <li>רק מי שברשימת הצוות של בית הספר יכול/ה להיכנס</li>
@@ -202,8 +202,7 @@ function DemoUsers() {
       <div>
         <b id="demo-title">כניסה להדגמה, בלי סיסמה</b>
         <p className="small muted">
-          כל השמות, המספרים והנתונים כאן מומצאים. בוחרים תפקיד ונכנסים: כל תפקיד רואה במערכת דברים אחרים.
-          אפשר לשנות הכול. הנתונים חוזרים להתחלה פעם ביום.
+          בוחרים תפקיד ונכנסים. הכול כאן מומצא, אפשר לשנות, וחוזר להתחלה פעם ביום.
         </p>
       </div>
       <div className="demo-roles">

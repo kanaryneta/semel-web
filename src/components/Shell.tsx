@@ -15,6 +15,7 @@ import { PasswordDialog } from './PasswordDialog';
 import { ResetDialog, StaffView } from './StaffView';
 import { PrintView } from './PrintView';
 import { SemelView } from './SemelView';
+import { Slide } from './Slide';
 import { StudentView } from './StudentView';
 
 const SCALE_OPTS: [number, string][] = [[1, 'א'], [1.12, 'א+'], [1.25, 'א++']];
@@ -41,19 +42,19 @@ function A11yControls() {
     <>
       <div className="a11y-row">
         <span className="small muted">גודל הטקסט</span>
-        <span className="seg" role="group" aria-label="גודל הטקסט">
+        <Slide as="span" className="seg" role="group" aria-label="גודל הטקסט">
           {SCALE_OPTS.map(([sc, l]) => (
             <button key={sc} aria-pressed={s.data.scale === sc} onClick={() => s.setScale(sc)}>{l}</button>
           ))}
-        </span>
+        </Slide>
       </div>
       <div className="a11y-row">
         <span className="small muted">תצוגה</span>
-        <span className="seg" role="group" aria-label="תצוגה">
+        <Slide as="span" className="seg" role="group" aria-label="תצוגה">
           {THEME_OPTS.map(([t, l]) => (
             <button key={t} aria-pressed={theme === t} onClick={() => s.setTheme(t)}>{l}</button>
           ))}
-        </span>
+        </Slide>
       </div>
     </>
   );
@@ -229,11 +230,11 @@ export function Shell() {
             <button className="tool-btn avatar" onClick={() => setMenu(true)} aria-haspopup="dialog" aria-label={`${R.name} · ${R.title}: תפריט`}><span aria-hidden="true">{initials(R.name)}</span></button>
             <button className="menu-btn" onClick={() => setMenu(true)} aria-haspopup="dialog" aria-label="תפריט"><Burger /></button>
           </div>
-          <nav className="mainnav" aria-label="ניווט ראשי">
+          <Slide as="nav" className="mainnav" aria-label="ניווט ראשי">
             {nav.map(([v, l]) => (
               <button key={v} aria-current={cur === v ? 'page' : undefined} onClick={() => open(v)}><Icon name={v} />{l}</button>
             ))}
-          </nav>
+          </Slide>
         </div>
       </header>
       {menu && (
@@ -256,7 +257,7 @@ export function Shell() {
         {demo && <p className="ribbon"><span className="ribbon-long">{DEMO}</span><span className="ribbon-short">גרסת הדגמה · הנתונים מומצאים</span></p>}
         <View />
       </main>
-      <nav className="dock" aria-label="ניווט ראשי">
+      <Slide as="nav" className="dock" aria-label="ניווט ראשי">
         {docked.map(([v, l]) => (
           <button key={v} aria-current={cur === v ? 'page' : undefined} aria-label={l} onClick={() => open(v)}>
             <Icon name={v} size={24} /><span>{v === 'home' ? l.replace(' שלי', '') : SHORT[v]}</span>
@@ -267,7 +268,7 @@ export function Shell() {
             <Icon name="more" size={24} /><span>עוד</span>
           </button>
         )}
-      </nav>
+      </Slide>
       <footer className="foot">
         <div className="wrap">
           {s.saveOk === false

@@ -10,6 +10,7 @@ import { useStore } from '../store';
 import type { RoleKey, User } from '../types';
 import { ConfirmDialog, Drawer } from './common';
 import { ExcelImport } from './ExcelImport';
+import { Slide } from './Slide';
 import { TeacherPicker, type PickOpt } from './TeacherPicker';
 
 const NONE = 'לא שובץ/ה';
@@ -487,10 +488,10 @@ function NewTeacher({ slot, typed, onClose, onAdded }: { slot?: Slot; typed?: st
         )}
         <div className="field">
           <span className="lbl" id="nt-g">לשון פנייה</span>
-          <div className="tabs" role="group" aria-labelledby="nt-g">
+          <Slide className="tabs" role="group" aria-labelledby="nt-g">
             <button type="button" aria-pressed={!f.male} onClick={() => set({ male: false })}>נקבה</button>
             <button type="button" aria-pressed={f.male} onClick={() => set({ male: true })}>זכר</button>
-          </div>
+          </Slide>
         </div>
         {err && <p className="err" role="alert">{err}</p>}
         <button className="btn primary" type="submit">{slot ? 'הוספה ושיבוץ' : 'הוספה למערכת'}</button>

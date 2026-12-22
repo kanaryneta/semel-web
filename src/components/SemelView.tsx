@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { STUDENTS } from '../config/demoSchool';
 import { byName, fmtDate, yearAfter } from '../lib/util';
 import { useStore } from '../store';
+import { Slide } from './Slide';
 import { ConfirmDialog, SearchBox } from './common';
 
 
@@ -37,7 +38,7 @@ export function SemelView() {
       </div>
       <div className="spread">
         {classes.length > 1 ? (
-          <div className="tabs" role="group" aria-label="בחירת כיתה">
+          <Slide className="tabs" role="group" aria-label="בחירת כיתה">
             {classes.map((c) => {
               const ids = STUDENTS.filter((x) => x.cls === c).map((x) => x.i);
               return (
@@ -46,7 +47,7 @@ export function SemelView() {
                 </button>
               );
             })}
-          </div>
+          </Slide>
         ) : <span />}
         <SearchBox placeholder="חיפוש לפי שם" />
       </div>

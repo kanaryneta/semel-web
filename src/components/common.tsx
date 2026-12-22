@@ -5,6 +5,7 @@ import { daysLeft } from '../lib/logic';
 import { SERVER } from '../lib/remote';
 import { fmtDate, pctOf } from '../lib/util';
 import { ALL_CLASSES } from '../config/demoSchool';
+import { sheetSwipe } from '../lib/sheetSwipe';
 import { staffRows } from '../lib/staff';
 import { useStore } from '../store';
 
@@ -241,18 +242,20 @@ export const Burger = () => (
   </svg>
 );
 
-/** A panel that slides in from the side, or with `up` from the bottom on a phone (a modal: Esc or a tap outside closes it). */
+/** A panel that slides in from the side, or with `up` from the bottom on a phone (a modal: Esc or a tap outside closes it, and there a swipe down too). */
 export function Drawer({ label, title, sub, up, onClose, children }: { label: string; title: string; sub: string; up?: boolean; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const d = ref.current;
     if (d && !d.open) d.showModal();
     d?.querySelector<HTMLElement>('[aria-current="true"]')?.scrollIntoView({ block: 'center' });
-  }, []);
+    return d && up ? sheetSwipe(d, () => d.close()) : undefined;
+  }, [up]);
   return (
     <dialog ref={ref} className={`drawer${up ? ' up' : ''}`} aria-label={label} onClose={onClose}
       onClick={(e) => { if (e.target === ref.current) ref.current?.close(); }}>
       <div className="drawer-in">
+        {up && <span className="grabber" aria-hidden="true" />}
         <div className="drawer-head">
           <div className="stack" style={{ gap: '.1rem' }}><b>{title}</b><span className="small muted">{sub}</span></div>
           <button className="btn sm quiet" onClick={() => ref.current?.close()} aria-label="סגירה">✕</button>

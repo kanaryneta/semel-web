@@ -5,6 +5,7 @@ import { store, useStore } from '../store';
 import type { SectionKey, Student, Unit } from '../types';
 import { Bar, DeadlineCard, SearchBox, StudentRow } from './common';
 import { QuickActions } from './QuickActions';
+import { Slide } from './Slide';
 
 /** The teacher's pages in words; a long list (a homeroom teacher has most of the file) becomes a count. */
 const secList = (secs: SectionKey[]) => (secs.length > 7 ? `${secs.length} פרקים` : secs.map((x) => SECTIONS[x].title).join(' · '));
@@ -296,18 +297,18 @@ export function UnitView() {
       {u.group && (
         <div className="row">
           <span className="small muted"><b>כיתה:</b></span>
-          <div className="tabs" role="group" aria-label="סינון לפי כיתה">
+          <Slide className="tabs" role="group" aria-label="סינון לפי כיתה">
             <button aria-pressed={!cls} onClick={() => s.setUi({ cls: null })}>כל הכיתות <span className="num">({u.ids.length})</span></button>
             {groupClasses.map((c) => (
               <button key={c} aria-pressed={cls === c} onClick={() => s.setUi({ cls: c })}>{c} <span className="num">({u.ids.filter((i) => STUDENTS[i].cls === c).length})</span></button>
             ))}
-          </div>
+          </Slide>
         </div>
       )}
       <div className="spread">
-        <div className="tabs" role="group" aria-label="סינון">
+        <Slide className="tabs" role="group" aria-label="סינון">
           {tabs.map(([k, l]) => <button key={k} aria-pressed={s.ui.filter === k} onClick={() => s.setUi({ filter: k })}>{l}</button>)}
-        </div>
+        </Slide>
         <SearchBox placeholder="חיפוש לפי שם" />
       </div>
       {!list.length ? <p className="muted">לא נמצאו תלמידים.</p> : u.group && !cls ? (
