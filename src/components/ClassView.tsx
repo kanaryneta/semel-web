@@ -88,7 +88,7 @@ export function ClassView() {
       <div className="spread cv-sum">
         <span className="row" style={{ gap: '1.25rem', flexWrap: 'wrap' }}>
           <span className="cv-count">עם תיק סמ״ל: <b className="num">{withFile.length}/{all.length}</b></span>
-          <label className="row small"><input type="checkbox" checked={onlyFile} onChange={(e) => setOnlyFile(e.target.checked)} /> הצג רק תלמידים בעלי תיק סמ״ל</label>
+          <button className="btn sm quiet cv-only" aria-pressed={onlyFile} onClick={() => setOnlyFile(!onlyFile)}>רק עם תיק סמ״ל</button>
         </span>
         {counts.length > 0 && (
           <span className="cv-legend small">

@@ -78,7 +78,8 @@ export function DeadlineDialog({ onClose }: { onClose: () => void }) {
 export function SearchBox({ placeholder }: { placeholder: string }) {
   const s = useStore();
   return (
-    <div className="field" style={{ flex: '0 1 20rem' }}>
+    <div className="field search" style={{ flex: '0 1 20rem' }}>
+      <Icon name="search" />
       <input className="input" id="q" placeholder={placeholder} aria-label={placeholder} value={s.ui.q}
         onChange={(e) => s.setUi({ q: e.target.value.trim() })} />
     </div>
@@ -214,6 +215,25 @@ export function ConfirmDialog({ title, children, yes, danger, onYes, onClose }: 
   );
 }
 
+/** The outline icons of the navigation and the buttons. */
+const ICONS = {
+  home: 'M3 11.5 12 4l9 7.5M5.5 10v9.5h13V10M10 19.5v-5h4v5',
+  classview: 'M4 5.5A1.5 1.5 0 0 1 5.500 4h3.500a1.500 1.500 0 0 1 1.500 1.500V9A1.500 1.500 0 0 1 9 10.500H5.500A1.500 1.500 0 0 1 4 9zM13.500 5.500A1.500 1.500 0 0 1 15 4h3.500A1.500 1.500 0 0 1 20 5.500V9a1.500 1.500 0 0 1-1.500 1.500H15A1.500 1.500 0 0 1 13.500 9zM4 15a1.500 1.500 0 0 1 1.500-1.500H9a1.500 1.500 0 0 1 1.500 1.500v3.500A1.500 1.500 0 0 1 9 20H5.500A1.500 1.500 0 0 1 4 18.500zM13.500 15a1.500 1.500 0 0 1 1.500-1.500h3.500A1.500 1.500 0 0 1 20 15v3.500a1.500 1.500 0 0 1-1.500 1.500H15a1.500 1.500 0 0 1-1.500-1.500z',
+  semel: 'M3.500 18V6.500A1.500 1.500 0 0 1 5 5h4.500l2 2.500H19A1.500 1.500 0 0 1 20.500 9v9a1.500 1.500 0 0 1-1.500 1.500H5A1.500 1.500 0 0 1 3.500 18zM9 13.500l2.200 2.200 4-4.200',
+  archive: 'M5 4.500h14A1.500 1.500 0 0 1 20.500 6v1.500A1.500 1.500 0 0 1 19 9H5a1.500 1.500 0 0 1-1.500-1.500V6A1.500 1.500 0 0 1 5 4.500zM5 9v9a1.500 1.500 0 0 0 1.500 1.500h11A1.500 1.500 0 0 0 19 18V9M10 13h4',
+  dashboard: 'M5 20v-7M12 20V5M19 20V10',
+  staff: 'M9 11.500a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM2.500 19.500c0-3 2.900-5 6.500-5s6.500 2 6.500 5M16 5a3.300 3.300 0 0 1 0 6.200M18 14.800c2.100.700 3.500 2.300 3.500 4.700',
+  more: 'M5 12h.01M12 12h.01M19 12h.01',
+  search: 'M11 17.500a6.500 6.500 0 1 0 0-13 6.500 6.500 0 0 0 0 13zM16 16l4 4',
+  talk: 'M4 5.500h16v11H11L7 20v-3.500H4z',
+} as const;
+export type IconName = keyof typeof ICONS;
+export const Icon = ({ name, size = 21 }: { name: IconName; size?: number }) => (
+  <svg className="nav-ico" viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" fill="none" stroke="currentColor" strokeWidth={name === 'more' ? 3.5 : 1.9} strokeLinecap="round" strokeLinejoin="round">
+    <path d={ICONS[name]} />
+  </svg>
+);
+
 /** Three lines: the menu icon. */
 export const Burger = () => (
   <svg className="burger" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
@@ -221,8 +241,8 @@ export const Burger = () => (
   </svg>
 );
 
-/** A panel that slides in from the side (a modal: Esc or a tap outside closes it). */
-export function Drawer({ label, title, sub, onClose, children }: { label: string; title: string; sub: string; onClose: () => void; children: ReactNode }) {
+/** A panel that slides in from the side, or with `up` from the bottom on a phone (a modal: Esc or a tap outside closes it). */
+export function Drawer({ label, title, sub, up, onClose, children }: { label: string; title: string; sub: string; up?: boolean; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const d = ref.current;
@@ -230,7 +250,7 @@ export function Drawer({ label, title, sub, onClose, children }: { label: string
     d?.querySelector<HTMLElement>('[aria-current="true"]')?.scrollIntoView({ block: 'center' });
   }, []);
   return (
-    <dialog ref={ref} className="drawer" aria-label={label} onClose={onClose}
+    <dialog ref={ref} className={`drawer${up ? ' up' : ''}`} aria-label={label} onClose={onClose}
       onClick={(e) => { if (e.target === ref.current) ref.current?.close(); }}>
       <div className="drawer-in">
         <div className="drawer-head">

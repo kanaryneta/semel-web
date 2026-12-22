@@ -230,7 +230,7 @@ export function StudentView() {
         </section>
       </div>
       {menu && (
-        <Drawer label="פרקי התיק" onClose={() => setMenu(false)} title={`${st.first} ${st.last}`} sub={`${p.done} / ${p.total} פרקים למילוי עכשיו`}>
+        <Drawer up label="פרקי התיק" onClose={() => setMenu(false)} title={`${st.first} ${st.last}`} sub={`${p.done} / ${p.total} פרקים למילוי עכשיו`}>
           <nav className="snav" aria-label="פרקי התיק">{list}</nav>
         </Drawer>
       )}

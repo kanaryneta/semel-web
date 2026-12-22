@@ -7,7 +7,7 @@ import { useStore, type Notif } from '../store';
 import { ArchiveView } from './ArchiveView';
 import { BulkView } from './BulkView';
 import { ClassView } from './ClassView';
-import { Burger, Drawer } from './common';
+import { Burger, Drawer, Icon } from './common';
 import { Dashboard } from './Dashboard';
 import { HomeView, UnitView } from './Home';
 import { MeetingView } from './MeetingView';
@@ -178,26 +178,10 @@ function initials(name: string) {
   return (w[0]?.[0] ?? '') + (w.length > 1 ? w[w.length - 1][0] : '');
 }
 
-/** The round button with the teacher's initials: name, role, and signing out. */
-function UserMenu() {
-  const s = useStore();
-  const R = s.role;
-  const [pw, setPw] = useState(false);
-  return (
-    <>
-      <Pop id="user-panel" label={`${R.name} · ${R.title}`} className="avatar" face={<span aria-hidden="true">{initials(R.name)}</span>}>
-        {() => (
-          <>
-            <span className="stack" style={{ gap: '.1rem' }}><b>{R.name}</b><span className="small muted">{R.title}</span></span>
-            {SERVER && <button className="btn sm quiet" onClick={() => setPw(true)}>שינוי סיסמה</button>}
-            <button className="btn sm quiet" onClick={() => void s.signOut()}>התנתקות</button>
-          </>
-        )}
-      </Pop>
-      {pw && <PasswordDialog onClose={() => setPw(false)} />}
-    </>
-  );
-}
+/** On a phone: the names under the icons of the floating bar. */
+const SHORT = { dashboard: 'תמונת מצב', classview: 'מבט כיתתי', staff: 'שיבוץ', semel: 'תיקי סמ״ל', archive: 'ארכיון' };
+/** The floating bar has room for five; with more pages the fifth place is "עוד", which opens the side menu. */
+const DOCK = 5;
 
 /** Top bar, demo ribbon, the current screen, and the footer. */
 export function Shell() {
@@ -223,67 +207,67 @@ export function Shell() {
   const View = {
     home: HomeView, unit: UnitView, student: StudentView, bulk: BulkView, dashboard: Dashboard, print: PrintView, staff: StaffView, meeting: MeetingView, semel: SemelView, archive: ArchiveView, classview: ClassView,
   }[s.ui.view];
-  // on a phone (or whenever the tabs don't fit) the navigation, accessibility and the user live in a side menu, opened from ☰
+  // the side menu: from ☰ and "עוד" on a phone, from the round button with the initials on a computer
   const [menu, setMenu] = useState(false);
   const [pw, setPw] = useState(false);
-  // the tabs stay in the bar while they fit beside the name and the buttons; otherwise they move behind ☰
-  const bar = useRef<HTMLDivElement>(null);
-  const [narrow, setNarrow] = useState(false);
-  useEffect(() => {
-    const el = bar.current;
-    if (!el) return;
-    const fit = () => {
-      const [brand, navEl, tools] = ['.brand', '.mainnav', '.tools'].map((q) => el.querySelector<HTMLElement>(q)!);
-      const room = el.clientWidth - parseFloat(getComputedStyle(el).paddingLeft) - parseFloat(getComputedStyle(el).paddingRight);
-      const gap = parseFloat(getComputedStyle(el).columnGap) || 0;
-      // the buttons without ☰, which only shows once the tabs are gone
-      const btns = [...tools.children].filter((c) => !c.classList.contains('menu-btn')).reduce((w, c) => w + (c as HTMLElement).offsetWidth, 0) + (parseFloat(getComputedStyle(tools).columnGap) || 0) * (tools.children.length - 1);
-      setNarrow(brand.offsetWidth + navEl.scrollWidth + btns + gap * 3 > room);
-    };
-    fit();
-    const ro = new ResizeObserver(fit);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [nav.map((x) => x[1]).join('|'), s.data.scale]);
+  const docked = nav.length > DOCK ? nav.slice(0, DOCK - 1) : nav;
+  const rest = nav.slice(docked.length);
+  const open = (v: Tab) => { setMenu(false); s.go(v, { q: '', grade: null }); };
   // the demo ribbon: in the browser-only demo, or on a server that keeps demo data (none with real data)
   const demo = !SERVER || s.demoServer;
   const DEMO = `גרסת הדגמה · כל התלמידים, המורים והנתונים מומצאים · ${SERVER ? 'הנתונים נשמרים בשרת ומשותפים לכל הצוות' : 'הנתונים נשמרים רק בדפדפן הזה'}`;
 
   return (
     <>
-      <header className={`topbar ${narrow ? 'narrow' : ''}`}>
-        <div className="wrap" ref={bar}>
+      <header className="topbar">
+        <div className="wrap">
           {/* the name leads home: the first tab, each role's main page (all the files, the grade's snapshot, my class) */}
-          <button className="brand" aria-label="מערכת סמ״ל: למסך הבית" onClick={() => s.go(nav[0]?.[0] ?? 'home', { q: '', grade: null })}>מערכת סמ״ל</button>
-          <nav className="mainnav" aria-label="ניווט ראשי">
-            {nav.map(([v, l]) => (
-              <button key={v} aria-current={cur === v ? 'page' : undefined} onClick={() => s.go(v, { q: '', grade: null })}>{l}</button>
-            ))}
-          </nav>
+          <button className="brand" aria-label="מערכת סמ״ל: למסך הבית" onClick={() => open(nav[0]?.[0] ?? 'home')}><img src="/logo.svg" alt="" />מערכת סמ״ל</button>
           <div className="tools">
             <Bell />
             <Pop id="a11y-panel" label="נגישות" face={<A11yIcon />}>{() => <><b>נגישות</b><A11yControls /></>}</Pop>
-            <UserMenu />
+            <button className="tool-btn avatar" onClick={() => setMenu(true)} aria-haspopup="dialog" aria-label={`${R.name} · ${R.title}: תפריט`}><span aria-hidden="true">{initials(R.name)}</span></button>
             <button className="menu-btn" onClick={() => setMenu(true)} aria-haspopup="dialog" aria-label="תפריט"><Burger /></button>
           </div>
-        </div>
-      </header>
-      {demo && <div className="ribbon"><div className="wrap"><span className="ribbon-long">{DEMO}</span><span className="ribbon-short">גרסת הדגמה · הנתונים מומצאים</span></div></div>}
-      {menu && (
-        <Drawer label="תפריט" title={R.name} sub={R.title} onClose={() => setMenu(false)}>
-          <nav className="menu-nav" aria-label="ניווט ראשי">
+          <nav className="mainnav" aria-label="ניווט ראשי">
             {nav.map(([v, l]) => (
-              <button key={v} aria-current={cur === v ? 'page' : undefined} onClick={() => { setMenu(false); s.go(v, { q: '', grade: null }); }}>{l}</button>
+              <button key={v} aria-current={cur === v ? 'page' : undefined} onClick={() => open(v)}><Icon name={v} />{l}</button>
             ))}
           </nav>
+        </div>
+      </header>
+      {menu && (
+        <Drawer label="תפריט" title={R.name} sub={R.title} onClose={() => setMenu(false)}>
+          {rest.length > 0 && (
+            <nav className="menu-nav" aria-label="עמודים נוספים">
+              {rest.map(([v, l]) => (
+                <button key={v} aria-current={cur === v ? 'page' : undefined} onClick={() => open(v)}><Icon name={v} />{l}</button>
+              ))}
+            </nav>
+          )}
           <div className="menu-sec"><b>נגישות</b><A11yControls /></div>
-          <div className="menu-sec"><span className="small muted">חטיבת הביניים{s.myGrades().length > 0 && ` · ${gradesLabel(s.myGrades())}`} · {s.yearLabel}</span>{demo && <span className="small muted">{DEMO}</span>}</div>
-          {SERVER && <button className="btn quiet" onClick={() => { setMenu(false); setPw(true); }}>שינוי סיסמה</button>}
-          <button className="btn quiet menu-out" onClick={() => void s.signOut()}>יציאה</button>
+          {SERVER && <div className="menu-sec"><button className="btn quiet" onClick={() => { setMenu(false); setPw(true); }}>שינוי סיסמה</button></div>}
+          <span className="small muted">חטיבת הביניים{s.myGrades().length > 0 && ` · ${gradesLabel(s.myGrades())}`} · {s.yearLabel}</span>
+          <button className="btn quiet menu-out" onClick={() => void s.signOut()}>התנתקות</button>
         </Drawer>
       )}
       {pw && <PasswordDialog onClose={() => setPw(false)} />}
-      <main className={`page wrap v-${s.ui.view}`}><View /></main>
+      <main className={`page wrap v-${s.ui.view}`}>
+        {demo && <p className="ribbon"><span className="ribbon-long">{DEMO}</span><span className="ribbon-short">גרסת הדגמה · הנתונים מומצאים</span></p>}
+        <View />
+      </main>
+      <nav className="dock" aria-label="ניווט ראשי">
+        {docked.map(([v, l]) => (
+          <button key={v} aria-current={cur === v ? 'page' : undefined} aria-label={l} onClick={() => open(v)}>
+            <Icon name={v} size={24} /><span>{v === 'home' ? l.replace(' שלי', '') : SHORT[v]}</span>
+          </button>
+        ))}
+        {rest.length > 0 && (
+          <button aria-current={rest.some(([v]) => v === cur) ? 'page' : undefined} aria-haspopup="dialog" onClick={() => setMenu(true)}>
+            <Icon name="more" size={24} /><span>עוד</span>
+          </button>
+        )}
+      </nav>
       <footer className="foot">
         <div className="wrap">
           {s.saveOk === false
