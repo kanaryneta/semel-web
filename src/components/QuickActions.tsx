@@ -3,7 +3,7 @@ import { GRADE_ORDER, STUDENTS, gradeOf } from '../config/demoSchool';
 import { byName } from '../lib/util';
 import { useStore } from '../store';
 import type { RoleKey, SectionKey, Student } from '../types';
-import { Avatar, Drawer } from './common';
+import { Avatar, Drawer, Icon } from './common';
 
 /** A shortcut on the home page: pick a student, land on the place in the file where this is added. */
 interface Action {
@@ -29,7 +29,7 @@ const ACT: Record<string, Action> = {
   files: { key: 'files', label: 'העלאת מסמכים', pick: 'להעלאת מסמכים לתיק של', sec: 'files', focus: 'add-files' },
 };
 
-/** A shortcut straight to a screen, no student to pick (handy on a phone, where the tabs are behind ☰). */
+/** A shortcut straight to a screen, no student to pick. */
 interface Jump {
   key: string;
   label: string;
@@ -131,17 +131,21 @@ export function QuickActions() {
   const sub = q.trim() ? 'תוצאות החיפוש בכל הכיתות' : !g ? 'בוחרים שכבה' : !c ? 'בוחרים כיתה' : 'בוחרים תלמיד/ה, והתיק נפתח במקום הנכון';
 
   return (
-    <section className="card quick" aria-labelledby="quick-h">
-      <h2 id="quick-h" className="quick-h">פעולות מהירות</h2>
+    <section aria-labelledby="quick-h">
+      <h2 id="quick-h" className="sr-only">פעולות מהירות</h2>
       <div className="quick-btns">
-        {shown.map((a) => <button key={a.key} className="btn" onClick={() => press(a)}>{a.label}</button>)}
+        {shown.map((a) => <button key={a.key} className="btn" aria-label={a.label} onClick={() => press(a)}>
+            {(a.key === 'parents' || a.key === 'student') && <Icon name="talk" size={19} />}
+            {/* "תיעוד" is dropped before a conversation, so the usual two fit one line on a phone */}
+            {a.label.replace(/^תיעוד (?=שיח)/, '')}
+          </button>)}
         {!shown.length && <span className="small muted">אין פעולות שמורות. לוחצים על + כדי להוסיף.</span>}
         <button className="btn quick-add" onClick={() => setEdit(true)} aria-label="הוספה והסרה של פעולות מהירות" title="הוספה והסרה של פעולות מהירות">
           <span aria-hidden="true">+</span>
         </button>
       </div>
       {edit && (
-        <Drawer label="הפעולות המהירות שלי" title="הפעולות המהירות שלי" sub="מסמנים מה יופיע במסך הבית. רק את/ה רואה את הבחירה הזו." onClose={() => setEdit(false)}>
+        <Drawer up label="הפעולות המהירות שלי" title="הפעולות המהירות שלי" sub="מסמנים מה יופיע במסך הבית. רק את/ה רואה את הבחירה הזו." onClose={() => setEdit(false)}>
           <div className="pick-list" role="group" aria-label="פעולות מהירות">
             {avail.map((a) => {
               const on = cur.includes(a.key);
@@ -157,7 +161,7 @@ export function QuickActions() {
         </Drawer>
       )}
       {open && (
-        <Drawer label={open.label} title={open.label} sub={sub} onClose={close}>
+        <Drawer up label={open.label} title={open.label} sub={sub} onClose={close}>
           <input className="input" placeholder="חיפוש לפי שם, בכל הכיתות" aria-label="חיפוש תלמיד/ה לפי שם, בכל הכיתות" value={q} onChange={(e) => setQ(e.target.value)} />
           {crumbs}
           {body}
