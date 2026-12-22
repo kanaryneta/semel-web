@@ -805,6 +805,8 @@ select.input{cursor:pointer}
 .tick-col input{width:1.3rem;height:1.3rem;accent-color:var(--accent);cursor:pointer}
 .staff-tbl .c-bar{min-width:8rem}
 /* the staff list: changing a phone number, beside it */
+.reach{display:inline-flex;align-items:center;gap:.4rem}
+.reach .phone-edit{white-space:nowrap;padding:0 .1rem}
 .phone-edit{min-height:1.8rem;padding:0 .2rem;font-size:inherit}
 .staff-tbl .c-act .btn{white-space:nowrap}
 /* phones: WhatsApp, a call and the reminder, in one capsule by the teacher's name */
@@ -844,13 +846,13 @@ select.input{cursor:pointer}
   .staff-tbl tbody td,.attn-tbl tbody td{border:0;padding:0;min-width:0}
   .staff-tbl tbody tr{grid-template-columns:2rem auto 1fr auto;grid-template-areas:"tick name name act" "tick secs secs secs" "tick num bar bar"}
   .staff-tbl .tick-col{grid-area:tick;width:auto;align-self:start;padding-top:.15rem}
-  .staff-tbl .c-name{grid-area:name}
+  .staff-tbl .c-name{grid-area:name;align-self:start}
   .staff-tbl .c-secs{grid-area:secs}
   .staff-tbl .c-num{grid-area:num;white-space:nowrap}
   .staff-tbl .c-bar{grid-area:bar;min-width:0}
   .staff-tbl .c-act{grid-area:act;justify-self:end}
   /* with the capsule: it keeps its full width, and a long job wraps beside it */
-  .staff-tbl tbody tr:has(.contact){grid-template-columns:2rem minmax(0,1fr) max-content;grid-template-areas:"tick name act" "tick secs secs" "tick num bar"}
+  .staff-tbl tbody tr:has(.contact){grid-template-columns:2rem minmax(0,1fr) minmax(8.8rem,max-content);grid-template-areas:"tick name act" "tick secs secs" "tick num bar"}
   .staff-tbl tr:has(.contact) .c-bar{margin-inline-start:1.25rem}
   .attn-tbl tbody tr{grid-template-columns:auto 1fr auto;grid-template-areas:"name name act" "cls num num" "doms doms doms"}
   .attn-tbl tbody td[colspan]{grid-column:1/-1}
