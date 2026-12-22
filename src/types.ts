@@ -250,7 +250,7 @@ export interface User {
   role: RoleKey;
   /** her other roles, when she has more than one (e.g. a grade coordinator who also teaches English); use rolesOf / hasRole */
   also?: RoleKey[];
-  /** mobile number, for the sign-in code */
+  /** mobile number, digits only (only the last 4 for people added before full numbers were kept); the server sends it only to the coordinators who follow her */
   phone: string;
   /** email; only the inclusion coordinator (and she herself) gets it from the server */
   mail?: string;

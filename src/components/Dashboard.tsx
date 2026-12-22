@@ -7,6 +7,8 @@ import { useStore } from '../store';
 import { Bar, DeadlineDialog } from './common';
 import { TeacherPicker } from './TeacherPicker';
 import { staffRows } from '../lib/staff';
+import { showPhone, telLink, whatsappLink } from '../lib/phone';
+import { usePhone } from '../lib/files';
 
 
 /** Grade overview. The counsellor sees students who need attention; the coordinators see staff and gaps. */
@@ -254,7 +256,8 @@ function StaffProgress({ scope }: { scope: string[] }) {
           </tr></thead>
           <tbody>
             {rows.map((pp) => {
-              const late = behind.includes(pp.name);
+              // by row, not by teacher: one who finished this job but not another is ticked in the other row
+              const late = pp.c < pp.ids.length;
               return (
                 <tr key={pp.key}>
                   <td className="tick-col">{late && <input type="checkbox" aria-label={`סימון ${pp.name}`} checked={sel.has(pp.name)} onChange={(e) => tick(pp.name, e.target.checked)} />}</td>
@@ -263,7 +266,7 @@ function StaffProgress({ scope }: { scope: string[] }) {
                   <td className="c-num num" data-label="תיקים שהושלמו:">{pp.c} / {pp.ids.length}</td>
                   <td className="c-bar"><Bar pct={pctOf(pp.c, pp.ids.length)} /></td>
                   <td className="c-act">{!pp.ids.length ? <span className="small muted">אין תיקים</span> : pp.c < pp.ids.length
-                    ? <button className="btn sm" onClick={() => setSend({ only: pp.name })}>שליחת תזכורת</button>
+                    ? <Contact name={pp.name} onRemind={() => setSend({ only: pp.name })} />
                     : <span className="chip done">הושלם</span>}</td>
                 </tr>
               );
@@ -274,6 +277,33 @@ function StaffProgress({ scope }: { scope: string[] }) {
       </div>}
       {send && <RemindDialog to={send.only ? [send.only] : ticked.length ? ticked : behind} all={!send.only && !ticked.length}
         onSend={(to, text) => { s.sendMsg(to, text); if (!send.only) setSel(new Set()); }} onClose={() => setSend(null)} />}
+    </div>
+  );
+}
+
+/**
+ * Reaching a teacher who hasn't finished. On a phone, when her full number is known: one capsule with WhatsApp
+ * (the usual reminder ready to send), a call and the reminder. Otherwise the reminder button alone.
+ */
+function Contact({ name, onRemind }: { name: string; onRemind: () => void }) {
+  const s = useStore();
+  const touch = usePhone();
+  const phone = s.userByName(name)?.phone;
+  const shown = showPhone(phone);
+  if (!touch || !shown) return <button className="btn sm" onClick={onRemind}>שליחת תזכורת</button>;
+  return (
+    <div className="contact" role="group" aria-label={`יצירת קשר עם ${name}`}>
+      <a className="wa" href={whatsappLink(phone, s.reminderText())!} target="_blank" rel="noopener noreferrer" aria-label={`וואטסאפ אל ${name}`}>
+        <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="currentColor">
+          <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z" />
+        </svg>
+      </a>
+      <a className="call" href={telLink(phone)!} aria-label={`שיחה אל ${name}, ${shown}`}>
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="currentColor">
+          <path d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z" />
+        </svg>
+      </a>
+      <button className="bell" onClick={onRemind} aria-label={`שליחת תזכורת אל ${name}`}><BellMark /></button>
     </div>
   );
 }

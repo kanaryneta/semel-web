@@ -39,6 +39,16 @@ async function main() {
   check('English teacher: fewer files than the coordinator', enSeen.length < busy);
   check('English teacher: no private page in any file', !Object.values(enRecs).some(hasPrivate));
   check('English teacher: no one else\'s ID number', (en.school!.users as User[]).filter((u) => u.tz !== english.tz).every((u) => u.tz.startsWith('hidden-')));
+  check('coordinator: gets the staff phone numbers', JSON.stringify((all.school!.users as User[]).map((u) => u.phone)) === JSON.stringify(users.map((u) => u.phone)));
+  check('English teacher: no one else\'s phone number', (en.school!.users as User[]).filter((u) => u.tz !== english.tz).every((u) => !u.phone));
+
+  // the grade coordinator: phone numbers of the teachers in her grade only
+  const rakezet = by('rakezet');
+  const rkUsers = (await load(rakezet.tz, null)).school!.users as User[];
+  const inGrade = new Set((all.school!.assign as { cls: string; who: string }[]).filter((a) => a.cls.startsWith(rakezet.grades!.rakezet![0])).map((a) => a.who));
+  check('grade coordinator: phone numbers of her grade\'s teachers', [...inGrade].every((n) => rkUsers.find((u) => u.name === n)?.phone === users.find((u) => u.name === n)?.phone));
+  const others = rkUsers.filter((u) => u.tz !== rakezet.tz && !inGrade.has(u.name) && !['matal', 'yoetzet'].some((r) => u.role === r || u.also?.includes(r as User['role'])));
+  check('grade coordinator: no phone numbers of the other teachers', others.length > 0 && others.every((u) => !u.phone), `${others.length} others`);
   check('English teacher: no messages sent to others', ((en.school!.msgs as { to: string[]; from: string }[]) ?? []).every((m) => m.to.includes(english.name) || m.from === english.name));
 
   // a student of hers, and one who isn't

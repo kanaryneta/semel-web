@@ -6,6 +6,14 @@ import type { RoleKey, SectionKey } from '../types';
 export type Person = { key: string; name: string; title: string; rk: RoleKey; ids: number[]; secs: SectionKey[] };
 
 
+/** The names of everyone who may have a row in staffRows: assigned in these classes, or filling in all of them by role. */
+export function staffNames(s: typeof store, scope: string[]): Set<string> {
+  return new Set([
+    ...s.data.assign.filter((a) => scope.includes(a.cls)).map((a) => a.who),
+    ...s.data.users.filter((u) => (['matal', 'yoetzet'] as RoleKey[]).some((r) => hasRole(u, r) && roleClasses(u, r).some((c) => scope.includes(c)))).map((u) => u.name),
+  ]);
+}
+
 /** Every teacher who fills files in these classes, one row per job, with how many of their files are done; and the empty places. */
 export function staffRows(s: typeof store, scope: string[]) {
   const assign = s.data.assign.filter((a) => scope.includes(a.cls));

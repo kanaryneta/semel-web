@@ -275,17 +275,19 @@ export const hatAs = (h: HatKey, male?: boolean) => (male && HATS[h].asM) || HAT
 export interface Assignment { cls: string; hat: HatKey; who: string }
 
 /** The staff at the start of the year: the people the demo seeds in each role, and the other teachers. */
+/** The demo's made-up numbers: 050-000XXXX, like the parents' */
+const demoPhone = (last4: string) => `050000${last4}`;
 const person = (name: string, role: RoleKey, id8: string, phone: string, more: Partial<User> = {}): User =>
-  ({ tz: makeId(id8), name, first: name.split(' ')[0], role, phone, ...more });
+  ({ tz: makeId(id8), name, first: name.split(' ')[0], role, phone: demoPhone(phone), ...more });
 export const SEED_USERS: User[] = [
-  ...ROLE_ORDER.filter((rk) => rk !== 'morah').map((rk): User => ({ tz: ROLES[rk].id, name: ROLES[rk].name, first: ROLES[rk].first, role: rk, phone: ROLES[rk].phone, demo: true, ...(PER_GRADE.includes(rk) && { grades: { [rk]: [FOLLOWED_GRADE] } }) })),
+  ...ROLE_ORDER.filter((rk) => rk !== 'morah').map((rk): User => ({ tz: ROLES[rk].id, name: ROLES[rk].name, first: ROLES[rk].first, role: rk, phone: demoPhone(ROLES[rk].phone), demo: true, ...(PER_GRADE.includes(rk) && { grades: { [rk]: [FOLLOWED_GRADE] } }) })),
   // homeroom teacher of ח׳1 (she also teaches history; history isn't assigned in the system)
   person('יעל שושן', 'mechanech', '30125847', '5512', { demo: true }),
   person('אורי בן דוד', 'mechanech', '03984512', '6120', { male: true }),
   person('מורן אלקיים', 'mechanech', '20763495', '7084'),
   person('גלית אשכנזי', 'mechanech', '31029476', '2391'),
   person('שי נחמיאס', 'mechanech', '04275193', '9015', { male: true }),
-  { tz: ROLES.morah.id, name: ROLES.morah.name, first: ROLES.morah.first, role: 'morah', phone: ROLES.morah.phone, male: true },
+  { tz: ROLES.morah.id, name: ROLES.morah.name, first: ROLES.morah.first, role: 'morah', phone: demoPhone(ROLES.morah.phone), male: true },
   person('נעמה פרידמן', 'morah', '20591834', '3368'),
   person('עדי מור', 'morah', '30847215', '1876'),
   person('שני קדוש', 'morah', '05138264', '4427'),

@@ -244,7 +244,7 @@ function DemoLogin() {
     setId(''); setCode('');
     s.login(user.tz);
   };
-  const phone = s.userByTz(a.id)?.phone ?? '';
+  const phone = (s.userByTz(a.id)?.phone ?? '').slice(-4);
   // one person per role, and anyone the inclusion coordinator added (the rest sign in with their ID)
   const demo = s.data.users.filter((u) => u.demo || u.addedBy)
     .sort((x, y) => ROLE_ORDER.indexOf(x.role) - ROLE_ORDER.indexOf(y.role) || (x.addedOn ?? '').localeCompare(y.addedOn ?? ''));

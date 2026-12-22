@@ -804,6 +804,14 @@ select.input{cursor:pointer}
 .tbl .tick-col{width:2.5rem;text-align:center}
 .tick-col input{width:1.3rem;height:1.3rem;accent-color:var(--accent);cursor:pointer}
 .staff-tbl .c-bar{min-width:8rem}
+.staff-tbl .c-act .btn{white-space:nowrap}
+/* phones: WhatsApp, a call and the reminder, in one capsule by the teacher's name */
+.contact{display:inline-flex;gap:.3rem;padding:.25rem;border:1px solid var(--line-2);border-radius:99px;background:var(--surface)}
+.contact>*{display:grid;place-items:center;flex:none;width:2.5rem;height:2.5rem;padding:0;border:0;border-radius:50%;cursor:pointer}
+.contact>:active{filter:brightness(.92)}
+.contact .wa{background:var(--ok-soft);color:var(--ok)}
+.contact .call{background:color-mix(in srgb,#3B73E8 16%,var(--surface));color:color-mix(in srgb,#2560DC 70%,var(--ink))}
+.contact .bell{background:var(--warn-soft);color:var(--warn)}
 .tbl .c-all{display:none}
 /* on a phone, a "cards" table is one small card per row: the name and its button on top, the rest under it with labels */
 @media (max-width:640px){
@@ -837,6 +845,9 @@ select.input{cursor:pointer}
   .staff-tbl .c-num{grid-area:num;white-space:nowrap}
   .staff-tbl .c-bar{grid-area:bar;min-width:0}
   .staff-tbl .c-act{grid-area:act;justify-self:end}
+  /* with the capsule: it keeps its full width, and a long job wraps beside it */
+  .staff-tbl tbody tr:has(.contact){grid-template-columns:2rem minmax(0,1fr) max-content;grid-template-areas:"tick name act" "tick secs secs" "tick num bar"}
+  .staff-tbl tr:has(.contact) .c-bar{margin-inline-start:1.25rem}
   .attn-tbl tbody tr{grid-template-columns:auto 1fr auto;grid-template-areas:"name name act" "cls num num" "doms doms doms"}
   .attn-tbl tbody td[colspan]{grid-column:1/-1}
   .attn-tbl .c-name{grid-area:name}

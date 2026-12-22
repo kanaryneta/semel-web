@@ -243,7 +243,7 @@ export function planTeachers(rows: TeacherRow[], ctx: { users: User[]; assign: A
       const full = `${row.first} ${row.last}`;
       if (users.some((x) => x.name === full)) { problem(`כבר יש במערכת מורה בשם ${full}, עם תעודת זהות אחרת`); continue; }
       const nu: User = {
-        tz: row.tz, name: full, first: row.first, role: 'morah', phone: (row.phone ?? '').replace(/\D/g, '').slice(-4),
+        tz: row.tz, name: full, first: row.first, role: 'morah', phone: (row.phone ?? '').replace(/\D/g, ''),
         ...(row.mail && { mail: row.mail }), ...(row.male && { male: true }), addedBy: ctx.me, addedOn: ctx.today,
       };
       setRoles(nu, roles);
@@ -259,7 +259,7 @@ export function planTeachers(rows: TeacherRow[], ctx: { users: User[]; assign: A
     if (added.length) fields.push(`תפקיד: ${roleList(added, u.male, row.otherSubject)}`);
     const moreGrades = per.filter((r) => grades(r).join() !== (u.grades?.[r] ?? []).join());
     if (moreGrades.length) fields.push('שכבה');
-    const ph = row.phone?.replace(/\D/g, '').slice(-4);
+    const ph = row.phone?.replace(/\D/g, '');
     if (ph && ph !== u.phone) fields.push('טלפון');
     if (row.mail && row.mail !== u.mail) fields.push('דוא״ל');
     if (row.male !== undefined && row.male !== !!u.male) fields.push('לשון פנייה');

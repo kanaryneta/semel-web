@@ -452,7 +452,7 @@ function NewTeacher({ slot, typed, onClose, onAdded }: { slot?: Slot; typed?: st
         <div className="field">
           <label htmlFor="nt-phone">טלפון נייד</label>
           <input className="input" id="nt-phone" inputMode="tel" placeholder="05X-XXXXXXX" value={f.phone} onChange={(e) => set({ phone: e.target.value })} />
-          <span className="small muted">{SERVER ? 'כדי שאפשר יהיה ליצור קשר' : 'לשם נשלח קוד הכניסה ב-SMS'}</span>
+          <span className="small muted">{SERVER ? 'לשיחה ולוואטסאפ. רואות אותו רק רכזת ההכלה ורכזת השכבה שלו/ה' : 'לשם נשלח קוד הכניסה ב-SMS'}</span>
         </div>
         <div className="field">
           <label htmlFor="nt-mail">דוא״ל <span className="muted">(לא חובה)</span></label>

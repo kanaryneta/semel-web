@@ -13,6 +13,7 @@ import { ALL_CLASSES, BASE_SCHOOL, ROLES, STUDENTS, applySchool, type Pupils, ty
 import { DOMAIN_ORDER, SECTIONS } from '../src/config/tik';
 import type { ArchivedFile } from '../src/config/archive';
 import { emptyRec } from '../src/lib/logic';
+import { staffNames } from '../src/lib/staff';
 import type { Op } from '../src/lib/sync';
 import type { DomainKey, RemovedEntry, SectionKey, SemelEntry, StudentRecord, User } from '../src/types';
 
@@ -154,7 +155,15 @@ export class Access {
     const out: SchoolData = { ...school };
     // only the inclusion coordinator, who gives the sign-in codes, sees the others' ID numbers
     // (and their emails)
-    if (!s.addsStaff) out.users = ((school.users as User[] | undefined) ?? []).map((u, i) => (u.tz === me.tz ? u : (({ mail: _m, ...rest }) => ({ ...rest, tz: `hidden-${i}` }))(u)));
+    if (!s.addsStaff) {
+      // phone numbers: a grade coordinator gets those of the teachers she follows, to call or write to them; no one else does
+      const calls = s.followsStaff ? staffNames(s, s.myGradeClasses()) : new Set<string>();
+      out.users = ((school.users as User[] | undefined) ?? []).map((u, i) => {
+        if (u.tz === me.tz) return u;
+        const { mail: _m, ...rest } = u;
+        return { ...rest, tz: `hidden-${i}`, phone: calls.has(u.name) ? u.phone : '' };
+      });
+    }
     out.msgs = ((school.msgs as StaffMsg[] | undefined) ?? []).filter((m) => m.to.includes(me.name) || m.from === me.name);
     if (!s.seesWholeArchive) out.graduates = ((school.graduates as ArchivedFile[] | undefined) ?? []).filter((f) => f.years.some((y) => y.homeroom === me.name));
     // the students' past classes are kept for the move up a year, which only the inclusion coordinator runs

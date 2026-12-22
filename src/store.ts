@@ -1159,7 +1159,7 @@ export class Store {
     const slotRole = slot && HATS[slot.hat].role;
     const roles = slotRole && !f.roles.includes(slotRole) ? [...f.roles.filter((r) => r !== 'morah'), slotRole] : f.roles;
     this.update((d) => {
-      const u: User = { tz: tz9, name, first, role: 'morah', phone: phone.slice(-4), ...(mail && { mail }), ...(f.male && { male: true }), addedBy: this.me.name, addedOn: todayISO() };
+      const u: User = { tz: tz9, name, first, role: 'morah', phone, ...(mail && { mail }), ...(f.male && { male: true }), addedBy: this.me.name, addedOn: todayISO() };
       setRoles(u, roles);
       if (per.length) u.grades = Object.fromEntries(per.map((r) => [r, gs]));
       d.users.push(u);

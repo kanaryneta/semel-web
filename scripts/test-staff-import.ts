@@ -64,7 +64,7 @@ const plan = planTeachers(rows, { users: SEED_USERS, assign: SEED_ASSIGN, classe
 check('new teachers: מירי, יגאל and רוני', plan.added.map((a) => a.name).join() === 'מירי אלון,יגאל שמיר,רוני רז', JSON.stringify(plan.added));
 check('מירי takes ח׳1 from its homeroom teacher', plan.added[0].sub.includes(`במקום ${homeroomH1}`) && plan.assign.some((a) => a.cls === 'ח׳1' && a.hat === 'homeroom' && a.who === 'מירי אלון'));
 const miri = plan.users.find((u) => u.tz === t1)!;
-check('מירי is a homeroom teacher, with her email and the last digits of her phone', rolesOf(miri).join() === 'mechanech' && miri.mail === 'miri@school.org.il' && miri.phone === '4567');
+check('מירי is a homeroom teacher, with her email and her full phone number', rolesOf(miri).join() === 'mechanech' && miri.mail === 'miri@school.org.il' && miri.phone === '0521234567');
 const yigal = plan.users.find((u) => u.tz === t2)!;
 check('יגאל: counsellor of ט׳, addressed as a man', rolesOf(yigal).join() === 'yoetzet' && yigal.grades?.yoetzet?.join() === 'ט׳' && yigal.male === true);
 const roni = plan.users.find((u) => u.tz === makeId('06677889'))!;
