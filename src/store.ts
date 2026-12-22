@@ -1068,6 +1068,17 @@ export class Store {
     // the new teacher does the old one's job: a shiluv teacher's classes go to someone who is now the shiluv teacher
     else if (u.role === 'morah' && !u.also?.length && !hasRole(o, 'mechanech')) setRoles(u, rolesOf(o));
   }
+  /** Changes a teacher's mobile number. Returns an error to show, or null. */
+  setPhone(tz: string, value: string): string | null {
+    if (!this.addsStaff) return 'רק רכזת ההכלה משנה מספרי טלפון.';
+    const u = this.userByTz(tz);
+    if (!u) return 'המורה כבר לא במאגר.';
+    const phone = value.replace(/\D/g, '');
+    if (!/^05\d{8}$/.test(phone)) return 'מספר הטלפון הנייד לא תקין: 10 ספרות שמתחילות ב-05.';
+    if (phone !== u.phone) this.update((d) => { d.users.find((x) => x.tz === tz)!.phone = phone; });
+    this.toast(`מספר הטלפון של ${u.name} נשמר.`);
+    return null;
+  }
   /** Why this person can't be taken off the staff, or null. */
   cantRemove(name: string): string | null {
     const u = this.userByName(name);

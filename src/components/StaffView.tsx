@@ -5,6 +5,7 @@ import {
 } from '../config/demoSchool';
 import { yearLabel } from '../config/archive';
 import { SERVER } from '../lib/remote';
+import { showPhone } from '../lib/phone';
 import { fmtDate } from '../lib/util';
 import { useStore } from '../store';
 import type { RoleKey, User } from '../types';
@@ -301,6 +302,8 @@ function SlotRow({ slot, label, sub, onNew }: { slot: Slot; label: string; sub?:
 function Pool({ onSwap, onRemove, onClose }: { onSwap: (from: string) => void; onRemove: (name: string) => void; onClose: () => void }) {
   const s = useStore();
   const users = [...s.data.users].sort(byRole);
+  // whose phone number is being changed (by תעודת זהות)
+  const [phoneOf, setPhoneOf] = useState<string | null>(null);
   return (
     <section className="card stack" id="staff-pool" aria-label="מאגר המורים">
       <div className="stack" style={{ gap: '.1rem' }}>
@@ -312,7 +315,7 @@ function Pool({ onSwap, onRemove, onClose }: { onSwap: (from: string) => void; o
       </div>
       <div className="tbl-wrap">
         <table className="tbl cards">
-          <thead><tr><th>שם</th><th>תפקיד</th><th>שיבוצים</th><th /></tr></thead>
+          <thead><tr><th>שם</th><th>תפקיד</th><th>שיבוצים</th>{s.addsStaff && <th>טלפון</th>}<th /></tr></thead>
           <tbody>
             {users.map((u) => {
               const n = s.assignsOf(u.name).length;
@@ -325,6 +328,12 @@ function Pool({ onSwap, onRemove, onClose }: { onSwap: (from: string) => void; o
                   <td className="c-name"><b>{u.name}</b>{s.addsStaff && u.mail && <div className="small muted"><bdi>{u.mail}</bdi></div>}{u.addedBy && <div className="small muted">נוסף/ה ע״י {u.addedBy}</div>}</td>
                   <td className="small">{s.titleOf(u)}</td>
                   <td className="num" data-label="שיבוצים">{where ?? (n || <span className="muted">אין עדיין</span>)}</td>
+                  {s.addsStaff && (
+                    <td className="c-full small nowrap" data-label="טלפון">
+                      {showPhone(u.phone) && <><bdi className="num">{showPhone(u.phone)}</bdi> </>}
+                      <button className="btn link sm phone-edit" aria-label={`${showPhone(u.phone) ? 'עריכת' : 'הוספת'} הטלפון של ${u.name}`} onClick={() => setPhoneOf(u.tz)}>{showPhone(u.phone) ? 'עריכה' : 'הוספה'}</button>
+                    </td>
+                  )}
                   <td className="c-act">
                     <div className="row" style={{ gap: '.4rem', flexWrap: 'nowrap' }}>
                       {canSwap && <button className="btn sm quiet" onClick={() => onSwap(u.name)}>החלפה במורה אחר/ת</button>}
@@ -337,7 +346,44 @@ function Pool({ onSwap, onRemove, onClose }: { onSwap: (from: string) => void; o
           </tbody>
         </table>
       </div>
+      {phoneOf && <PhoneDialog key={phoneOf} tz={phoneOf} onClose={() => setPhoneOf(null)} />}
     </section>
+  );
+}
+
+/** A teacher's mobile number: changing it, or adding one that is missing or was kept only as its last 4 digits. */
+function PhoneDialog({ tz, onClose }: { tz: string; onClose: () => void }) {
+  const s = useStore();
+  const ref = useRef<HTMLDialogElement>(null);
+  const u = s.userByTz(tz);
+  const full = showPhone(u?.phone);
+  const [phone, setPhone] = useState(full ?? '');
+  const [err, setErr] = useState('');
+  useEffect(() => { const d = ref.current; if (d && !d.open) d.showModal(); }, []);
+  const close = () => ref.current?.close();
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    const bad = s.setPhone(tz, phone);
+    if (bad) setErr(bad); else close();
+  };
+  return (
+    <dialog ref={ref} className="confirm" aria-labelledby="phone-title" onClose={onClose} onClick={(e) => { if (e.target === ref.current) close(); }}>
+      <div><form className="stack" onSubmit={submit}>
+        <h2 id="phone-title">הטלפון של {u?.name}</h2>
+        <div className="field">
+          <label htmlFor="ph-num">טלפון נייד</label>
+          <input className="input" id="ph-num" type="tel" dir="ltr" autoComplete="off" autoFocus placeholder="05X-XXXXXXX" value={phone}
+            aria-describedby={err ? 'ph-err' : undefined} onChange={(e) => { setPhone(e.target.value); setErr(''); }} />
+          {!full && u?.phone && <span className="small muted">במערכת שמורות רק הספרות האחרונות: <bdi className="num">{u.phone}</bdi></span>}
+          <span className="small muted">לשיחה ולוואטסאפ. רואות אותו רק רכזת ההכלה ורכזת השכבה שלו/ה</span>
+        </div>
+        {err && <p className="err" id="ph-err" role="alert">{err}</p>}
+        <div className="row">
+          <button className="btn primary" type="submit">שמירה</button>
+          <button className="btn quiet" type="button" onClick={close}>ביטול</button>
+        </div>
+      </form></div>
+    </dialog>
   );
 }
 

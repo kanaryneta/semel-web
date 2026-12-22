@@ -804,6 +804,8 @@ select.input{cursor:pointer}
 .tbl .tick-col{width:2.5rem;text-align:center}
 .tick-col input{width:1.3rem;height:1.3rem;accent-color:var(--accent);cursor:pointer}
 .staff-tbl .c-bar{min-width:8rem}
+/* the staff list: changing a phone number, beside it */
+.phone-edit{min-height:1.8rem;padding:0 .2rem;font-size:inherit}
 .staff-tbl .c-act .btn{white-space:nowrap}
 /* phones: WhatsApp, a call and the reminder, in one capsule by the teacher's name */
 .contact{display:inline-flex;gap:.3rem;padding:.25rem;border:1px solid var(--line-2);border-radius:99px;background:var(--surface)}
@@ -824,6 +826,8 @@ select.input{cursor:pointer}
   table.cards td.c-name{order:-3;flex:1 1 0}
   table.cards td.c-act{order:-2}
   table.cards td.c-act:empty{display:none}
+  /* two buttons don't fit beside the name: they go under the details */
+  table.cards td.c-act:has(.btn + .btn){order:1;flex-basis:100%}
   table.cards td.c-full{flex-basis:100%}
   table.cards td[data-label]::before{content:attr(data-label) ": ";color:var(--muted);font-size:.85rem;font-weight:400}
 }
