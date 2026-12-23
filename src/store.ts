@@ -7,7 +7,7 @@
 import * as React from 'react';
 import type { ByEntry, DomainKey, FormSectionKey, FormValues, ListSectionKey, RemovedEntry, ResetAsk, Role, RoleKey, SectionKey, SemelEntry, StudentRecord, Unit, User, View } from './types';
 import { Trail, type Spot } from './lib/trail';
-import { BASE_TAGS, DOMAINS, DOMAIN_ORDER, PERIOD, SECTIONS, appliesTo, periodOf } from './config/tik';
+import { BASE_TAGS, DOMAINS, DOMAIN_ORDER, PERIOD, SECTIONS, appliesTo, countsNow, periodOf } from './config/tik';
 import { LISTS } from './config/forms';
 import {
   ALL_CLASSES, BASE_SCHOOL, GRADE_ORDER, GRADE_ROLES, PER_GRADE, gradesOf, gradesLabel, roleClasses, HATS, applySchool, classUp, gradeOf, type School, LIST_MANAGERS, ROLES, ROLE_LABEL, SEED_ASSIGN, SEED_MY_TAGS, SEED_REMOVED, SEED_SEMEL, SEED_USERS, type Pupils,
@@ -124,6 +124,8 @@ interface Ui {
   focus?: string | null;
   bulk: { dom: DomainKey | null; idx: number };
   filter: 'all' | 'todo' | 'done';
+  /** the student list's order; it stays when moving between classes */
+  sort: 'name' | 'least';
   /** inside a mixed ability group: show only this class */
   cls: string | null;
   /** the grade open on the home page (a teacher in more than one grade picks one first) */
@@ -213,7 +215,7 @@ export class Store {
   data: Persisted;
   ui: Ui = {
     user: null, auth: { step: 'id', id: '', err: '' }, view: 'home', unit: null, sid: 0, sec: null,
-    bulk: { dom: null, idx: 0 }, filter: 'all', cls: null, grade: null, q: '', editTags: false, resetArm: false, toast: null,
+    bulk: { dom: null, idx: 0 }, filter: 'all', sort: 'name', cls: null, grade: null, q: '', editTags: false, resetArm: false, toast: null,
   };
   lastSave: Date | null = null;
   constructor(data?: Persisted) {
@@ -338,8 +340,8 @@ export class Store {
   });
   private pushing = false;
   private spot(): Spot {
-    const { view, unit, sid, sec, cls, grade, filter, bulk } = this.ui;
-    return { view, unit, sid, sec, cls, grade, filter, bulk };
+    const { view, unit, sid, sec, cls, grade, filter, sort, bulk } = this.ui;
+    return { view, unit, sid, sec, cls, grade, filter, sort, bulk };
   }
   /** Each person's first page: the inclusion coordinator starts on all the files; the counsellor and the grade coordinator on their grade's snapshot. */
   private firstSpot(): Partial<Ui> {
@@ -816,6 +818,8 @@ export class Store {
   /** The inclusion coordinator follows the whole file: a page counts as done when anyone completed it. */
   private get person() { return this.editsAllPages ? '*' : this.me.name; }
   progress(sid: number) { return studentProgress(this.rec(sid), STUDENTS[sid], this.roleKey, { secs: this.secsFor(sid), person: this.person }); }
+  /** The first page due now that still needs work, where the file opens; undefined when all are done. */
+  nextSec(sid: number) { return this.secsFor(sid).find((x) => countsNow(x) && !['done', 'skipped'].includes(this.secState(sid, x))); }
   secState(sid: number, sec: SectionKey) { return sectionState(this.rec(sid), STUDENTS[sid], sec, this.roleKey, this.person); }
 
   toast(msg: string) {
@@ -834,7 +838,7 @@ export class Store {
   login(tz: string) {
     const u = this.userByTz(tz);
     if (!u) return;
-    this.ui = { ...this.ui, user: tz, auth: { step: 'id', id: '', err: '' }, unit: null, q: '', filter: 'all', cls: null, grade: null };
+    this.ui = { ...this.ui, user: tz, auth: { step: 'id', id: '', err: '' }, unit: null, q: '', filter: 'all', sort: 'name', cls: null, grade: null };
     this.ui = { ...this.ui, ...this.firstSpot(), resetArm: false };
     // the page was refreshed: back to the screen it was on
     const was = this.trail?.start(this.spot(), SERVER && this.booting);

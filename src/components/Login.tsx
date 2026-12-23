@@ -41,7 +41,6 @@ function ServerLogin() {
   /** the temporary password, kept for the second step */
   const [temp, setTemp] = useState('');
   const [pw2, setPw2] = useState('');
-  const [show, setShow] = useState(false);
   /** keep the ID number (and, once signed in, the name) on this device for next time */
   const [keep, setKeep] = useState(false);
   const [forgot, setForgot] = useState(false);
@@ -75,7 +74,7 @@ function ServerLogin() {
       const r = await s.signIn(tz9, pw);
       setBusy(false);
       if (r === null) signedIn();
-      if (r === 'mustChange') { setTemp(pw); setPw(''); setPw2(''); setShow(false); setStep('choose'); return; }
+      if (r === 'mustChange') { setTemp(pw); setPw(''); setPw2(''); setStep('choose'); return; }
       if (r) { setErr(r); setPw(''); }
       return;
     }
@@ -114,8 +113,7 @@ function ServerLogin() {
               </div>
               <div className="field">
                 <label htmlFor="login-pw">סיסמה</label>
-                <input className="input big" id="login-pw" name="password" type={show ? 'text' : 'password'} autoComplete="current-password"
-                  value={pw} onChange={(e) => { setPw(e.target.value); setErr(''); }} />
+                <PasswordInput id="login-pw" name="password" current big value={pw} onChange={(v) => { setPw(v); setErr(''); }} />
               </div>
             </>
           ) : (
@@ -126,15 +124,14 @@ function ServerLogin() {
               </div>
               <div className="field">
                 <label htmlFor="login-new">סיסמה חדשה</label>
-                <NewPassword id="login-new" name="new-password" big inputRef={newRef} show={show} value={pw} onChange={(v) => { setPw(v); setErr(''); }} />
+                <NewPassword id="login-new" name="new-password" big inputRef={newRef} value={pw} onChange={(v) => { setPw(v); setErr(''); }} />
               </div>
               <div className="field">
                 <label htmlFor="login-new2">שוב את הסיסמה החדשה</label>
-                <PasswordInput id="login-new2" big show={show} value={pw2} onChange={(v) => { setPw2(v); setErr(''); }} done={!!pw2 && pw2 === pw && passwordOk(pw)} />
+                <PasswordInput id="login-new2" big value={pw2} onChange={(v) => { setPw2(v); setErr(''); }} done={!!pw2 && pw2 === pw && passwordOk(pw)} />
               </div>
             </>
           )}
-          <label className="row small"><input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} /> הצגת הסיסמה</label>
           {step === 'login' && (
             <label className="row small"><input type="checkbox" checked={keep} onChange={(e) => { setKeep(e.target.checked); if (!e.target.checked) remember(null); }} /> לזכור את תעודת הזהות במכשיר הזה</label>
           )}

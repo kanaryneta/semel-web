@@ -245,6 +245,11 @@ export function UnitView() {
   if (s.ui.filter === 'todo') list = list.filter((x) => s.progress(x.i).status !== 'done');
   if (s.ui.filter === 'done') list = list.filter((x) => s.progress(x.i).status === 'done');
   if (s.ui.q) list = list.filter((x) => nameHas(x, s.ui.q));
+  // the least filled first; equal ones stay in the usual order
+  if (s.ui.sort === 'least') {
+    const part = new Map(list.map((x) => { const p = s.progress(x.i); return [x.i, pctOf(p.done, p.total)]; }));
+    list.sort((a, b) => part.get(a.i)! - part.get(b.i)!);
+  }
 
   const tabs: [typeof s.ui.filter, string][] = [['all', 'כל התלמידים'], ['todo', 'טרם הושלמו'], ['done', 'הושלמו']];
   // a homeroom teacher adds students of her class; the coordinators add in every class
@@ -309,7 +314,15 @@ export function UnitView() {
         <Slide className="tabs" role="group" aria-label="סינון">
           {tabs.map(([k, l]) => <button key={k} aria-pressed={s.ui.filter === k} onClick={() => s.setUi({ filter: k })}>{l}</button>)}
         </Slide>
-        <SearchBox placeholder="חיפוש לפי שם" />
+        <div className="row list-tools">
+          <label className="row small sort-by">מיון:
+            <select className="input" value={s.ui.sort} onChange={(e) => s.setUi({ sort: e.target.value as typeof s.ui.sort })}>
+              <option value="name">לפי שם</option>
+              <option value="least">הכי פחות מולא</option>
+            </select>
+          </label>
+          <SearchBox placeholder="חיפוש לפי שם" />
+        </div>
       </div>
       {!list.length ? <p className="muted">לא נמצאו תלמידים.</p> : u.group && !cls ? (
         // the whole group: one block per class

@@ -17,6 +17,7 @@ export interface Spot {
   cls: string | null;
   grade: string | null;
   filter: 'all' | 'todo' | 'done';
+  sort: 'name' | 'least';
   bulk: { dom: DomainKey | null; idx: number };
 }
 

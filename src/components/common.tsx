@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Status, Student } from '../types';
-import { PERIOD, STATUS_LABEL } from '../config/tik';
+import { PERIOD, SECTIONS, STATUS_LABEL } from '../config/tik';
 import { daysLeft } from '../lib/logic';
 import { SERVER } from '../lib/remote';
 import { fmtDate, pctOf } from '../lib/util';
@@ -120,25 +120,27 @@ export function Avatar({ st, big }: { st: Student; big?: boolean }) {
   return <span className={`avatar${big ? ' big' : ''}`} aria-hidden="true">{st.first[0]}{st.last[0]}</span>;
 }
 
+/** A student in a list. The name is the row's one button, stretched over the whole row; it opens on the page named as next. */
 export function StudentRow({ st, showCls }: { st: Student; showCls: boolean }) {
   const s = useStore();
   const p = s.progress(st.i);
+  const next = s.nextSec(st.i);
+  const act = p.status === 'done' ? 'צפייה בתיק' : p.status === 'empty' ? 'התחלת מילוי' : 'המשך מילוי';
   return (
     <div className={`srow${p.status === 'done' ? ' done' : ''}`}>
       <div className="who">
         <Avatar st={st} />
         <div>
-          <div className="name">{st.first} {st.last}</div>
+          <div className="name"><button className="stretch" onClick={() => s.openStudent(st.i)}>{st.first} {st.last}<span className="sr-only">, {act}</span></button></div>
           <div className="small muted num">{showCls && `כיתה ${st.cls} · `}ת״ז {st.id}</div>
         </div>
       </div>
       <div className="prog">
         <div className="spread"><StatusChip status={p.status} /><span className="small muted num">{p.done} / {p.total} פרקים</span></div>
         <Bar pct={pctOf(p.done, p.total)} />
+        {next && <div className="small muted">הפרק הבא: <b>{SECTIONS[next].title}</b></div>}
       </div>
-      <button className={`btn ${p.status === 'done' ? 'quiet' : 'primary'}`} onClick={() => s.openStudent(st.i)}>
-        {p.status === 'done' ? 'צפייה בתיק' : p.status === 'empty' ? 'התחלת מילוי' : 'המשך מילוי'}
-      </button>
+      <span className={`btn ${p.status === 'done' ? 'quiet' : 'primary'}`} aria-hidden="true">{act}</span>
     </div>
   );
 }
@@ -231,6 +233,8 @@ const ICONS = {
   upload: 'M12 15.500V4.500M7.500 9 12 4.500 16.500 9M4.500 15.500v2.500a1.500 1.500 0 0 0 1.500 1.500h12a1.500 1.500 0 0 0 1.500-1.500v-2.500',
   test: 'M4.500 6.500 6 8l2.500-3M4.500 13.500 6 15l2.500-3M12 6.500h8M12 13.500h8M5 19.500h15',
   pencil: 'M4.500 19.500l1-4L16 5a1.800 1.800 0 0 1 2.600 0l.4.4a1.800 1.800 0 0 1 0 2.600L8.500 18.500zM14 7l3 3',
+  eye: 'M2.5 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+  eyeOff: 'M4 4l16 16M10 5.700a8.800 8.800 0 0 1 2-.2c6 0 9.500 6.500 9.500 6.500a16 16 0 0 1-3 3.700M6.300 7.200A15.500 15.500 0 0 0 2.500 12S6 18.500 12 18.500a9 9 0 0 0 4-1M10 9.800a3 3 0 0 0 4.200 4.200',
   lock: 'M7.5 10.5V8a4.5 4.5 0 0 1 9 0v2.5M5.5 10.5h13V20h-13zM12 14v2.5',
   signOut: 'M14 4H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h8M10 12h11M17.5 8.5 21 12l-3.5 3.5',
 } as const;

@@ -181,15 +181,20 @@ textarea.input{min-height:6.5rem;resize:vertical;line-height:1.5}
 input.input[type=date]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;text-align:start}
 input.input[type=date]::-webkit-date-and-time-value{text-align:start;min-height:1.5em}
 .input.big{font-size:1.5rem;letter-spacing:.2em;text-align:center;font-variant-numeric:tabular-nums;direction:ltr}
+/* the hint is Hebrew: right to left, without the digits' wide spacing */
+.input.big:placeholder-shown{direction:rtl;letter-spacing:normal}
 .err{color:var(--bad);font-weight:700}
 .input.bad,.input.bad:focus{border-color:var(--bad);background:var(--bad-soft)}
 .input.bad:focus{box-shadow:0 0 0 3px var(--bad-soft)}
 /* the sign-in's full name: as tall as the fields under it, the hint in grey until a name is chosen */
 /* a new password: the green check at the field's side (the left, in Hebrew), and the rules under it */
 .pw-wrap{position:relative}
-.pw-wrap .input{padding-left:2.8rem}
-.pw-wrap .input.big{padding-right:2.8rem}
-.pw-done{position:absolute;left:.75rem;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:1.6rem;height:1.6rem;border-radius:50%;background:var(--ok);color:var(--surface);pointer-events:none}
+.pw-wrap .input{padding-left:3.1rem}
+.pw-wrap .input.big{padding-right:3.1rem}
+.pw-wrap.ok .input{padding-left:5rem}
+.pw-eye{position:absolute;left:.25rem;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:2.75rem;height:2.75rem;border:none;border-radius:12px;background:none;color:var(--muted);cursor:pointer}
+.pw-eye:hover,.pw-eye[aria-pressed="true"]{color:var(--accent)}
+.pw-done{position:absolute;left:3.05rem;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:1.6rem;height:1.6rem;border-radius:50%;background:var(--ok);color:var(--surface);pointer-events:none}
 .pw-rules{list-style:none;margin:.1rem 0 0;padding:0;display:flex;flex-direction:column;gap:.15rem;font-size:.85rem;color:var(--muted)}
 .pw-rules li{display:flex;align-items:center;gap:.4rem}
 .pw-rules li.ok{color:var(--ok)}
@@ -275,6 +280,14 @@ input.input[type=date]::-webkit-date-and-time-value{text-align:start;min-height:
 .brow .nm{display:flex;align-items:center;gap:.6rem}
 .brow .avatar{width:2.2rem;height:2.2rem;font-size:.85rem}
 .srow .prog{display:flex;flex-direction:column;gap:.3rem}
+.srow{position:relative;transition:border-color .15s}
+.srow:hover{border-color:var(--accent)}
+.srow:focus-within{outline:3px solid var(--accent);outline-offset:2px}
+.srow .stretch{all:unset;cursor:pointer}
+.srow .stretch::after{content:"";position:absolute;inset:0;border-radius:16px}
+@media (min-width:721px){.list-tools{flex:0 1 32rem;flex-wrap:nowrap}}
+.sort-by{flex-wrap:nowrap;white-space:nowrap;font-weight:700;color:var(--muted)}
+.sort-by .input{width:auto;color:var(--ink)}
 
 .units{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr));gap:1rem}
 .unit{display:flex;flex-direction:column;gap:.6rem}
@@ -916,6 +929,7 @@ select.input{cursor:pointer}
   body:has(.input:focus):not(:has(select.input:focus)) .dock{display:none}
   #toast{bottom:calc(var(--dock-h) + var(--dock-gap) + .75rem)}
   .field.search{flex:1 1 100%!important}
+  .list-tools{flex:1 1 100%}
   /* the way back is one step: only the last link of the trail */
   .crumbs>*{display:none}
   .crumbs>button:not(:has(~button)){display:inline-flex;align-items:center;gap:.3rem;min-height:2.4rem;font-size:.95rem}

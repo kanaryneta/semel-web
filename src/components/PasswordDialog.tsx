@@ -10,7 +10,6 @@ export function PasswordDialog({ onClose }: { onClose: () => void }) {
   const [cur, setCur] = useState('');
   const [next, setNext] = useState('');
   const [next2, setNext2] = useState('');
-  const [show, setShow] = useState(false);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   useEffect(() => { const d = ref.current; if (d && !d.open) d.showModal(); }, []);
@@ -28,24 +27,22 @@ export function PasswordDialog({ onClose }: { onClose: () => void }) {
     close();
     s.toast('הסיסמה הוחלפה. מעכשיו נכנסים עם הסיסמה החדשה.');
   };
-  const type = show ? 'text' : 'password';
   return (
     <dialog ref={ref} className="confirm" aria-labelledby="pw-title" onClose={onClose} onClick={(e) => { if (e.target === ref.current) close(); }}>
       <div><form className="stack" onSubmit={submit}>
         <h2 id="pw-title">שינוי סיסמה</h2>
         <div className="field">
           <label htmlFor="pw-cur">הסיסמה הנוכחית</label>
-          <input className="input" id="pw-cur" type={type} autoComplete="current-password" autoFocus value={cur} onChange={(e) => { setCur(e.target.value); setErr(''); }} />
+          <PasswordInput id="pw-cur" current autoFocus value={cur} onChange={(v) => { setCur(v); setErr(''); }} />
         </div>
         <div className="field">
           <label htmlFor="pw-new">סיסמה חדשה</label>
-          <NewPassword id="pw-new" show={show} value={next} onChange={(v) => { setNext(v); setErr(''); }} />
+          <NewPassword id="pw-new" value={next} onChange={(v) => { setNext(v); setErr(''); }} />
         </div>
         <div className="field">
           <label htmlFor="pw-new2">שוב את הסיסמה החדשה</label>
-          <PasswordInput id="pw-new2" show={show} value={next2} onChange={(v) => { setNext2(v); setErr(''); }} done={!!next2 && next2 === next && passwordOk(next)} />
+          <PasswordInput id="pw-new2" value={next2} onChange={(v) => { setNext2(v); setErr(''); }} done={!!next2 && next2 === next && passwordOk(next)} />
         </div>
-        <label className="row small"><input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} /> הצגת הסיסמאות</label>
         {err && <p className="err" role="alert">{err}</p>}
         <div className="row">
           <button className="btn primary" type="submit" disabled={busy}>{busy ? 'רגע…' : 'שמירת הסיסמה החדשה'}</button>

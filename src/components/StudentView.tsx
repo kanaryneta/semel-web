@@ -55,7 +55,7 @@ export function StudentView() {
   // open on the first page due now that still needs work
   const sec = s.ui.sec && secs.includes(s.ui.sec)
     ? s.ui.sec
-    : now.find((x) => !['done', 'skipped'].includes(s.secState(sid, x))) ?? ordered[0];
+    : s.nextSec(sid) ?? ordered[0];
   const p = s.progress(sid);
   // pages the opening page marked "fine": nobody fills them, so they fold into one line and "next" skips them
   const skipped = ordered.filter((x) => isDomain(x) && s.secState(sid, x) === 'skipped');
