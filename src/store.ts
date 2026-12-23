@@ -562,12 +562,16 @@ export class Store {
       if (e.removedBy === this.me.name || daysAgo(e.removedOn) > 30 || !mineCls.has(STUDENTS[e.sid].cls)) return;
       out.push({ id: `removed-${e.sid}-${e.removedOn}`, kind: 'removed', date: e.removedOn, text: `יציאה מרשימת תיקי סמ״ל: ${name(e.sid)}`, sub: `ע״י ${e.removedBy} · התיק נשמר ואפשר להחזיר אותו` });
     });
-    // the filling deadline: once at 60, 30, 14 and 7 days before, while files are still open
+    // the filling deadline: once at 60, 30, 14, 7 and 2 days before, while files are still open
     const left = Math.ceil((PERIOD.deadline.getTime() - new Date(today).getTime()) / 86400000);
-    const open = [...mineIds].filter((sid) => this.progress(sid).status !== 'done').length;
-    if (this.fills && open && left >= 0 && left <= 60) {
-      const stage = [7, 14, 30, 60].find((x) => left <= x)!;
-      out.push({ id: `deadline-${this.deadlineISO()}-${stage}`, kind: 'deadline', date: today, text: left ? `נשארו ${left} ימים למילוי התיקים (עד ${fmtDate(PERIOD.deadline)})` : `היום היום האחרון למילוי התיקים`, sub: open === 1 ? 'תיק אחד עוד לא הושלם' : `${open} תיקים עוד לא הושלמו` });
+    const open = [...mineIds].map((sid) => ({ sid, p: this.progress(sid) })).filter((x) => x.p.status !== 'done')
+      .map((x) => ({ sid: x.sid, miss: x.p.total - x.p.done })).sort((a, b) => b.miss - a.miss);
+    if (this.fills && open.length && left >= 0 && left <= 60) {
+      const stage = [2, 7, 14, 30, 60].find((x) => left <= x)!;
+      out.push({ id: `deadline-${this.deadlineISO()}-${stage}`, kind: 'deadline', date: today, 
+        text: left ? `${left === 1 ? 'נשאר יום אחד' : left === 2 ? 'נשארו יומיים' : `נשארו ${left} ימים`} למילוי התיקים (עד ${fmtDate(PERIOD.deadline)})` : `היום היום האחרון למילוי התיקים`,
+        // which files, the emptiest first
+        sub: `${open.length === 1 ? 'תיק אחד עוד לא הושלם' : `${open.length} תיקים עוד לא הושלמו`}: ${open.slice(0, 3).map((x) => `${STUDENTS[x.sid].first} ${STUDENTS[x.sid].last} (${x.miss === 1 ? 'פרק אחד' : `${x.miss} פרקים`})`).join(', ')}${open.length > 3 ? ` ועוד ${open.length - 3}` : ''}` });
     }
     // reminders the coordinators sent to this teacher
     (this.data.msgs ?? []).forEach((m) => {
@@ -667,7 +671,7 @@ export class Store {
       { kind: 'alert', label: 'התראות מהיגד רגיש', mine: this.is('yoetzet', 'psych', 'hachala', 'matal', 'rakezet') || this.homeClasses().length > 0 },
       { kind: 'added', label: 'תיק חדש למילוי', mine: !this.editsAll },
       { kind: 'removed', label: 'תלמיד/ה יצא/ה מרשימת תיקי סמ״ל', mine: true },
-      { kind: 'deadline', label: 'מועד המילוי מתקרב', mine: this.fills },
+      { kind: 'deadline', label: 'תזכורות לפני מועד המילוי', mine: this.fills },
       { kind: 'reset', label: 'בקשות איפוס סיסמה', mine: this.addsStaff },
     ];
     return all.filter((k) => k.mine).map(({ kind, label }) => ({ kind, label }));
@@ -737,6 +741,16 @@ export class Store {
       d.removed = (d.removed ?? []).filter((e) => e.sid !== sid);
     });
     this.toast(`${st.first} ${st.last} נוסף/ה לרשימת תיקי הסמ״ל. כל המורים של ${st.first} יראו עכשיו את התיק ויוכלו למלא אותו.`);
+  }
+  /** Several students at once, in one change. */
+  addManyToList(sids: number[]) {
+    const add = sids.filter((sid) => this.canAddToList(sid) && !this.inSemel(sid));
+    if (add.length < 2) { add.forEach((sid) => this.addToList(sid)); return; }
+    this.update((d) => {
+      d.semel.push(...add.map((sid) => ({ sid, by: this.role.name, date: todayISO() })));
+      d.removed = (d.removed ?? []).filter((e) => !add.includes(e.sid));
+    });
+    this.toast(`${add.length} תלמידים נוספו לרשימת תיקי הסמ״ל. כל המורים שלהם יראו עכשיו את התיקים ויוכלו למלא אותם.`);
   }
   /** Takes the student off the list, into "recently deleted". What was filled stays saved. */
   removeFromList(sid: number) {
@@ -895,6 +909,17 @@ export class Store {
     const us = this.units();
     if (!this.curUnit().ids.includes(sid)) this.ui.unit = (us.find((u) => u.ids.includes(sid)) ?? us[0]).key;
     this.go('student', { sid, sec, entry, focus, q: '', editTags: false });
+  }
+  /** Any file this person may see: to fill it when it is one of hers, otherwise the full file to read. */
+  openFile(sid: number) {
+    if (this.fills && this.units().some((u) => u.ids.includes(sid))) this.openStudent(sid);
+    else this.go('print', { sid });
+  }
+  /** The students the search in the top bar looks in: her own, and the classes she sees in the class view. */
+  findable(): number[] {
+    const mine = new Set(this.units().flatMap((u) => u.ids));
+    const cls = new Set(this.viewClasses());
+    return STUDENTS.filter((st) => st && (mine.has(st.i) || (cls.has(st.cls) && this.seesInClassView(st.i)))).map((st) => st.i);
   }
   openUnit(key: string) { this.go('unit', { unit: key, q: '', filter: 'all', cls: null }); }
 

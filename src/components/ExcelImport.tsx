@@ -136,7 +136,7 @@ function firstWithHeader(sheets: Sheet[], guess: Kind['guess']): Pick<Read, 'she
  * The inclusion coordinator uploads an Excel file: students exported from Mashov, or the school's staff.
  * Choose the file → check which column is which → see what would change → take it in.
  */
-export function ExcelImport({ kind: which, onClose }: { kind: 'students' | 'teachers'; onClose: () => void }) {
+export function ExcelImport({ kind: which }: { kind: 'students' | 'teachers' }) {
   const kind = KINDS[which];
   const s = useStore();
   const pick = useRef<HTMLInputElement>(null);
@@ -177,7 +177,7 @@ export function ExcelImport({ kind: which, onClose }: { kind: 'students' | 'teac
   return (
     <section className="card stack" id={kind.id} aria-label={kind.title}>
       <div className="stack" style={{ gap: '.1rem' }}>
-        <div className="spread"><h2>{kind.title}</h2><button className="btn sm quiet" onClick={onClose}>סגירה</button></div>
+        <h2>{kind.title}</h2>
         <p className="small muted">{kind.intro}</p>
         {info && <p className="small">{info}</p>}
       </div>

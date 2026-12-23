@@ -9,6 +9,7 @@ import { BulkView } from './BulkView';
 import { ClassView } from './ClassView';
 import { Icon } from './common';
 import { Dashboard } from './Dashboard';
+import { FindStudent } from './FindStudent';
 import { HomeView, UnitView } from './Home';
 import { MeetingView } from './MeetingView';
 import { PasswordDialog } from './PasswordDialog';
@@ -104,7 +105,7 @@ function Bell() {
   // what was new when the panel opened stays marked while it is open
   const [fresh, setFresh] = useState<Set<string>>(new Set());
   const list = s.notifications();
-  /** the kinds of notification sent to the phone: open for choosing */
+  /** the advanced settings, what is sent to the phone: open */
   const [kinds, setKinds] = useState(false);
   // the number on the app's icon, and the phone's notifications that were read already
   const unreadKey = unread.map((n) => n.id).join('|');
@@ -145,18 +146,18 @@ function Bell() {
             </span>
             <button className="switch" role="switch" aria-checked={s.pushOn} aria-busy={s.pushBusy} disabled={s.pushBusy} aria-label="התראות לטלפון" onClick={() => void s.setPush(!s.pushOn)}><i /></button>
           </div>
-          {SERVER && s.pushOn && (
+          {SERVER && (
             <div className="push-kinds">
               <button className="pill-btn" aria-expanded={kinds} aria-controls="push-kinds" onClick={() => setKinds(!kinds)}>
-                {kinds ? 'סגירת ההגדרות' : 'בחירת סוגי ההתראות לטלפון'}
+                הגדרות מתקדמות <span aria-hidden="true">{kinds ? '▴' : '▾'}</span>
               </button>
               {kinds && (
                 <fieldset id="push-kinds">
-                  <legend className="small muted">מה יישלח לטלפון (בפעמון מופיע הכול)</legend>
+                  <legend><b className="small">על מה לשלוח התראה לטלפון?</b><span className="small muted">בפעמון שבאתר מופיע הכול.{!s.pushOn && ' הבחירה תפעל אחרי שמפעילים התראות לטלפון.'}</span></legend>
                   {s.pushKinds().map((k) => (
-                    <label key={k.kind} className="row small">
+                    <label key={k.kind}>
                       <input type="checkbox" checked={!s.pushOff().includes(k.kind)} onChange={(e) => s.setPushKind(k.kind, e.target.checked)} />
-                      {k.label}
+                      <span>{k.label}{k.kind === 'deadline' && <span className="small muted">60, 30, 14, 7 ויומיים לפני, עם שמות התיקים שחסרים</span>}</span>
                     </label>
                   ))}
                 </fieldset>
@@ -242,6 +243,7 @@ export function Shell() {
           {/* the name leads home: the first tab, each role's main page (all the files, the grade's snapshot, my class) */}
           <button className="brand" aria-label="מערכת סמ״ל: למסך הבית" onClick={() => open(nav[0]?.[0] ?? 'home')}><img src="/logo.svg" alt="" />מערכת סמ״ל</button>
           <div className="tools">
+            <FindStudent />
             <Bell />
             <Pop id="a11y-panel" label="נגישות" face={<A11yIcon />}>{() => <><b>נגישות</b><A11yControls /></>}</Pop>
             <Pop id="acct-panel" className="avatar" label={`${R.name} · ${R.title}: החשבון שלי`} face={<span aria-hidden="true">{initials(R.name)}</span>}>

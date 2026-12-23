@@ -20,10 +20,26 @@ type Slot = { cls: string; hat: HatKey };
 /** The new-teacher form: from a place to fill (or not), with what was typed in the search. */
 type Adding = { slot?: Slot; typed?: string };
 
+const gapText = (n: number) => (n === 1 ? 'מקום אחד לא שובץ' : `${n} מקומות לא שובצו`);
+
+/** Scrolls to an empty place inside `root` (the n-th, going round), and marks it for a moment. */
+function toGap(root: HTMLElement | null, n: number) {
+  const all = [...(root?.querySelectorAll<HTMLElement>('.input.gap, .slot .chip.bad') ?? [])];
+  const el = all[n % all.length];
+  if (!el) return;
+  el.scrollIntoView({ block: 'center' });
+  const box = el.closest<HTMLElement>('.picker') ?? el;
+  root!.querySelectorAll('.flash').forEach((x) => x.classList.remove('flash'));
+  void box.offsetWidth; // so that the mark runs again
+  box.classList.add('flash');
+  // with a mouse and keyboard the list opens, ready for typing; on a phone the keyboard would cover the place
+  if (el.matches('input') && matchMedia('(pointer:fine)').matches) el.focus({ preventScroll: true });
+}
+
 /**
  * The inclusion coordinator (and the grade coordinator): who does what in each class.
  * One tab per grade; each class has its homeroom teacher, two maths groups, two English groups and the support staff.
- * The staff pool opens on request. A teacher who left is replaced from it, everywhere at once; a teacher not in the system yet is added.
+ * Three tabs: the places, the staff pool (with new teachers and passwords), and taking in Excel files. A teacher who left is replaced from it, everywhere at once; a teacher not in the system yet is added.
  */
 export function StaffView() {
   const s = useStore();
@@ -31,13 +47,11 @@ export function StaffView() {
   const classes = s.addsStaff ? ALL_CLASSES : s.myGradeClasses();
   const grades = [...new Set(classes.map(gradeOf))].sort((x, y) => x.localeCompare(y, 'he'));
   const [grade, setGrade] = useState<string | null>(grades.length === 1 ? grades[0] : null);
-  const [pool, setPool] = useState(false);
+  const [tab, setTab] = useState<'places' | 'pool' | 'import'>('places');
   /** the password reset section (the inclusion coordinator, on the server) */
   const [reset, setReset] = useState(false);
-  /** taking in students from Mashov (the inclusion coordinator) */
-  const [mashov, setMashov] = useState(false);
-  /** taking in teachers from an Excel file (the inclusion coordinator) */
-  const [staffFile, setStaffFile] = useState(false);
+  /** what is taken in from an Excel file: students from Mashov, or teachers */
+  const [file, setFile] = useState<'students' | 'teachers'>(s.importsPupils ? 'students' : 'teachers');
   const [adding, setAdding] = useState<Adding | null>(null);
   const [swap, setSwap] = useState<string | null>(null);
   /** the teacher being taken off the staff */
@@ -49,70 +63,91 @@ export function StaffView() {
   const teamGaps = (g: string) => PER_GRADE.filter((rk) => !s.gradeHolders(rk, g).length).length;
   const onNew = (slot: Slot, typed: string) => setAdding({ slot, typed });
 
+  const section = useRef<HTMLElement>(null);
+  /** which empty place to go to: each click on the same grade goes on to the next one */
+  const [jump, setJump] = useState<{ grade: string; n: number } | null>(null);
+  useEffect(() => { if (jump) toGap(section.current, jump.n); }, [jump]);
+
   return (
     <div className="stack" style={{ gap: '1.5rem' }}>
       <div className="stack" style={{ gap: '.75rem' }}>
-        <div className="stack" style={{ gap: '.4rem' }}>
-          <h1>שיבוץ מורים</h1>
-          <p className="muted">
-            בוחרים שכבה, ובכל כיתה משבצים מחנך/ת, מורים למתמטיקה ולאנגלית בכל הקבצה, ואת צוות השילוב והליווי.
-            כל מורה רואה במערכת רק את התלמידים שלו/ה. מורה שהתחלף/ה: מקלידים את שם המחליף/ה במקומו/ה. מה שכבר מולא נשאר בתיק, בשם מי שמילא/ה.
-          </p>
-        </div>
-        <div className="row">
-          <button className="btn" aria-expanded={pool} aria-controls="staff-pool" onClick={() => setPool(!pool)}>
-            {pool ? 'הסתרת מאגר המורים' : `צפייה במאגר המורים (${s.data.users.length})`}
-          </button>
-          {SERVER && s.addsStaff && (
-            <button className="btn" aria-expanded={reset} aria-controls="staff-reset" onClick={() => setReset(!reset)}>
-              {reset ? 'הסתרת איפוס סיסמה' : 'איפוס סיסמה'}
-            </button>
-          )}
-          {s.importsPupils && (
-            <button className="btn" aria-expanded={mashov} aria-controls="mashov-import" onClick={() => setMashov(!mashov)}>
-              {mashov ? 'הסתרת קליטה ממשוב' : 'קליטת תלמידים ממשוב'}
-            </button>
-          )}
+        <h1>שיבוץ מורים</h1>
+        <Slide className="tabs" role="group" aria-label="שיבוץ, מאגר וייבוא" style={{ alignSelf: 'flex-start' }}>
+          <button aria-pressed={tab === 'places'} onClick={() => setTab('places')}>שיבוץ</button>
+          <button aria-pressed={tab === 'pool'} onClick={() => setTab('pool')}>מאגר <span className="num">({s.data.users.length})</span></button>
+          {(s.addsStaff || s.importsPupils) && <button aria-pressed={tab === 'import'} onClick={() => setTab('import')}>ייבוא</button>}
+        </Slide>
+      </div>
+
+      {tab === 'pool' && (
+        <>
           {s.addsStaff && (
-            <button className="btn" aria-expanded={staffFile} aria-controls="staff-import" onClick={() => setStaffFile(!staffFile)}>
-              {staffFile ? 'הסתרת קליטת מורים' : 'קליטת מורים מאקסל'}
-            </button>
+            <div className="row">
+              <button className="btn primary" onClick={() => setAdding({})}>+ הוספת מורה חדש/ה</button>
+              {SERVER && (
+                <button className="btn" aria-expanded={reset} aria-controls="staff-reset" onClick={() => setReset(!reset)}>
+                  {reset ? 'הסתרת איפוס סיסמה' : 'איפוס סיסמה'}
+                </button>
+              )}
+            </div>
           )}
-          {s.addsStaff && <button className="btn primary" onClick={() => setAdding({})}>+ הוספת מורה חדש/ה</button>}
-        </div>
-      </div>
+          {reset && <ResetCard onClose={() => setReset(false)} />}
+          <Pool onSwap={setSwap} onRemove={setRemoving} />
+        </>
+      )}
 
-      {mashov && <ExcelImport kind="students" onClose={() => setMashov(false)} />}
-      {staffFile && <ExcelImport kind="teachers" onClose={() => setStaffFile(false)} />}
-      {reset && <ResetCard onClose={() => setReset(false)} />}
-      {pool && <Pool onSwap={setSwap} onRemove={setRemoving} onClose={() => setPool(false)} />}
+      {tab === 'import' && (
+        <>
+          {s.addsStaff && s.importsPupils && (
+            <div className="domchips" role="group" aria-label="מה מייבאים">
+              <button aria-pressed={file === 'students'} onClick={() => setFile('students')}>תלמידים ממשוב</button>
+              <button aria-pressed={file === 'teachers'} onClick={() => setFile('teachers')}>מורים מאקסל</button>
+            </div>
+          )}
+          <ExcelImport key={file} kind={file} />
+        </>
+      )}
 
-      <div className="grade-tabs" role="group" aria-label="בחירת שכבה">
-        {grades.map((g) => {
-          const cs = classes.filter((c) => gradeOf(c) === g);
-          const gaps = cs.reduce((n, c) => n + gapsIn(c), teamGaps(g));
-          return (
-            <button key={g} className="card grade-tab" aria-pressed={grade === g} onClick={() => setGrade(grade === g ? null : g)}>
-              <b>שיבוץ שכבת {g}</b>
-              <span className="small muted">{cs.length === 1 ? `כיתה ${cs[0]}` : `${cs.length} כיתות: ${cs.join(', ')}`}</span>
-              {gaps ? <span className="chip bad">{gaps} מקומות לא שובצו</span> : <span className="chip done">הכול משובץ</span>}
-            </button>
-          );
-        })}
-      </div>
-
-      {grade ? (
-        <section className="stack" aria-label={`שיבוץ שכבת ${grade}`}>
-          <GradeTeam grade={grade} />
-          <div className="units">
-            {classes.filter((c) => gradeOf(c) === grade).map((c) => <ClassCard key={c} cls={c} onNew={onNew} />)}
+      {tab === 'places' && (
+        <>
+          <details className="more">
+            <summary>איך משבצים</summary>
+            <p className="muted">
+              בוחרים שכבה, ובכל כיתה משבצים מחנך/ת, מורים למתמטיקה ולאנגלית בכל הקבצה, ואת צוות השילוב והליווי.
+              כל מורה רואה במערכת רק את התלמידים שלו/ה. מורה שהתחלף/ה: מקלידים את שם המחליף/ה במקומו/ה. מה שכבר מולא נשאר בתיק, בשם מי שמילא/ה.
+            </p>
+          </details>
+          <div className="grade-tabs" role="group" aria-label="בחירת שכבה">
+            {grades.map((g) => {
+              const cs = classes.filter((c) => gradeOf(c) === g);
+              const gaps = cs.reduce((n, c) => n + gapsIn(c), teamGaps(g));
+              return (
+                <div key={g} className={`card grade-tab${grade === g ? ' on' : ''}`}>
+                  <button className="stretch" aria-pressed={grade === g} onClick={() => setGrade(grade === g ? null : g)}>שיבוץ שכבת {g}</button>
+                  <span className="small muted">{cs.length === 1 ? `כיתה ${cs[0]}` : `${cs.length} כיתות: ${cs.join(', ')}`}</span>
+                  {gaps ? (
+                    <button className="chip bad gap-go" aria-label={`שכבת ${g}: ${gapText(gaps)}, מעבר למקום החסר`}
+                      onClick={() => { setGrade(g); setJump((j) => ({ grade: g, n: j?.grade === g ? j.n + 1 : 0 })); }}>{gapText(gaps)} ←</button>
+                  ) : <span className="chip done">הכול משובץ</span>}
+                </div>
+              );
+            })}
           </div>
-        </section>
-      ) : <p className="muted">בחרו שכבה כדי לראות את הכיתות שלה ולשבץ בהן מורים.</p>}
 
-      <SchoolRoles />
+          {grade ? (
+            <section className="stack" aria-label={`שיבוץ שכבת ${grade}`} ref={section}>
+              <GradeTeam grade={grade} />
+              <div className="units">
+                {classes.filter((c) => gradeOf(c) === grade).map((c) => <ClassCard key={c} cls={c} onNew={onNew} />)}
+              </div>
+            </section>
+          ) : <p className="muted">בחרו שכבה כדי לראות את הכיתות שלה ולשבץ בהן מורים.</p>}
 
-      {s.addsStaff && <YearEnd />}
+          <SchoolRoles />
+
+          {s.addsStaff && <YearEnd />}
+        </>
+      )}
 
       {adding && <NewTeacher slot={adding.slot} typed={adding.typed} onClose={() => setAdding(null)} onAdded={(u) => { if (SERVER) setResetFor(u); }} />}
       {resetFor && <ResetDialog user={resetFor} onClose={() => setResetFor(null)} />}
@@ -227,7 +262,7 @@ function SchoolRoles() {
     <div className="card stack" style={{ gap: '.75rem' }}>
       <div className="stack" style={{ gap: '.1rem' }}>
         <h2>תפקידים בכל בית הספר</h2>
-        <p className="small muted">רואים את כל הכיתות בכל השכבות. רכזת השכבה והיועצת של כל שכבה נמצאות בשיבוץ של השכבה, למעלה. {s.addsStaff ? 'כשמחליפים, מי שהיה/הייתה בתפקיד נשאר/ת בצוות כמורה. מת״לית נוספת: ״הוספת מורה חדש/ה״ למעלה.' : 'רק רכזת ההכלה מחליפה אותם.'}</p>
+        <p className="small muted">רואים את כל הכיתות בכל השכבות. רכזת השכבה והיועצת של כל שכבה נמצאות בשיבוץ של השכבה, למעלה. {s.addsStaff ? 'כשמחליפים, מי שהיה/הייתה בתפקיד נשאר/ת בצוות כמורה. מת״לית נוספת: ״הוספת מורה חדש/ה״ בלשונית ״מאגר״.' : 'רק רכזת ההכלה מחליפה אותם.'}</p>
       </div>
       <div className="slots">
         {SCHOOL_ROLES.map((rk) => (
@@ -254,11 +289,13 @@ function ClassCard({ cls, onNew }: { cls: string; onNew: (slot: Slot, typed: str
   const s = useStore();
   const n = s.listed(idsOf((x) => x.cls === cls)).length;
   const gaps = CLASS_HATS.filter((h) => !s.assigned(cls, h)).length;
+  const card = useRef<HTMLDivElement>(null);
+  const turn = useRef(0);
   return (
-    <div className="card stack" style={{ gap: '.75rem' }}>
+    <div ref={card} className="card stack" style={{ gap: '.75rem' }}>
       <div className="spread">
         <h3>כיתה {cls}</h3>
-        <span className="small muted"><span className="num">{n}</span> תיקי סמ״ל{gaps > 0 && <> · <span className="chip bad">{gaps} לא שובצו</span></>}</span>
+        <span className="small muted"><span className="num">{n}</span> תיקי סמ״ל{gaps > 0 && <> · <button className="chip bad gap-go" aria-label={`כיתה ${cls}: ${gapText(gaps)}, מעבר למקום החסר`} onClick={() => toGap(card.current, turn.current++)}>{gapText(gaps)} ←</button></>}</span>
       </div>
       <div className="slots">
         {PARTS.map((p) => [
@@ -300,7 +337,7 @@ function SlotRow({ slot, label, sub, onNew }: { slot: Slot; label: string; sub?:
 }
 
 /** Everyone on the staff, what they do, and "replace": hands all of a teacher's places to another. */
-function Pool({ onSwap, onRemove, onClose }: { onSwap: (from: string) => void; onRemove: (name: string) => void; onClose: () => void }) {
+function Pool({ onSwap, onRemove }: { onSwap: (from: string) => void; onRemove: (name: string) => void }) {
   const s = useStore();
   const users = [...s.data.users].sort(byRole);
   // whose phone number is being changed (by תעודת זהות)
@@ -308,7 +345,7 @@ function Pool({ onSwap, onRemove, onClose }: { onSwap: (from: string) => void; o
   return (
     <section className="card stack" id="staff-pool" aria-label="מאגר המורים">
       <div className="stack" style={{ gap: '.1rem' }}>
-        <div className="spread"><h2>מאגר המורים</h2><button className="btn sm quiet" onClick={onClose}>סגירה</button></div>
+        <h2>מאגר המורים</h2>
         <p className="small muted">
           כל מי שיכול/ה להיכנס למערכת. מורה שעזב/ה או התחלף/ה: ״החלפה״ מעבירה את כל השיבוצים שלו/ה למורה אחר/ת בבת אחת.
           {s.addsStaff && ' מורה שעוד לא במערכת: ״הוספת מורה חדש/ה״ למעלה. מורה שעזב/ה את בית הספר: ״הסרה מהמאגר״.'}
@@ -373,7 +410,7 @@ function SwapDialog({ from, onClose }: { from: string; onClose: () => void }) {
           <TeacherPicker label="מי מחליף/ה" value={to} inline empty="הקלידו שם או בחרו מהמאגר"
             opts={others.map((u) => ({ name: u.name, sub: s.titleOf(u), group: 'מאגר המורים' }))} onPick={setTo} />
         </div>
-        {s.addsStaff && <p className="small muted">המורה החדש/ה עוד לא במערכת? הוסיפו אותו/ה קודם ב״הוספת מורה חדש/ה״, ואז חזרו לכאן.</p>}
+        {s.addsStaff && <p className="small muted">המורה החדש/ה עוד לא במערכת? הוסיפו אותו/ה קודם ב״הוספת מורה חדש/ה״ בלשונית ״מאגר״, ואז חזרו לכאן.</p>}
       </div>
     </ConfirmDialog>
   );

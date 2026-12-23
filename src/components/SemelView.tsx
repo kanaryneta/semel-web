@@ -7,8 +7,8 @@ import { ConfirmDialog, SearchBox } from './common';
 
 
 /**
- * The Semel list: which students get a file. The whole class in name order. Each student has a circle:
- * tapping an empty one adds the student, and a ✓ has a red ✕ beside it to take the student off.
+ * The Semel list: which students get a file. The whole class in name order. In each row:
+ * tapping the empty circle adds a student (or several together, with checkboxes), and a ✓ has a red ✕ beside it to take the student off.
  * A homeroom teacher adds and removes students of her own class; the coordinator, the learning-disabilities
  * coordinator and the counsellor in every class. No one else approves: a removed file goes to "recently deleted",
  * and can be restored with everything filled for a year. Adding and removing both ask first.
@@ -22,6 +22,11 @@ export function SemelView() {
   const nOn = all.filter((x) => s.inSemel(x.i)).length;
   const openFile = (sid: number) => (s.fills ? s.openStudent(sid) : s.go('print', { sid }));
   const [ask, setAsk] = useState<{ sid: number; add: boolean } | null>(null);
+  /** adding several together: the students ticked so far (from any class), or null when it's off */
+  const [many, setMany] = useState<number[] | null>(null);
+  const [askMany, setAskMany] = useState(false);
+  const picked = (many ?? []).filter((sid) => !s.inSemel(sid));
+  const tick = (sid: number) => setMany((m) => (m!.includes(sid) ? m!.filter((x) => x !== sid) : [...m!, sid]));
   const removed = s.recentlyRemoved();
   /** "recently deleted" stays folded until asked for */
   const [history, setHistory] = useState(false);
@@ -30,11 +35,15 @@ export function SemelView() {
     <div className="stack" style={{ gap: '1.5rem' }}>
       <div className="stack" style={{ gap: '.4rem' }}>
         <h1>רשימת תיקי סמ״ל · {s.editsAll ? 'כל הכיתות' : s.managesList ? s.myGradesLabel() : `כיתה ${cls}`}</h1>
-        <p className="muted">
-          תיק סמ״ל נפתח רק לתלמידים שברשימה. כל מורה רואה וממלא/ת רק את התלמידים שברשימה מהכיתות וההקבצות שלו/ה.{' '}
-          {s.managesList ? 'לוחצים על העיגול כדי להוסיף תלמיד/ה, ' : 'לוחצים על העיגול ליד השם כדי להוסיף תלמיד/ה מכיתת החינוך שלך, '}
-          ועל ✕ האדום כדי להוציא. תיק שהוצא עובר ל״נמחקו לאחרונה״ בתחתית הדף, ואפשר לשחזר אותו במשך שנה.
-        </p>
+        <p className="muted">תיק סמ״ל נפתח רק לתלמידים שברשימה.</p>
+        <details className="more">
+          <summary>איך זה עובד</summary>
+          <p className="muted">
+            כל מורה רואה וממלא/ת רק את התלמידים שברשימה מהכיתות וההקבצות שלו/ה.{' '}
+            לוחצים על העיגול ליד השם כדי להוסיף תלמיד/ה{!s.managesList && ' מכיתת החינוך שלך'}, ועל ✕ האדום כדי להוציא.
+            תיק שהוצא עובר ל״נמחקו לאחרונה״ בתחתית הדף, ואפשר לשחזר אותו במשך שנה.
+          </p>
+        </details>
       </div>
       <div className="spread">
         {classes.length > 1 ? (
@@ -53,7 +62,15 @@ export function SemelView() {
       </div>
 
       <section className="stack" aria-label={`תלמידי ${cls}`}>
-        <h2>תלמידי {cls} <span className="small muted num">· {nOn} מתוך {all.length} ברשימה</span></h2>
+        <div className="spread">
+          <h2>תלמידי {cls} <span className="small muted num">· {nOn} מתוך {all.length} ברשימה</span></h2>
+          {(many || nOn < all.length) && (
+            // the same button turns it on and off, so it stays in its place
+            <button className="btn sm two-names" onClick={() => setMany(many ? null : [])}>
+              <span className={many ? 'off' : ''}>הוספת כמה תלמידים יחד</span><span className={many ? '' : 'off'}>ביטול ההוספה</span>
+            </button>
+          )}
+        </div>
         {shown.length ? (
           <div className="students">
             {shown.map((st) => {
@@ -61,13 +78,20 @@ export function SemelView() {
               const gone = !e && s.removedOf(st.i);
               const name = `${st.first} ${st.last}`;
               return (
-                <div className={`lrow${e ? ' on' : gone ? ' gone' : ''}`} key={st.i}>
-                  {e
-                    ? <span className="mark" role="img" aria-label="ברשימה">✓</span>
-                    : <button className="mark" aria-label={`הוספת ${name} לרשימה`} title="הוספה לרשימה" onClick={() => setAsk({ sid: st.i, add: true })} />}
-                  {e
-                    ? <button className="xmark" aria-label={`הוצאת ${name} מהרשימה`} title="הוצאה מהרשימה" onClick={() => setAsk({ sid: st.i, add: false })}>✕</button>
-                    : <span className="xmark-gap" aria-hidden="true" />}
+                <div className={`lrow${e ? ' on' : gone ? ' gone' : ''}${many && picked.includes(st.i) ? ' picked' : ''}`} key={st.i}>
+                  {e ? (
+                    <>
+                      <span className="mark" role="img" aria-label="ברשימה">✓</span>
+                      <button className="xmark" aria-label={`הוצאת ${name} מהרשימה`} title="הוצאה מהרשימה" onClick={() => setAsk({ sid: st.i, add: false })}>✕</button>
+                    </>
+                  ) : many ? (
+                    <label className="add pick"><input type="checkbox" checked={picked.includes(st.i)} onChange={() => tick(st.i)} aria-label={`בחירת ${name}`} /></label>
+                  ) : (
+                    <>
+                      <button className="mark" aria-label={`הוספת ${name} לרשימה`} title="הוספה לרשימה" onClick={() => setAsk({ sid: st.i, add: true })} />
+                      <span className="xmark-gap" aria-hidden="true" />
+                    </>
+                  )}
                   <div className="nm">
                     <div className="name">{name}</div>
                     <div className="small muted num">ת״ז {st.id}</div>
@@ -88,6 +112,13 @@ export function SemelView() {
           </div>
         ) : <p className="muted">לא נמצאו תלמידים בשם הזה.</p>}
       </section>
+
+      {many && (
+        <div className="float-bar" role="group" aria-label="הוספת כמה תלמידים יחד">
+          <span className="small" aria-live="polite">{picked.length === 0 ? 'מסמנים את התלמידים להוספה' : picked.length === 1 ? <b>נבחר/ה תלמיד/ה אחד/ת</b> : <b>נבחרו {picked.length} תלמידים</b>}</span>
+          <button className="btn sm primary" disabled={!picked.length} onClick={() => setAskMany(true)}>הוספה</button>
+        </div>
+      )}
 
       <div>
         <button className="btn quiet" aria-expanded={history} aria-controls="removed-list" onClick={() => setHistory(!history)}>
@@ -120,6 +151,13 @@ export function SemelView() {
           </div>
         ) : <p className="muted">לא נמחקו תיקים בשנה האחרונה.</p>}
       </section>}
+      {askMany && (
+        <ConfirmDialog title={picked.length === 1 ? 'להוסיף תלמיד/ה לרשימת תיקי הסמ״ל?' : `להוסיף ${picked.length} תלמידים לרשימת תיקי הסמ״ל?`} yes="כן, להוסיף"
+          onYes={() => { s.addManyToList(picked); setMany(null); }} onClose={() => setAskMany(false)}>
+          <p>{picked.map((sid) => `${STUDENTS[sid].first} ${STUDENTS[sid].last} (${STUDENTS[sid].cls})`).join(' · ')}</p>
+          <p className="muted">לכל אחד/ת ייפתח תיק סמ״ל, וכל המורים שלו/ה יראו אותו ויתבקשו למלא.</p>
+        </ConfirmDialog>
+      )}
       {ask && <Ask sid={ask.sid} add={ask.add} onClose={() => setAsk(null)} />}
     </div>
   );

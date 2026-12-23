@@ -21,6 +21,12 @@ export function BulkView() {
   const it = D.items[idx];
   const sc = SCALES[D.scale];
   const ratedHere = US.filter((x) => isSkipped(s.rec(x.i), d) || s.rec(x.i).cur[d]?.[idx] !== undefined).length;
+  /** every statement of a chapter is rated for every student in the list (or the chapter isn't needed for them) */
+  const full = (x: DomainKey) => US.every((st) => isSkipped(s.rec(st.i), x) || DOMAINS[x].items.every((_, k) => s.rec(st.i).cur[x]?.[k] !== undefined));
+  /** the next chapter with something left to fill, going round to the first ones */
+  const at = doms.indexOf(d);
+  const nextDom = [...doms.slice(at + 1), ...doms.slice(0, at)].find((x) => !full(x));
+  const toDom = (x: DomainKey) => { s.setUi({ bulk: { dom: x, idx: 0 } }); window.scrollTo({ top: 0 }); };
   const step = (n: number) => { s.setUi({ bulk: { dom: d, idx: Math.max(0, idx + n) } }); window.scrollTo({ top: 0 }); };
 
   /* keyboard: 1–5 rates the highlighted student and moves to the next one; ↑↓ move; Enter goes to the next statement */
@@ -29,9 +35,28 @@ export function BulkView() {
   const [active, setActive] = useState<number | undefined>(firstUnrated);
   // a new statement or chapter starts at the first student still to rate
   useEffect(() => { setActive(firstUnrated()); }, [d, idx, cls]);
+
+  /** the chapter was just completed: in a moment the next one opens by itself */
+  const [leaving, setLeaving] = useState<DomainKey | null>(null);
+  useEffect(() => {
+    if (!leaving) return;
+    const t = setTimeout(() => { setLeaving(null); toDom(leaving); s.toast(`״${D.title}״ הושלם. עברנו לפרק ״${DOMAINS[leaving].title}״.`); }, 900);
+    return () => clearTimeout(t);
+  }, [leaving]);
+  // choosing another statement or chapter cancels it
+  useEffect(() => { setLeaving(null); }, [d, idx, cls]);
+
+  /** Every rating here goes through this: one that completes the chapter leads to the next. */
+  const rate = (sid: number, val: number) => {
+    const was = full(d);
+    s.rate(sid, d, idx, val);
+    if (was || !full(d)) { setLeaving(null); return; }
+    if (nextDom) setLeaving(nextDom);
+    else s.toast('כל הפרקים מולאו לכל התלמידים ברשימה.');
+  };
   const after = (i: number) => open[open.indexOf(i) + 1];
   const pick = (i: number, val: number) => {
-    if (s.rec(i).cur[d]?.[idx] !== val) s.rate(i, d, idx, val);
+    if (s.rec(i).cur[d]?.[idx] !== val) rate(i, val);
     setActive(after(i));
   };
   const keys = useRef<(e: KeyboardEvent) => void>(() => {});
@@ -44,6 +69,7 @@ export function BulkView() {
     else if (e.key === 'ArrowUp') setActive(open[Math.max(at - 1, 0)]);
     else if (e.key === 'Enter' && active === undefined && (e.target as HTMLElement).tagName !== 'BUTTON') {
       if (idx < D.items.length - 1) step(1);
+      else if (nextDom) toDom(nextDom);
     } else return;
     e.preventDefault();
   };
@@ -60,7 +86,7 @@ export function BulkView() {
       <Crumbs last="מילוי מהיר" />
       <div className="stack" style={{ gap: '.4rem' }}>
         <h1>מילוי מהיר · {u.label}{cls && ` · ${cls}`}</h1>
-        <p className="muted">בוחרים פרק ועוברים היגד אחרי היגד. כל התלמידים מופיעים ברשימה אחת, כך שלא צריך לפתוח כל תיק בנפרד.</p>
+        <p className="muted">בוחרים פרק ועוברים היגד אחרי היגד. כל התלמידים מופיעים ברשימה אחת, כך שלא צריך לפתוח כל תיק בנפרד. כשפרק מתמלא, הפרק הבא נפתח מעצמו.</p>
       </div>
       <div className="domchips" role="group" aria-label="בחירת פרק">
         {doms.map((x) => {
@@ -83,7 +109,7 @@ export function BulkView() {
         <p className="small kbd-hint">
           {active !== undefined
             ? <>במקלדת: מקישים <kbd>1</kbd>–<kbd>{sc.opts.length}</kbd> לדירוג התלמיד/ה המסומן/ת, וממשיכים אוטומטית לבא/ה. <kbd>↑</kbd> <kbd>↓</kbd> למעבר בין תלמידים.</>
-            : <>{idx < D.items.length - 1 ? <>עברת על כל התלמידים. <kbd>Enter</kbd> להיגד הבא.</> : 'עברת על כל התלמידים בהיגד האחרון בפרק.'}</>}
+            : <>{idx < D.items.length - 1 ? <>עברת על כל התלמידים. <kbd>Enter</kbd> להיגד הבא.</> : nextDom ? <>עברת על כל התלמידים בהיגד האחרון בפרק. <kbd>Enter</kbd> לפרק הבא.</> : 'עברת על כל התלמידים בהיגד האחרון בפרק.'}</>}
         </p>
       </div>
       <div>
@@ -106,7 +132,7 @@ export function BulkView() {
               <div className="opts" role="group" aria-label={`${st.first} ${st.last}`}>
                 {sc.opts.map(([val, lab], k) => (
                   <button key={val} className="opt" aria-pressed={v === val}
-                    onClick={() => { s.rate(st.i, d, idx, val); setActive(v === val ? st.i : after(st.i)); }}>
+                    onClick={() => { rate(st.i, val); setActive(v === val ? st.i : after(st.i)); }}>
                     {active === st.i && <kbd className="opt-key" aria-hidden="true">{k + 1}</kbd>}{lab}
                   </button>
                 ))}
@@ -120,7 +146,9 @@ export function BulkView() {
         <SaveStatus />
         {idx < D.items.length - 1
           ? <button className="btn primary" onClick={() => step(1)}>ההיגד הבא ←</button>
-          : <button className="btn primary" onClick={() => s.openUnit(u.key)}>סיום הפרק, חזרה לרשימה</button>}
+          : nextDom
+            ? <button className="btn primary" onClick={() => toDom(nextDom)}>לפרק הבא: {DOMAINS[nextDom].title} ←</button>
+            : <button className="btn primary" onClick={() => s.openUnit(u.key)}>סיום, חזרה לרשימה</button>}
       </div>
     </div>
   );
