@@ -57,7 +57,7 @@ export interface Persisted {
   recs: StudentRecord[];
   scale: number;
   /** light or dark display, chosen in the accessibility menu; unset follows the device */
-  theme?: 'light' | 'dark';
+  theme?: 'auto' | 'light' | 'dark';
   /** each teacher's own page-5 options, by תעודת זהות */
   myTags: Record<string, string[]>;
   /** the staff: everyone who can sign in */
@@ -753,7 +753,7 @@ export class Store {
     if (msg) this.toast(msg);
   }
   setScale(s: number) { this.update((d) => { d.scale = s; }); }
-  setTheme(t: 'light' | 'dark') { this.update((d) => { d.theme = t; }); }
+  setTheme(t: 'auto' | 'light' | 'dark') { this.update((d) => { d.theme = t; }); }
   /** The teacher's quick actions on the home page, or undefined when she never changed them (her role's usual ones). */
   myQuick(): string[] | undefined { return this.data.quick?.[this.me.tz]; }
   /** Adds a quick action (at the end) or takes it off; `cur` is what the teacher sees now. */

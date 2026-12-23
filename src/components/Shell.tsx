@@ -7,7 +7,7 @@ import { useStore, type Notif } from '../store';
 import { ArchiveView } from './ArchiveView';
 import { BulkView } from './BulkView';
 import { ClassView } from './ClassView';
-import { Burger, Drawer, Icon } from './common';
+import { Icon } from './common';
 import { Dashboard } from './Dashboard';
 import { HomeView, UnitView } from './Home';
 import { MeetingView } from './MeetingView';
@@ -19,14 +19,14 @@ import { Slide } from './Slide';
 import { StudentView } from './StudentView';
 
 const SCALE_OPTS: [number, string][] = [[1, 'א'], [1.12, 'א+'], [1.25, 'א++']];
-const THEME_OPTS: ['light' | 'dark', string][] = [['light', 'בהירה'], ['dark', 'כהה']];
+const THEME_OPTS: ['auto' | 'light' | 'dark', string][] = [['auto', 'לפי המכשיר'], ['light', 'בהירה'], ['dark', 'כהה']];
 
 /** The universal accessibility figure. */
 function A11yIcon() {
   return (
     <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor">
       <circle cx="12" cy="12" r="11" strokeWidth="1.5" />
-      <circle cx="12" cy="12" r="8.6" strokeWidth="1.5" />
+      <circle className="a11y-ring" cx="12" cy="12" r="8.6" strokeWidth="1.5" />
       <circle cx="12" cy="7.3" r="1.6" fill="currentColor" stroke="none" />
       <path d="M7 10h10M12 10v4.2M12 14.2l-2.2 4.3M12 14.2l2.2 4.3" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
@@ -36,8 +36,7 @@ function A11yIcon() {
 /** Text size and light / dark display. */
 function A11yControls() {
   const s = useStore();
-  // with no choice made the display follows the device, so show what is on screen now
-  const theme = s.data.theme ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  const theme = s.data.theme ?? 'auto';
   return (
     <>
       <div className="a11y-row">
@@ -181,7 +180,7 @@ function initials(name: string) {
 
 /** On a phone: the names under the icons of the floating bar. */
 const SHORT = { dashboard: 'תמונת מצב', classview: 'מבט כיתתי', staff: 'שיבוץ', semel: 'תיקי סמ״ל', archive: 'ארכיון' };
-/** The floating bar has room for five; with more pages the fifth place is "עוד", which opens the side menu. */
+/** The floating bar has room for five; with more pages the fifth place is "עוד", which opens a small bar above it. */
 const DOCK = 5;
 
 /** Top bar, demo ribbon, the current screen, and the footer. */
@@ -208,12 +207,30 @@ export function Shell() {
   const View = {
     home: HomeView, unit: UnitView, student: StudentView, bulk: BulkView, dashboard: Dashboard, print: PrintView, staff: StaffView, meeting: MeetingView, semel: SemelView, archive: ArchiveView, classview: ClassView,
   }[s.ui.view];
-  // the side menu: from ☰ and "עוד" on a phone, from the round button with the initials on a computer
-  const [menu, setMenu] = useState(false);
+  // on a phone: the small bar with the pages that have no room in the floating bar
+  const [more, setMore] = useState(false);
+  const moreBtn = useRef<HTMLButtonElement>(null);
+  const moreBar = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!more) return;
+    const away = (e: PointerEvent) => {
+      const at = e.target as Node;
+      if (!moreBar.current?.contains(at) && !moreBtn.current?.contains(at)) setMore(false);
+    };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { setMore(false); moreBtn.current?.focus(); } };
+    document.addEventListener('pointerdown', away);
+    document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('pointerdown', away); document.removeEventListener('keydown', esc); };
+  }, [more]);
   const [pw, setPw] = useState(false);
   const docked = nav.length > DOCK ? nav.slice(0, DOCK - 1) : nav;
   const rest = nav.slice(docked.length);
-  const open = (v: Tab) => { setMenu(false); s.go(v, { q: '', grade: null }); };
+  const open = (v: Tab) => { setMore(false); s.go(v, { q: '', grade: null }); };
+  const dockBtn = ([v, l]: [Tab, string]) => (
+    <button key={v} aria-current={cur === v ? 'page' : undefined} aria-label={l} onClick={() => open(v)}>
+      <Icon name={v} size={24} /><span>{v === 'home' ? l.replace(' שלי', '') : SHORT[v]}</span>
+    </button>
+  );
   // the demo ribbon: in the browser-only demo, or on a server that keeps demo data (none with real data)
   const demo = !SERVER || s.demoServer;
   const DEMO = `גרסת הדגמה · כל התלמידים, המורים והנתונים מומצאים · ${SERVER ? 'הנתונים נשמרים בשרת ומשותפים לכל הצוות' : 'הנתונים נשמרים רק בדפדפן הזה'}`;
@@ -227,8 +244,19 @@ export function Shell() {
           <div className="tools">
             <Bell />
             <Pop id="a11y-panel" label="נגישות" face={<A11yIcon />}>{() => <><b>נגישות</b><A11yControls /></>}</Pop>
-            <button className="tool-btn avatar" onClick={() => setMenu(true)} aria-haspopup="dialog" aria-label={`${R.name} · ${R.title}: תפריט`}><span aria-hidden="true">{initials(R.name)}</span></button>
-            <button className="menu-btn" onClick={() => setMenu(true)} aria-haspopup="dialog" aria-label="תפריט"><Burger /></button>
+            <Pop id="acct-panel" className="avatar" label={`${R.name} · ${R.title}: החשבון שלי`} face={<span aria-hidden="true">{initials(R.name)}</span>}>
+              {(close) => (
+                <>
+                  <div className="acct-who">
+                    <b>{R.name}</b>
+                    <span className="small muted">{R.title}</span>
+                    <span className="small muted">{s.myGrades().length > 0 ? gradesLabel(s.myGrades()) : 'חטיבת הביניים'} · {s.yearLabel}</span>
+                  </div>
+                  {SERVER && <button className="acct-btn" onClick={() => { close(); setPw(true); }}><Icon name="lock" />שינוי סיסמה</button>}
+                  <button className="acct-btn out" onClick={() => void s.signOut()}><Icon name="signOut" />התנתקות</button>
+                </>
+              )}
+            </Pop>
           </div>
           <Slide as="nav" className="mainnav" aria-label="ניווט ראשי">
             {nav.map(([v, l]) => (
@@ -237,34 +265,16 @@ export function Shell() {
           </Slide>
         </div>
       </header>
-      {menu && (
-        <Drawer label="תפריט" title={R.name} sub={R.title} onClose={() => setMenu(false)}>
-          {rest.length > 0 && (
-            <nav className="menu-nav" aria-label="עמודים נוספים">
-              {rest.map(([v, l]) => (
-                <button key={v} aria-current={cur === v ? 'page' : undefined} onClick={() => open(v)}><Icon name={v} />{l}</button>
-              ))}
-            </nav>
-          )}
-          <div className="menu-sec"><b>נגישות</b><A11yControls /></div>
-          {SERVER && <div className="menu-sec"><button className="btn quiet" onClick={() => { setMenu(false); setPw(true); }}>שינוי סיסמה</button></div>}
-          <span className="small muted">חטיבת הביניים{s.myGrades().length > 0 && ` · ${gradesLabel(s.myGrades())}`} · {s.yearLabel}</span>
-          <button className="btn quiet menu-out" onClick={() => void s.signOut()}>התנתקות</button>
-        </Drawer>
-      )}
       {pw && <PasswordDialog onClose={() => setPw(false)} />}
       <main className={`page wrap v-${s.ui.view}`}>
         {demo && <p className="ribbon"><span className="ribbon-long">{DEMO}</span><span className="ribbon-short">גרסת הדגמה · הנתונים מומצאים</span></p>}
         <View />
       </main>
+      {more && <nav id="dock-more" ref={moreBar} className="dock dock-more" aria-label="עמודים נוספים">{rest.map(dockBtn)}</nav>}
       <Slide as="nav" className="dock" aria-label="ניווט ראשי">
-        {docked.map(([v, l]) => (
-          <button key={v} aria-current={cur === v ? 'page' : undefined} aria-label={l} onClick={() => open(v)}>
-            <Icon name={v} size={24} /><span>{v === 'home' ? l.replace(' שלי', '') : SHORT[v]}</span>
-          </button>
-        ))}
+        {docked.map(dockBtn)}
         {rest.length > 0 && (
-          <button aria-current={rest.some(([v]) => v === cur) ? 'page' : undefined} aria-haspopup="dialog" onClick={() => setMenu(true)}>
+          <button ref={moreBtn} aria-current={rest.some(([v]) => v === cur) ? 'page' : undefined} aria-expanded={more} aria-controls="dock-more" onClick={() => setMore(!more)}>
             <Icon name="more" size={24} /><span>עוד</span>
           </button>
         )}

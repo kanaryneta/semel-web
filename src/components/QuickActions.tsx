@@ -3,12 +3,13 @@ import { GRADE_ORDER, STUDENTS, gradeOf } from '../config/demoSchool';
 import { byName } from '../lib/util';
 import { useStore } from '../store';
 import type { RoleKey, SectionKey, Student } from '../types';
-import { Avatar, Drawer, Icon } from './common';
+import { Avatar, Drawer, Icon, type IconName } from './common';
 
 /** A shortcut on the home page: pick a student, land on the place in the file where this is added. */
 interface Action {
   key: string;
   label: string;
+  icon: IconName;
   /** the picker's heading: what happens after the student is picked */
   pick: string;
   sec: SectionKey;
@@ -19,26 +20,27 @@ interface Action {
 }
 
 const ACT: Record<string, Action> = {
-  parents: { key: 'parents', label: 'תיעוד שיחת הורים', pick: 'לתיעוד שיחה עם ההורים של', sec: 'hobbies', focus: 'convo-parents' },
-  student: { key: 'student', label: 'תיעוד שיחה עם תלמיד/ה', pick: 'לתיעוד שיחה אישית עם', sec: 'hobbies', focus: 'convo-student' },
-  tests: { key: 'tests', label: 'מבדק עמי״ת', pick: 'למבדקי עמי״ת של', sec: 'tests' },
-  interventions: { key: 'interventions', label: 'תיעוד התערבות', pick: 'להוספת התערבות בתיק של', sec: 'interventions', newEntry: true },
-  makav: { key: 'makav', label: 'מבדק מעק״ב', pick: 'למבדקי מעק״ב של', sec: 'makav' },
-  discussions: { key: 'discussions', label: 'תיעוד דיון או ישיבה', pick: 'להוספת דיון בתיק של', sec: 'discussions', newEntry: true },
-  diagnoses: { key: 'diagnoses', label: 'הוספת אבחון', pick: 'להוספת אבחון בתיק של', sec: 'diagnoses', newEntry: true },
-  files: { key: 'files', label: 'העלאת מסמכים', pick: 'להעלאת מסמכים לתיק של', sec: 'files', focus: 'add-files' },
+  parents: { key: 'parents', label: 'תיעוד שיחת הורים', icon: 'talk', pick: 'לתיעוד שיחה עם ההורים של', sec: 'hobbies', focus: 'convo-parents' },
+  student: { key: 'student', label: 'תיעוד שיחה עם תלמיד/ה', icon: 'talk', pick: 'לתיעוד שיחה אישית עם', sec: 'hobbies', focus: 'convo-student' },
+  tests: { key: 'tests', label: 'מבדק עמי״ת', icon: 'test', pick: 'למבדקי עמי״ת של', sec: 'tests' },
+  interventions: { key: 'interventions', label: 'תיעוד התערבות', icon: 'note', pick: 'להוספת התערבות בתיק של', sec: 'interventions', newEntry: true },
+  makav: { key: 'makav', label: 'מבדק מעק״ב', icon: 'test', pick: 'למבדקי מעק״ב של', sec: 'makav' },
+  discussions: { key: 'discussions', label: 'תיעוד דיון או ישיבה', icon: 'staff', pick: 'להוספת דיון בתיק של', sec: 'discussions', newEntry: true },
+  diagnoses: { key: 'diagnoses', label: 'הוספת אבחון', icon: 'search', pick: 'להוספת אבחון בתיק של', sec: 'diagnoses', newEntry: true },
+  files: { key: 'files', label: 'העלאת מסמכים', icon: 'upload', pick: 'להעלאת מסמכים לתיק של', sec: 'files', focus: 'add-files' },
 };
 
 /** A shortcut straight to a screen, no student to pick. */
 interface Jump {
   key: string;
   label: string;
+  icon: IconName;
   /** whether this teacher has the screen at all */
   ok: (s: ReturnType<typeof useStore>) => boolean;
   go: (s: ReturnType<typeof useStore>) => void;
 }
 const JUMPS: Jump[] = [
-  { key: 'classview', label: 'מבט כיתתי', ok: (s) => s.viewClasses().length > 0, go: (s) => s.go('classview') },
+  { key: 'classview', label: 'מבט כיתתי', icon: 'classview', ok: (s) => s.viewClasses().length > 0, go: (s) => s.go('classview') },
 ];
 
 const BY_ROLE: Partial<Record<RoleKey, Action[]>> = {
@@ -49,7 +51,7 @@ const BY_ROLE: Partial<Record<RoleKey, Action[]>> = {
   hachala: [ACT.interventions, ACT.files],
 };
 
-/** "פעולות מהירות": the things a teacher adds most often, each one student away. Each role starts with its usual ones; the + adds or removes. */
+/** "פעולות מהירות": the things a teacher adds most often, each one student away. Each role starts with its usual ones; "עריכה" adds or removes. */
 export function QuickActions() {
   const s = useStore();
   const [open, setOpen] = useState<Action | null>(null);
@@ -132,17 +134,17 @@ export function QuickActions() {
 
   return (
     <section aria-labelledby="quick-h">
-      <h2 id="quick-h" className="sr-only">פעולות מהירות</h2>
+      <div className="quick-head">
+        <h2 id="quick-h">פעולות מהירות</h2>
+        <button className="btn link quick-edit" onClick={() => setEdit(true)} aria-label="עריכת הפעולות המהירות: הוספה והסרה"><Icon name="pencil" size={17} />עריכה</button>
+      </div>
       <div className="quick-btns">
         {shown.map((a) => <button key={a.key} className="btn" aria-label={a.label} onClick={() => press(a)}>
-            {(a.key === 'parents' || a.key === 'student') && <Icon name="talk" size={19} />}
+            <Icon name={a.icon} size={19} />
             {/* "תיעוד" is dropped before a conversation, so the usual two fit one line on a phone */}
             {a.label.replace(/^תיעוד (?=שיח)/, '')}
           </button>)}
-        {!shown.length && <span className="small muted">אין פעולות שמורות. לוחצים על + כדי להוסיף.</span>}
-        <button className="btn quick-add" onClick={() => setEdit(true)} aria-label="הוספה והסרה של פעולות מהירות" title="הוספה והסרה של פעולות מהירות">
-          <span aria-hidden="true">+</span>
-        </button>
+        {!shown.length && <span className="small muted">אין פעולות שמורות. לוחצים על ״עריכה״ כדי להוסיף.</span>}
       </div>
       {edit && (
         <Drawer up label="הפעולות המהירות שלי" title="הפעולות המהירות שלי" sub="מסמנים מה יופיע במסך הבית. רק את/ה רואה את הבחירה הזו." onClose={() => setEdit(false)}>

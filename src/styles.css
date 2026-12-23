@@ -7,7 +7,7 @@ img{max-width:100%}
 
 /* The look (shared with RoleCall): a light page with white rounded cards and thin outlines, everything in Heebo,
    headings extra bold. The ink-teal is Semel's own, and yellow marks what comes from Mashov or has a Semel file.
-   On a phone the pages sit in a floating bar at the bottom (.dock) and the menu opens from the side (.drawer). */
+   On a phone the pages sit in a floating bar at the bottom (.dock) with a small one above it for the rest (.dock-more). */
 :root{
   --bg:#F7FAFB; --surface:#FFFFFF; --surface-2:#EFF5F6; --ink:#132A30; --muted:#52676D; --line:#DFE8EA; --line-2:#C6D4D8; /* line-2: controls and outlined cards */
   --accent:#1B5A68; --accent-ink:#FFFFFF; --accent-soft:#DCEBEE;
@@ -125,18 +125,17 @@ button.brand:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 .switch[aria-checked="true"]{background:var(--accent)}
 .switch[aria-checked="true"] i{inset-inline-start:1.5rem}
 .ribbon{width:fit-content;max-width:100%;margin:0 0 1rem;padding:.2rem .9rem;border-radius:1rem;background:var(--mashov);color:var(--mashov-ink);font-size:.8rem;font-weight:600}
-.ribbon-short,.menu-btn{display:none}
-.menu-btn{place-items:center;flex:none;width:2.75rem;height:2.75rem;border:1px solid var(--line-2);border-radius:12px;background:var(--surface);color:var(--accent);cursor:pointer}
-/* the side menu: its sections one under the other, signing out at the bottom */
-.menu-nav{display:flex;flex-direction:column;gap:.25rem;padding-bottom:1rem;border-bottom:1px solid var(--line)}
-.menu-nav button{display:flex;align-items:center;gap:.7rem;min-height:3rem;padding:.4rem .8rem;border:none;border-radius:12px;background:none;text-align:start;font-weight:700;color:var(--ink);cursor:pointer}
-.menu-nav button:hover{background:var(--surface-2)}
-.menu-nav button[aria-current="page"]{background:var(--accent-soft);color:var(--accent)}
-.menu-sec{display:flex;flex-direction:column;gap:.6rem;padding-bottom:1rem;border-bottom:1px solid var(--line)}
-.menu-sec .a11y-row{align-items:stretch}
-.menu-sec .seg button{flex:1;min-height:2.6rem}
-.menu-sec .btn{justify-content:flex-start}
-.btn.menu-out{margin-top:auto;color:var(--bad)}
+.ribbon-short{display:none}
+/* the account's panel, as in RoleCall: who is signed in, the password, and signing out under a line */
+#acct-panel{gap:.15rem;width:min(16rem,calc(100vw - 16px));min-width:0;padding:.5rem;align-items:stretch}
+.acct-who{display:flex;flex-direction:column;padding:.4rem .7rem .7rem;margin-bottom:.15rem;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.acct-who b{font-size:1.05rem;color:var(--accent)}
+.acct-btn{display:flex;align-items:center;gap:.65rem;min-height:2.75rem;padding:.3rem .7rem;border:none;border-radius:12px;background:none;color:var(--ink);font-weight:700;text-align:start;cursor:pointer}
+.acct-btn:hover{background:var(--surface-2)}
+.acct-btn .nav-ico{color:var(--muted)}
+.acct-btn.out,.acct-btn.out .nav-ico{color:var(--bad)}
+.acct-btn+.acct-btn.out{position:relative;margin-top:.55rem}
+.acct-btn+.acct-btn.out::before{content:"";position:absolute;inset:-.3rem 0 auto;border-top:1px solid var(--line)}
 main.page{padding-block:1.5rem 3rem}
 footer.foot{border-top:1px solid var(--line);color:var(--muted);font-size:.85rem}
 footer.foot .wrap{padding-block:1rem 2rem;display:flex;flex-wrap:wrap;gap:.5rem 1.5rem;justify-content:space-between}
@@ -216,6 +215,9 @@ input.input[type=date]::-webkit-date-and-time-value{text-align:start;min-height:
 /* Home */
 .resume{display:flex;flex-wrap:wrap;gap:.75rem 1.5rem;align-items:center;justify-content:space-between}
 .resume,.unit.home{background:color-mix(in srgb,var(--accent-soft) 45%,var(--surface));border-color:color-mix(in srgb,var(--accent) 30%,var(--line))}
+.quick-head{display:flex;align-items:center;justify-content:space-between;gap:.75rem;margin-bottom:.35rem}
+.btn.quick-edit{gap:.3rem;margin-inline-end:-.4rem;font-size:.92rem;text-decoration:none}
+.btn.quick-edit:hover{text-decoration:underline}
 .quick-btns{display:flex;flex-wrap:wrap;gap:.5rem}
 .quick-btns .btn{border-radius:999px;border-color:transparent;background:var(--accent-soft)}
 .quick-btns .btn:hover{border-color:var(--accent)}
@@ -225,7 +227,6 @@ input.input[type=date]::-webkit-date-and-time-value{text-align:start;min-height:
 .pick-row .avatar{width:2.2rem;height:2.2rem;font-size:.85rem}
 .pick-name{font-weight:800;flex:1}
 .pick-row .chev{color:var(--accent);font-weight:800}
-.quick-btns .quick-add{width:2.75rem;padding:0;font-size:1.5rem;line-height:1}
 .fav-mark{flex:none;display:inline-grid;place-items:center;width:2.2rem;height:2.2rem;border-radius:50%;border:2px solid var(--line);font-weight:800;color:var(--muted)}
 .pick-row.fav.on{border-color:var(--ok);background:var(--ok-soft)}
 .pick-row.fav.on .fav-mark{background:var(--ok);border-color:var(--ok);color:var(--surface)}
@@ -621,7 +622,6 @@ select.input{cursor:pointer}
   /* quick actions: small chips that share a row */
   .quick-btns{gap:.35rem}
   .quick-btns .btn{min-height:2.6rem;padding:.2rem .7rem;font-size:.88rem;gap:.3rem}
-  .quick-btns .quick-add{width:2.6rem;padding:0;font-size:1.3rem}
   .deadline .dl-date{display:none}
   .resume .btn{min-height:2.5rem}
   .resume{gap:.6rem 1rem}
@@ -883,15 +883,23 @@ select.input{cursor:pointer}
 @media (max-width:560px){.admin-tile{padding:.75rem .5rem}.admin-tile .v{font-size:1.8rem}.admin-tile b{font-size:.88rem}}
 .nowrap{white-space:nowrap}
 
-/* The phone's shell: ☰ and the bell on the right, the name on the left, the pages in the floating bar */
+/* The phone's shell (as in RoleCall): the account, the bell and accessibility in round buttons on the right,
+   the name on the left, the pages in the floating bar */
 @media (max-width:760px){
   :root{--dock-h:4.1rem;--dock-gap:max(.75rem,env(safe-area-inset-bottom,0px))}
   body{padding-bottom:calc(var(--dock-h) + 1.75rem)}
-  .mainnav,.tools>.pop:not(:first-of-type),.tools>.avatar{display:none}
-  .topbar .wrap{flex-wrap:nowrap}
+  .mainnav,.a11y-ring{display:none}
+  /* with large text the name drops under the buttons instead of covering them */
+  .topbar .wrap{gap:.4rem .75rem}
   .tools{margin-inline-start:0}
-  .tools .tool-btn{width:2.75rem;height:2.75rem}
-  .menu-btn{display:inline-grid;order:-1}
+  .tool-btn{width:44px;height:44px;border-radius:50%}
+  .tool-btn.avatar,.tool-btn.avatar:hover{width:44px;height:44px;background:var(--accent-soft);border-color:transparent;color:var(--accent);font-size:1rem;box-shadow:none}
+  .tool-btn.avatar[aria-expanded="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);box-shadow:none}
+  .tools>.pop:has(>.avatar){order:-1}
+  #a11y-panel,#acct-panel{position:fixed;top:calc(env(safe-area-inset-top,0px) + 4rem);inset-inline:8px auto;align-items:stretch;border-radius:14px}
+  #a11y-panel{width:min(18rem,calc(100vw - 16px))}
+  #a11y-panel .a11y-row{align-items:stretch}
+  #a11y-panel .seg button{flex:1 0 auto;padding-inline:.6rem;font-size:.95rem;white-space:nowrap}
   button.brand{order:2;margin-inline-start:auto;flex-direction:row-reverse;font-size:1.3rem}
   .brand img{width:2.1rem;height:2.1rem}
   /* what the page scrolls to by itself stops above the bar */
@@ -900,6 +908,10 @@ select.input{cursor:pointer}
   .dock button{display:grid;justify-items:center;align-content:center;gap:.05rem;min-width:0;padding:0 .1rem;border:none;border-radius:999px;background:none;color:var(--ink);font-size:min(.74rem,14px,3.15vw);font-weight:700;line-height:1.25;white-space:nowrap;cursor:pointer}
   .dock button[aria-current="page"]{color:var(--accent)}
   .dock .slide-pill{border-radius:999px;background:var(--accent-soft)}
+  /* "עוד": a small bar of the same glass above it; while it is open the tint is on "עוד" */
+  .dock-more{bottom:calc(var(--dock-gap) + var(--dock-h) + .5rem);inset-inline:auto .75rem;grid-auto-columns:minmax(5.4rem,auto);max-width:calc(100vw - 1.5rem)}
+  .dock-more button[aria-current="page"],.dock button[aria-expanded="true"]{background:var(--accent-soft);color:var(--accent)}
+  .dock:has([aria-expanded="true"]) .slide-pill{opacity:0!important}
   /* while typing the keyboard needs the room */
   body:has(.input:focus):not(:has(select.input:focus)) .dock{display:none}
   #toast{bottom:calc(var(--dock-h) + var(--dock-gap) + .75rem)}
@@ -915,6 +927,8 @@ select.input{cursor:pointer}
   .grabber{display:block;flex:none;width:2.4rem;height:.3rem;margin-inline:auto;border-radius:99px;background:var(--line-2)}
 }
 @media (max-width:760px) and (prefers-reduced-motion:no-preference){
+  .dock-more{animation:more-up .18s ease-out;transform-origin:15% 100%}
+  @keyframes more-up{from{opacity:0;transform:translateY(.6rem) scale(.94)}}
   .drawer.up[open]{animation:drawer-up .22s ease-out}
   @keyframes drawer-up{from{transform:translateY(100%)}to{transform:none}}
 }
