@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { STUDENTS } from '../config/demoSchool';
-import { byName, fmtDate, yearAfter } from '../lib/util';
+import { byName, fmtDate, nameHas, yearAfter } from '../lib/util';
 import { useStore } from '../store';
 import { Slide } from './Slide';
 import { ConfirmDialog, SearchBox } from './common';
@@ -18,7 +18,7 @@ export function SemelView() {
   const classes = s.listClasses();
   const cls = s.ui.cls && classes.includes(s.ui.cls) ? s.ui.cls : classes[0];
   const all = STUDENTS.filter((x) => x.cls === cls).sort(byName);
-  const shown = s.ui.q ? all.filter((x) => `${x.first} ${x.last}`.includes(s.ui.q)) : all;
+  const shown = s.ui.q ? all.filter((x) => nameHas(x, s.ui.q)) : all;
   const nOn = all.filter((x) => s.inSemel(x.i)).length;
   const openFile = (sid: number) => (s.fills ? s.openStudent(sid) : s.go('print', { sid }));
   const [ask, setAsk] = useState<{ sid: number; add: boolean } | null>(null);

@@ -1,6 +1,6 @@
 import { DOMAINS, SECTIONS, isDomain } from '../config/tik';
 import { HOME_SUB, STUDENTS } from '../config/demoSchool';
-import { byName, pctOf } from '../lib/util';
+import { byName, nameHas, pctOf } from '../lib/util';
 import { store, useStore } from '../store';
 import type { SectionKey, Student, Unit } from '../types';
 import { Bar, DeadlineCard, SearchBox, StudentRow } from './common';
@@ -80,7 +80,7 @@ export function HomeView() {
   const rest = units.filter((u) => u !== home);
   // the other classes usually share one role and one set of sections: say it once above them, not on every card
   const restSame = rest.length > 0 && rest.every((u) => u.as === rest[0].as && secList(s.unitSecs(u)) === secList(s.unitSecs(rest[0])));
-  const hits = s.ui.q ? myIds.map((i) => STUDENTS[i]).filter((st) => `${st.first} ${st.last}`.includes(s.ui.q)).sort(byClass) : [];
+  const hits = s.ui.q ? myIds.map((i) => STUDENTS[i]).filter((st) => nameHas(st, s.ui.q)).sort(byClass) : [];
 
   return (
     <div className="stack" style={{ gap: '1.5rem' }}>
@@ -144,7 +144,7 @@ function GradesView({ grades }: { grades: string[] }) {
   const home = units.find((u) => u.sub === HOME_SUB);
   const myIds = [...new Set(units.flatMap((u) => u.ids))];
   const all = unitStats(myIds);
-  const hits = s.ui.q ? myIds.map((i) => STUDENTS[i]).filter((st) => `${st.first} ${st.last}`.includes(s.ui.q)).sort(byClass) : [];
+  const hits = s.ui.q ? myIds.map((i) => STUDENTS[i]).filter((st) => nameHas(st, s.ui.q)).sort(byClass) : [];
   return (
     <div className="stack" style={{ gap: '1.5rem' }}>
       <div className="stack" style={{ gap: '.4rem' }}>
@@ -244,7 +244,7 @@ export function UnitView() {
   if (cls) list = list.filter((x) => x.cls === cls);
   if (s.ui.filter === 'todo') list = list.filter((x) => s.progress(x.i).status !== 'done');
   if (s.ui.filter === 'done') list = list.filter((x) => s.progress(x.i).status === 'done');
-  if (s.ui.q) list = list.filter((x) => `${x.first} ${x.last}`.includes(s.ui.q));
+  if (s.ui.q) list = list.filter((x) => nameHas(x, s.ui.q));
 
   const tabs: [typeof s.ui.filter, string][] = [['all', 'כל התלמידים'], ['todo', 'טרם הושלמו'], ['done', 'הושלמו']];
   // a homeroom teacher adds students of her class; the coordinators add in every class

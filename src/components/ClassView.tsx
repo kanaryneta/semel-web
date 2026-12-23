@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { STUDENTS } from '../config/demoSchool';
 import { periodOf } from '../config/tik';
-import { byName } from '../lib/util';
+import { byName, nameHas } from '../lib/util';
 import { useStore } from '../store';
 import { Slide } from './Slide';
 import type { FormValues, Student } from '../types';
@@ -54,7 +54,7 @@ export function ClassView() {
   // the personal-basket teacher sees only her students
   const all = STUDENTS.filter((x) => x.cls === cls && s.seesInClassView(x.i)).sort(byName);
   const limited = STUDENTS.some((x) => x.cls === cls && !s.seesInClassView(x.i));
-  const shown = all.filter((x) => (!s.ui.q || `${x.first} ${x.last}`.includes(s.ui.q)) && (!onlyFile || s.inSemel(x.i)));
+  const shown = all.filter((x) => (!s.ui.q || nameHas(x, s.ui.q)) && (!onlyFile || s.inSemel(x.i)));
   const withFile = all.filter((x) => s.inSemel(x.i));
   const mine = new Set(s.units().flatMap((u) => u.ids));
   const openFile = (sid: number) => (s.fills ? s.openStudent(sid) : s.go('print', { sid }));

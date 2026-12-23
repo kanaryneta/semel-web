@@ -82,7 +82,7 @@ export function SearchBox({ placeholder }: { placeholder: string }) {
     <div className="field search" style={{ flex: '0 1 20rem' }}>
       <Icon name="search" />
       <input className="input" id="q" placeholder={placeholder} aria-label={placeholder} value={s.ui.q}
-        onChange={(e) => s.setUi({ q: e.target.value.trim() })} />
+        onChange={(e) => s.setUi({ q: e.target.value.trimStart() })} />
     </div>
   );
 }

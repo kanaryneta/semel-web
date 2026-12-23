@@ -284,7 +284,7 @@ export function Shell() {
           {s.saveOk === false
             ? <span className="err">⚠ השינויים האחרונים לא נשמרו: {SERVER ? 'אין חיבור לשרת. ננסה שוב בעוד רגע' : 'הדפדפן חוסם שמירה'}</span>
             : <span>{s.lastSave ? `נשמר אוטומטית ✓ ${timeHM(s.lastSave)}` : 'כל שינוי נשמר אוטומטית'}</span>}
-          <span>ניתוק אוטומטי אחרי 15 דקות בלי פעילות · כל צפייה בתיק נרשמת ביומן הגישה</span>
+          <span>ניתוק אוטומטי אחרי 15 דקות בלי פעילות{SERVER && ' · כל פתיחה של תיק נרשמת ביומן הגישה'}</span>
           {s.canReset && (
             <button className={`btn link ${s.ui.resetArm ? 'danger' : ''}`} onClick={() => s.reset()}>
               {s.ui.resetArm ? (SERVER ? 'לחצו שוב כדי לאפס את נתוני ההדגמה אצל כולם' : 'לחצו שוב כדי לאפס את נתוני ההדגמה') : 'איפוס נתוני ההדגמה'}

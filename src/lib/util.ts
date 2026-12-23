@@ -75,3 +75,7 @@ export const pctOf = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 
 /** Alphabetical, the way the name is shown: first name, then last name. */
 export const byName = (a: Student, b: Student) =>
   `${a.first} ${a.last}`.localeCompare(`${b.first} ${b.last}`, 'he');
+
+/** The search box: every word typed is somewhere in the name, in any order ("כהן נועה" finds נועה כהן). */
+export const nameHas = (st: { first: string; last: string }, q: string) =>
+  q.trim().split(/\s+/).every((w) => `${st.first} ${st.last}`.includes(w));

@@ -6,6 +6,7 @@
 // (the namespace, not the named hook: the server imports this module for its rules, and has no such hook)
 import * as React from 'react';
 import type { ByEntry, DomainKey, FormSectionKey, FormValues, ListSectionKey, RemovedEntry, ResetAsk, Role, RoleKey, SectionKey, SemelEntry, StudentRecord, Unit, User, View } from './types';
+import { Trail, type Spot } from './lib/trail';
 import { BASE_TAGS, DOMAINS, DOMAIN_ORDER, PERIOD, SECTIONS, appliesTo, periodOf } from './config/tik';
 import { LISTS } from './config/forms';
 import {
@@ -133,6 +134,10 @@ interface Ui {
   toast: string | null;
 }
 
+/** A conversation typed on page 5 and not added yet. */
+interface ConvoDraft { date: string; text: string }
+const DRAFTS = 'semel-drafts';
+
 const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
 /** "3 תיקים" */
 const tikim = (n: number) => (n === 1 ? 'תיק אחד' : `${n} תיקים`);
@@ -247,7 +252,10 @@ export class Store {
   /** Loads everything from the server; `start`: and opens the person's first page. Returns an error to show, or null. */
   private async enter(start: boolean): Promise<string | null> {
     const r = await api<Snapshot>('/api/data');
-    if (!r.ok) return r.status === 401 ? null : r.error;
+    if (!r.ok) {
+      if (r.status === 401) this.forgetTab();
+      return r.status === 401 ? null : r.error;
+    }
     this.data = Sync.toData(r.data, () => freshData() as never, emptyRec) as unknown as Persisted;
     this.applySchool();
     this.demoServer = !!r.data.demo;
@@ -294,6 +302,7 @@ export class Store {
   /** Back to the sign-in page, forgetting the data in this browser. */
   private endLocal(msg?: string) {
     this.sync.clear();
+    this.forgetTab();
     this.data = blankData();
     this.pushHere = false;
     this.ui = { ...this.ui, user: null, view: 'home', unit: null, editTags: false, resetArm: false };
@@ -318,6 +327,88 @@ export class Store {
   /** whether the last change really reached storage (null: nothing changed yet) */
   saveOk: boolean | null = null;
   lastActive = Date.now();
+
+  /* ---- back and forward, and the same screen after a refresh ---- */
+  /** (the server uses this class too, to check permissions: no history there) */
+  private trail = typeof window === 'undefined' ? null : new Trail((spot, y) => {
+    if (!this.ui.user) return;
+    this.setUi({ ...(spot && this.canOpen(spot) ? spot : this.firstSpot()), entry: null, focus: null, q: '', editTags: false, resetArm: false });
+    // once the screen is drawn: back to where the page was
+    requestAnimationFrame(() => window.scrollTo({ top: y }));
+  });
+  private pushing = false;
+  private spot(): Spot {
+    const { view, unit, sid, sec, cls, grade, filter, bulk } = this.ui;
+    return { view, unit, sid, sec, cls, grade, filter, bulk };
+  }
+  /** Each person's first page: the inclusion coordinator starts on all the files; the counsellor and the grade coordinator on their grade's snapshot. */
+  private firstSpot(): Partial<Ui> {
+    return { view: ROLES[this.me.role].dashboard && !hasRole(this.me, 'hachala') ? 'dashboard' : 'home', unit: null, grade: null, cls: null, filter: 'all' };
+  }
+  /** A place from the history may be gone since: a student taken off the list, a class handed to someone else, another person signed in. */
+  private canOpen(p: Spot): boolean {
+    const us = this.units();
+    const mine = us.some((u) => u.ids.includes(p.sid));
+    switch (p.view) {
+      case 'home': return this.fills || !this.role.dashboard;
+      case 'unit': return us.some((u) => u.key === p.unit);
+      case 'bulk': return us.some((u) => u.key === p.unit && u.ids.length > 0);
+      case 'student': return this.fills && mine;
+      case 'print': return !!STUDENTS[p.sid] && this.inSemel(p.sid) && (mine || (this.viewClasses().includes(STUDENTS[p.sid].cls) && this.seesInClassView(p.sid)));
+      case 'meeting': return this.followsStaff && us.some((u) => u.key === p.unit && !!u.cls);
+      case 'dashboard': return !!this.role.dashboard;
+      case 'staff': return this.managesStaff;
+      case 'semel': return this.listClasses().length > 0;
+      case 'archive': return this.seesArchive;
+      case 'classview': return this.viewClasses().length > 0;
+      default: return false;
+    }
+  }
+
+  /* ---- the access log ---- */
+  /** the student whose file is on the screen */
+  private viewing: number | null = null;
+  private logViewing() {
+    const { user, view, sid } = this.ui;
+    const now = user && (view === 'student' || view === 'print') ? sid : null;
+    if (now === this.viewing) return;
+    this.viewing = now;
+    if (now !== null) this.logView(`student:${now}`);
+  }
+  /** Writes in the server's access log that a file was opened; without a connection, tries again for a few minutes. */
+  logView(target: string, tries = 5) {
+    if (!SERVER || typeof window === 'undefined') return;
+    void api('/api/views', { body: { target }, keepalive: true }).then((r) => {
+      if (!r.ok && (r.status === 0 || r.status >= 500) && tries > 1) setTimeout(() => { if (this.ui.user) this.logView(target, tries - 1); }, 30_000);
+    });
+  }
+
+  /* ---- a conversation being written, not in the file yet ---- */
+  /** kept in this tab until it is added, so another page or a refresh doesn't lose it; forgotten on signing out */
+  private drafts: Record<string, ConvoDraft> | null = null;
+  private allDrafts() {
+    if (!this.drafts) {
+      this.drafts = {};
+      try { this.drafts = JSON.parse(sessionStorage.getItem(DRAFTS) ?? '{}') as Record<string, ConvoDraft>; } catch { /* blocked */ }
+    }
+    return this.drafts;
+  }
+  private draftKey(sid: number, kind: 'student' | 'parents') { return `${this.me.tz}-${sid}-${kind}`; }
+  convoDraft(sid: number, kind: 'student' | 'parents'): ConvoDraft | undefined { return this.allDrafts()[this.draftKey(sid, kind)]; }
+  hasConvoDraft(sid: number) { return (['student', 'parents'] as const).some((k) => this.convoDraft(sid, k)?.text.trim()); }
+  setConvoDraft(sid: number, kind: 'student' | 'parents', draft: ConvoDraft | null) {
+    const all = this.allDrafts();
+    if (draft) all[this.draftKey(sid, kind)] = draft; else delete all[this.draftKey(sid, kind)];
+    try { sessionStorage.setItem(DRAFTS, JSON.stringify(all)); } catch { /* blocked: kept until the page closes */ }
+    this.emit();
+  }
+  /** Signed out: nothing of this person's stays in the tab. */
+  private forgetTab() {
+    this.trail?.end();
+    this.viewing = null;
+    this.drafts = {};
+    try { sessionStorage.removeItem(DRAFTS); } catch { /* blocked */ }
+  }
   private version = 0;
   private listeners = new Set<() => void>();
   private toastTimer: ReturnType<typeof setTimeout> | undefined;
@@ -326,7 +417,13 @@ export class Store {
   getVersion = () => this.version;
   private emit() { this.version++; this.listeners.forEach((l) => l()); }
 
-  setUi(p: Partial<Ui>) { this.ui = { ...this.ui, ...p }; this.remember(); this.emit(); }
+  setUi(p: Partial<Ui>) {
+    this.ui = { ...this.ui, ...p };
+    if (this.ui.user) this.trail?.at(this.spot(), this.pushing);
+    this.logViewing();
+    this.remember();
+    this.emit();
+  }
   /** Keep the teacher's current place (saved with the data, so it survives closing the browser). */
   private remember() {
     const u = this.ui;
@@ -727,7 +824,9 @@ export class Store {
     this.toastTimer = setTimeout(() => this.setUi({ toast: null }), 4200);
   }
   go(view: View, extra: Partial<Ui> = {}) {
+    this.pushing = true;
     this.setUi({ view, resetArm: false, ...extra });
+    this.pushing = false;
     window.scrollTo({ top: 0 });
   }
 
@@ -736,8 +835,11 @@ export class Store {
     const u = this.userByTz(tz);
     if (!u) return;
     this.ui = { ...this.ui, user: tz, auth: { step: 'id', id: '', err: '' }, unit: null, q: '', filter: 'all', cls: null, grade: null };
-    // the inclusion coordinator starts on all the files; the counsellor and the grade coordinator on their grade's snapshot
-    this.go(ROLES[u.role].dashboard && !hasRole(u, 'hachala') ? 'dashboard' : 'home');
+    this.ui = { ...this.ui, ...this.firstSpot(), resetArm: false };
+    // the page was refreshed: back to the screen it was on
+    const was = this.trail?.start(this.spot(), SERVER && this.booting);
+    this.setUi(was && this.canOpen(was) ? was : {});
+    window.scrollTo({ top: 0 });
   }
   logout(msg?: string) {
     if (SERVER) {
@@ -748,6 +850,7 @@ export class Store {
       void this.sync.flush(true).then(() => api('/api/auth/logout', { body: {}, keepalive: true })).finally(() => this.endLocal(msg));
       return;
     }
+    this.forgetTab();
     this.setUi({ user: null, view: 'home', unit: null, editTags: false });
     window.scrollTo({ top: 0 });
     if (msg) this.toast(msg);
@@ -938,7 +1041,15 @@ export class Store {
     });
     return true;
   }
-  delConvo(sid: number, kind: 'student' | 'parents', ci: number) { this.update(() => { this.rec(sid).convos[kind].splice(ci, 1); }); }
+  /** Found again by its text: the list may have changed (someone else's update) while the question was open. */
+  delConvo(sid: number, kind: 'student' | 'parents', c: ConvoDraft) {
+    this.update(() => {
+      const list = this.rec(sid).convos[kind];
+      const at = list.findIndex((x) => x.date === c.date && x.text === c.text);
+      if (at >= 0) list.splice(at, 1);
+    });
+    this.toast('השיחה נמחקה.');
+  }
 
   /* ---- page 9: opening page ---- */
   setOpening(sid: number, d: DomainKey, v: boolean) {
@@ -951,11 +1062,17 @@ export class Store {
 
   /* ---- page 20: strengths ---- */
   setStrength(sid: number, k: 's' | 'w', v: string) { this.update(() => { this.rec(sid).strengths[k] = v; }); }
+  /** A new draft would replace text that is there now and is different from it. */
+  redraftReplaces(sid: number) {
+    const now = this.rec(sid).strengths, next = draftStrengths(this.rec(sid));
+    return !!(now.s.trim() || now.w.trim()) && (next.s !== now.s || next.w !== now.w);
+  }
   redraft(sid: number) {
     const r = this.rec(sid);
     const next = draftStrengths(r);
     const same = next.s === r.strengths.s && next.w === r.strengths.w;
-    this.update(() => { r.strengths = next; });
+    // nothing to replace: an approved page stays approved
+    if (!same) this.update(() => { r.strengths = next; });
     this.toast(same ? 'הטיוטה כבר מעודכנת: היא תואמת לדירוגים הנוכחיים של כל המורים.' : 'הטיוטה הוכנה מחדש מהדירוגים הנוכחיים.');
   }
   /** Take a domain out of the draft, or put it back, without touching the teacher's other edits. */

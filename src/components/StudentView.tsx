@@ -221,7 +221,7 @@ export function StudentView() {
         <section className="card stack sec-card" style={{ gap: '1.25rem' }} aria-label={SECTIONS[sec].title}>
           <SectionBody key={`${sid}-${sec}`} sid={sid} sec={sec} />
           <div className="sec-foot">
-            <SaveStatus />
+            {sec === 'hobbies' && s.hasConvoDraft(sid) ? <span className="saved fail">יש שיחה שעוד לא נוספה לתיק</span> : <SaveStatus />}
             <div className="row">
               {next && <button className="btn primary" onClick={() => go(next)}>לפרק הבא: {SECTIONS[next].title} ←</button>}
               <button className={`btn ${next ? 'quiet' : 'primary'}`} onClick={() => s.openStudent(nextSid)}>לתלמיד/ה הבא/ה: {STUDENTS[nextSid].first} ←</button>

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { DECISIONS, GRADES, YEARS, type ArchivedFile, type Grade } from '../config/archive';
 import { DOMAINS, DOMAIN_ORDER } from '../config/tik';
+import { SERVER } from '../lib/remote';
 import { fmtDate } from '../lib/util';
 import { useStore } from '../store';
 import { Slide } from './Slide';
@@ -120,7 +121,7 @@ export function ArchiveView() {
           {whole
             ? <>בארכיון <span className="num">{all.length}</span> תיקים של {opts.grad.length} מחזורים.</>
             : <>כאן מופיעים <span className="num">{all.length}</span> התיקים של תלמידים שהיית המחנך/ת שלהם.</>}
-          {' '}כל חיפוש וכל צפייה בתיק נרשמים ביומן הגישה.
+          {SERVER && ' כל פתיחה של תיק נרשמת ביומן הגישה.'}
         </p>
       </div>
 
@@ -185,7 +186,7 @@ export function ArchiveView() {
           <p className="muted">נסו לחפש רק לפי חלק מהשם, או להסיר חלק מהסינונים.</p>
         ) : (
           <div className="entries">
-            {found.slice(0, n).map((a) => <ArchiveEntry key={a.key} a={a} open={open === a.key} onToggle={() => setOpen(open === a.key ? null : a.key)} />)}
+            {found.slice(0, n).map((a) => <ArchiveEntry key={a.key} a={a} open={open === a.key} onToggle={() => { if (open !== a.key) s.logView(`archive:${a.key}`); setOpen(open === a.key ? null : a.key); }} />)}
           </div>
         )}
         {found.length > n && (
@@ -256,7 +257,7 @@ function ArchiveEntry({ a, open, onToggle }: { a: ArchivedFile; open: boolean; o
           </div>
           <div className="spread">
             <span className="small muted">התיק נסגר והועבר לארכיון ב-<span className="num">{fmtDate(a.closed)}</span> · לקריאה בלבד</span>
-            <button className="btn sm" onClick={() => s.toast('בגרסה האמיתית נפתח כאן התיק המלא כפי שנסגר בסוף ט׳ (PDF), והצפייה נרשמת ביומן הגישה.')}>פתיחת התיק המלא</button>
+            <button className="btn sm" onClick={() => s.toast('בגרסה האמיתית נפתח כאן התיק המלא כפי שנסגר בסוף ט׳ (PDF).')}>פתיחת התיק המלא</button>
           </div>
         </div>
       )}

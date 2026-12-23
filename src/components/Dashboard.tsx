@@ -3,6 +3,7 @@ import { PERIOD, SECTIONS } from '../config/tik';
 import { ALL_CLASSES, STUDENTS, idsOf } from '../config/demoSchool';
 import { lowCount, studentProgress } from '../lib/logic';
 import { byName, fmtDate, pctOf } from '../lib/util';
+import { SERVER } from '../lib/remote';
 import { useStore } from '../store';
 import { Bar, DeadlineDialog } from './common';
 import { PhoneDialog } from './PhoneDialog';
@@ -44,8 +45,8 @@ export function Dashboard() {
         <p className="muted">
           <span className="num">{s.listed(pupils.map((x) => x.i)).length}</span> תיקי סמ״ל מתוך {pupils.length} תלמידים {scope.length === 1 ? 'בכיתה אחת' : `ב-${scope.length} כיתות`}.{' '}
           {coord
-            ? 'כאן רואים מי ממלא את התיקים ומה עוד חסר. את תוכן התיקים אפשר לקרוא, אבל לא לשנות. כל צפייה נרשמת ביומן הגישה.'
-            : 'המסך הזה גלוי רק לרכזת ההכלה, ליועצת ולרכזת השכבה, וכל צפייה נרשמת ביומן הגישה.'}
+            ? 'כאן רואים מי ממלא את התיקים ומה עוד חסר. את תוכן התיקים אפשר לקרוא, אבל לא לשנות.'
+            : 'המסך הזה גלוי רק לרכזת ההכלה, ליועצת ולרכזת השכבה.'}{SERVER && ' כל פתיחה של תיק נרשמת ביומן הגישה.'}
         </p>
       </div>
       {wide ? <AdminPanel classes={classes} pupils={pupils.length} scope={scope} /> : (

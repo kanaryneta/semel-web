@@ -1,10 +1,11 @@
+import { useState } from 'react';
 import type { DomainKey } from '../../types';
 import { DOMAINS } from '../../config/tik';
 import { analyze } from '../../lib/logic';
 import { filled } from '../../lib/util';
 import { useStore } from '../../store';
 import { SecHead } from './SecHead';
-import { Saves } from '../common';
+import { ConfirmDialog, Saves } from '../common';
 
 /** Page 20: a draft built from every teacher's ratings, which the homeroom teacher edits and approves. */
 export function StrengthsSection({ sid }: { sid: number }) {
@@ -13,6 +14,7 @@ export function StrengthsSection({ sid }: { sid: number }) {
   const a = analyze(r);
   const st = r.strengths;
   const ex = st.exclude ?? [];
+  const [ask, setAsk] = useState(false);
 
   const chip = (d: DomainKey, kind: 's' | 'w') => {
     const on = !ex.includes(d);
@@ -30,7 +32,7 @@ export function StrengthsSection({ sid }: { sid: number }) {
       <div className="note info">
         <b>המערכת הכינה טיוטה מתוך הדירוגים של כל המורים.</b>
         <p>עוברים עליה, מתקנים מה שצריך ומאשרים. היגד שדורג 1 או 2 מופיע בתחומים לחיזוק.</p>
-        <div><button className="btn sm" onClick={() => s.redraft(sid)}>{filled(st.s) || filled(st.w) ? 'הכנת טיוטה מחדש' : 'הכנת טיוטה אוטומטית'}</button></div>
+        <div><button className="btn sm" onClick={() => (s.redraftReplaces(sid) ? setAsk(true) : s.redraft(sid))}>{filled(st.s) || filled(st.w) ? 'הכנת טיוטה מחדש' : 'הכנת טיוטה אוטומטית'}</button></div>
       </div>
 
       {(a.strong.length > 0 || a.weak.length > 0) && (
@@ -60,6 +62,11 @@ export function StrengthsSection({ sid }: { sid: number }) {
       {st.ok
         ? <div className="note ok"><b>העמוד אושר.</b><p>אפשר עדיין לערוך. כל שינוי יישמר.</p></div>
         : <div><button className="btn primary" onClick={() => s.approveStrengths(sid)}>אישור העמוד</button></div>}
+      {ask && (
+        <ConfirmDialog title="להכין טיוטה מחדש?" yes="כן, להחליף את הטקסט" danger onYes={() => s.redraft(sid)} onClose={() => setAsk(false)}>
+          <p>הטקסט שכתוב עכשיו בחוזקות ובתחומים לחיזוק יוחלף בטיוטה חדשה מהדירוגים. מה שנכתב או תוקן ידנית יימחק{st.ok ? ', והעמוד יצטרך אישור מחדש' : ''}.</p>
+        </ConfirmDialog>
+      )}
     </>
   );
 }
