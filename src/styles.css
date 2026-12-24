@@ -130,9 +130,15 @@ button.brand:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 .ribbon{width:fit-content;max-width:100%;margin:0 0 1rem;padding:.2rem .9rem;border-radius:1rem;background:var(--mashov);color:var(--mashov-ink);font-size:.8rem;font-weight:600}
 .ribbon-short{display:none}
 /* the account's panel, as in RoleCall: who is signed in, the password, and signing out under a line */
-#acct-panel{gap:.15rem;width:min(16rem,calc(100vw - 16px));min-width:0;padding:.5rem;align-items:stretch}
+#acct-panel{gap:.15rem;width:min(18.5rem,calc(100vw - 16px));min-width:0;padding:.5rem;align-items:stretch}
 .acct-who{display:flex;flex-direction:column;padding:.4rem .7rem .7rem;margin-bottom:.15rem;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
 .acct-who b{font-size:1.05rem;color:var(--accent)}
+.acct-a11y{display:flex;flex-direction:column;gap:.7rem;padding-bottom:.5rem}
+.acct-a11y .acct-btn{border-bottom:1px solid var(--line);border-radius:12px 12px 0 0}
+.acct-back{width:.6rem;height:.6rem;margin-inline:.35rem .1rem;border-top:2px solid var(--accent);border-right:2px solid var(--accent);rotate:45deg}
+.acct-a11y .a11y-row{padding-inline:.7rem}
+.acct-a11y .a11y-row{align-items:stretch}
+.acct-a11y .seg button{flex:1 0 auto;padding-inline:.5rem;white-space:nowrap}
 .acct-btn{display:flex;align-items:center;gap:.65rem;min-height:2.75rem;padding:.3rem .7rem;border:none;border-radius:12px;background:none;color:var(--ink);font-weight:700;text-align:start;cursor:pointer}
 .acct-btn:hover{background:var(--surface-2)}
 .acct-btn .nav-ico{color:var(--muted)}
@@ -1017,7 +1023,7 @@ dialog.finder>div{display:flex;flex-direction:column;gap:.9rem;padding:1rem}
 @media (max-width:760px){
   :root{--dock-h:4.1rem;--dock-gap:max(.75rem,env(safe-area-inset-bottom,0px))}
   body{padding-bottom:calc(var(--dock-h) + 1.75rem)}
-  .mainnav,.a11y-ring{display:none}
+  .mainnav{display:none}
   /* with large text the name drops under the buttons instead of covering them */
   .topbar .wrap{gap:.4rem}
   .tools{margin-inline-start:0;gap:.3rem}
@@ -1025,10 +1031,7 @@ dialog.finder>div{display:flex;flex-direction:column;gap:.9rem;padding:1rem}
   .tool-btn.avatar,.tool-btn.avatar:hover{width:44px;height:44px;background:var(--accent-soft);border-color:transparent;color:var(--accent);font-size:1rem;box-shadow:none}
   .tool-btn.avatar[aria-expanded="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);box-shadow:none}
   .tools>.pop:has(>.avatar){order:-1}
-  #a11y-panel,#acct-panel{position:fixed;top:calc(env(safe-area-inset-top,0px) + 4rem);inset-inline:8px auto;align-items:stretch;border-radius:14px}
-  #a11y-panel{width:min(18rem,calc(100vw - 16px))}
-  #a11y-panel .a11y-row{align-items:stretch}
-  #a11y-panel .seg button{flex:1 0 auto;padding-inline:.6rem;font-size:.95rem;white-space:nowrap}
+  #acct-panel{position:fixed;top:calc(env(safe-area-inset-top,0px) + 4rem);inset-inline:8px auto;align-items:stretch;border-radius:14px}
   button.brand{order:2;margin-inline-start:auto;flex-direction:row-reverse;gap:.35rem;font-size:min(1.12rem,4.9vw);white-space:nowrap}
   .brand img{width:1.8rem;height:1.8rem}
   /* what the page scrolls to by itself stops above the bar */

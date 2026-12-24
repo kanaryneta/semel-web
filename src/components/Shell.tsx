@@ -25,9 +25,8 @@ const THEME_OPTS: ['auto' | 'light' | 'dark', string][] = [['auto', 'לפי המ
 /** The universal accessibility figure. */
 function A11yIcon() {
   return (
-    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor">
+    <svg className="nav-ico" viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="none" stroke="currentColor">
       <circle cx="12" cy="12" r="11" strokeWidth="1.5" />
-      <circle className="a11y-ring" cx="12" cy="12" r="8.6" strokeWidth="1.5" />
       <circle cx="12" cy="7.3" r="1.6" fill="currentColor" stroke="none" />
       <path d="M7 10h10M12 10v4.2M12 14.2l-2.2 4.3M12 14.2l2.2 4.3" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
@@ -172,6 +171,39 @@ function Bell() {
   );
 }
 
+/** Inside the round user button: who is signed in, and what she can do; accessibility opens as a box of its own in the same place. */
+function Account({ onPassword }: { onPassword: () => void }) {
+  const s = useStore();
+  const [a11y, setA11y] = useState(false);
+  const row = useRef<HTMLButtonElement>(null);
+  const back = useRef<HTMLButtonElement>(null);
+  // the keyboard's place follows: into the box, and back to the row that opened it
+  const was = useRef(a11y);
+  useEffect(() => {
+    if (was.current !== a11y) (a11y ? back : row).current?.focus();
+    was.current = a11y;
+  }, [a11y]);
+  if (a11y) return (
+    <div className="acct-a11y" role="group" aria-label="נגישות">
+      <button ref={back} className="acct-btn" aria-label="נגישות: חזרה לחשבון שלי" onClick={() => setA11y(false)}><span className="acct-back" aria-hidden="true" />נגישות</button>
+      <A11yControls />
+    </div>
+  );
+  const R = s.role;
+  return (
+    <>
+      <div className="acct-who">
+        <b>{R.name}</b>
+        <span className="small muted">{R.title}</span>
+        <span className="small muted">{s.myGrades().length > 0 ? gradesLabel(s.myGrades()) : 'חטיבת הביניים'} · {s.yearLabel}</span>
+      </div>
+      <button ref={row} className="acct-btn" onClick={() => setA11y(true)}><A11yIcon />נגישות</button>
+      {SERVER && <button className="acct-btn" onClick={onPassword}><Icon name="lock" />שינוי סיסמה</button>}
+      <button className="acct-btn out" onClick={() => void s.signOut()}><Icon name="signOut" />התנתקות</button>
+    </>
+  );
+}
+
 /** On a phone: the names under the icons of the floating bar. */
 const SHORT = { dashboard: 'תמונת מצב', classview: 'מבט כיתתי', staff: 'שיבוץ', semel: 'תיקי סמ״ל', archive: 'ארכיון' };
 /** The floating bar has room for five; with more pages the fifth place is "עוד", which opens a small bar above it. */
@@ -238,19 +270,8 @@ export function Shell() {
           <div className="tools">
             <FindStudent />
             <Bell />
-            <Pop id="a11y-panel" label="נגישות" face={<A11yIcon />}>{() => <><b>נגישות</b><A11yControls /></>}</Pop>
-            <Pop id="acct-panel" className="avatar" label={`${R.name} · ${R.title}: החשבון שלי`} face={<span aria-hidden="true">{initials(R.name)}</span>}>
-              {(close) => (
-                <>
-                  <div className="acct-who">
-                    <b>{R.name}</b>
-                    <span className="small muted">{R.title}</span>
-                    <span className="small muted">{s.myGrades().length > 0 ? gradesLabel(s.myGrades()) : 'חטיבת הביניים'} · {s.yearLabel}</span>
-                  </div>
-                  {SERVER && <button className="acct-btn" onClick={() => { close(); setPw(true); }}><Icon name="lock" />שינוי סיסמה</button>}
-                  <button className="acct-btn out" onClick={() => void s.signOut()}><Icon name="signOut" />התנתקות</button>
-                </>
-              )}
+            <Pop id="acct-panel" className="avatar" label={`${R.name} · ${R.title}: החשבון שלי ונגישות`} face={<span aria-hidden="true">{initials(R.name)}</span>}>
+              {(close) => <Account onPassword={() => { close(); setPw(true); }} />}
             </Pop>
           </div>
           <Slide as="nav" className="mainnav" aria-label="ניווט ראשי">
