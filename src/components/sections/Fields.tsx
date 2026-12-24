@@ -6,6 +6,7 @@ import { filled, fmtDate, stem } from '../../lib/util';
 import { delFile } from '../../lib/files';
 import { useStore } from '../../store';
 import { Saves } from '../common';
+import { VoiceText } from '../VoiceText';
 import { AddFile, FileChip } from '../FilePick';
 
 export interface FieldsProps {
@@ -207,7 +208,7 @@ function Field({ f, vals, set, setMany, st, r, sid, idp }: FieldsProps & { f: Fi
             </div>
           )}
           {picks && <Picks id={id} opts={picks} v={v} set={(t) => set(f.k!, t)} />}
-          <Saves value={v}><textarea className="input" id={`${id}-i`} rows={picks ? 4 : 3} placeholder={f.ph} value={v} onChange={(e) => set(f.k!, e.target.value)} /></Saves>
+          <Saves value={v}><VoiceText id={`${id}-i`} rows={picks ? 4 : 3} placeholder={f.ph} value={v} onChange={(t) => set(f.k!, t)} /></Saves>
         </div>
       );
 

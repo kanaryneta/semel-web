@@ -1,8 +1,9 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { BASE_TAGS } from '../../config/tik';
 import { fmtDate, todayISO } from '../../lib/util';
 import { useStore } from '../../store';
 import { ConfirmDialog, Icon, Saves } from '../common';
+import { VoiceText } from '../VoiceText';
 import { SecHead } from './SecHead';
 
 function Conversations({ sid, kind, title }: { sid: number; kind: 'student' | 'parents'; title: string }) {
@@ -23,17 +24,6 @@ function Conversations({ sid, kind, title }: { sid: number; kind: 'student' | 'p
   const field = useRef<HTMLTextAreaElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
   useEffect(() => { if (press.current) (open ? field : opener).current?.focus(); press.current = false; }, [open]);
-  // one line that grows with the text, as in WhatsApp; also when the width changes (a phone turned, larger text)
-  useLayoutEffect(() => {
-    const el = field.current;
-    if (!el) return;
-    const fit = () => { el.style.height = 'auto'; el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`; };
-    fit();
-    let w = el.offsetWidth;
-    const ro = new ResizeObserver(() => { if (el.offsetWidth !== w) { w = el.offsetWidth; fit(); } });
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [open, text]);
   const show = (on: boolean) => { press.current = true; setAsked(on); if (!on) s.setConvoDraft(sid, kind, null); };
   const add = () => { if (s.addConvo(sid, kind, date, text)) show(false); };
   return (
@@ -56,8 +46,7 @@ function Conversations({ sid, kind, title }: { sid: number; kind: 'student' | 'p
             aria-invalid={future || undefined} aria-describedby={future ? `cd-${kind}-err` : undefined} />
           {future && <span className="err small" id={`cd-${kind}-err`} role="alert">התאריך עוד לא הגיע. בחרו את היום שבו השיחה התקיימה.</span>}</div>
         <div className="field"><label htmlFor={`ct-${kind}`}>תמצית השיחה</label>
-          <textarea className="input grow" rows={1} enterKeyHint="done" ref={field} id={`ct-${kind}`} data-autofocus placeholder="משפט או שניים" value={text} onChange={(e) => setDraft(date, e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); add(); } }} /></div>
+          <VoiceText id={`ct-${kind}`} box={field} grow placeholder="משפט או שניים" value={text} onChange={(v) => setDraft(date, v)} onEnter={add} /></div>
       </div>
       <div className="row">
         <button className={`btn sm${text.trim() ? ' primary' : ''}`} onClick={add}>הוספת שיחה</button>
@@ -136,7 +125,7 @@ export function HobbiesSection({ sid }: { sid: number }) {
         {!h.text && !more ? <div><button className="tag add" onClick={() => setMore(true)}><Icon name="plus" />פירוט נוסף</button></div> :         <div className="field">
           <label htmlFor="hob">כישור ייחודי או פירוט נוסף <span className="muted small">(לא חובה)</span></label>
           <p className="small muted">למשהו שמתאים רק לתלמיד/ה הזה/ו, למשל הישג מיוחד או פרט שחשוב לצוות לדעת.</p>
-          <Saves value={h.text}><textarea className="input" id="hob" rows={3} value={h.text ?? ''} autoFocus={more} onChange={(e) => { setMore(true); s.setHobbyText(sid, e.target.value); }} /></Saves>
+          <Saves value={h.text}><VoiceText id="hob" value={h.text ?? ''} autoFocus={more} onChange={(v) => { setMore(true); s.setHobbyText(sid, v); }} /></Saves>
         </div>}
       </div>
       <Conversations sid={sid} kind="student" title="שיחות אישיות עם התלמיד/ה" />

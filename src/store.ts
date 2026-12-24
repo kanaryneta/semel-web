@@ -262,6 +262,8 @@ export class Store {
   booting = SERVER;
   /** the server keeps demo data: the demo reset is allowed (for the inclusion coordinator) */
   demoServer = false;
+  /** everyone here is made up: the browser's own demo, or a demo server */
+  get demoData() { return !SERVER || this.demoServer; }
   sync = new Sync(() => this.data as unknown as SyncData, {
     saved: (ok, err) => {
       if (ok) { this.lastSave = new Date(); if (this.ui.toast?.unsaved) this.closeToast(); }
