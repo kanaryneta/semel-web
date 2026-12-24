@@ -36,7 +36,7 @@ function SectionBody({ sid, sec }: { sid: number; sec: SectionKey }) {
   switch (SECTIONS[sec].kind) {
     case 'form': return <FormSection sid={sid} sec={sec as FormSectionKey} />;
     case 'list': return <ListSection sid={sid} sec={sec as ListSectionKey} />;
-    case 'hobbies': return <HobbiesSection sid={sid} />;
+    case 'hobbies': return <HobbiesSection key={sid} sid={sid} />;
     case 'opening': return <OpeningSection sid={sid} />;
     default: return <StrengthsSection sid={sid} />;
   }

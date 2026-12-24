@@ -1076,7 +1076,8 @@ export class Store {
   openStudent(sid: number, sec: SectionKey | null = null, entry: Ui['entry'] = null, focus: string | null = null) {
     const us = this.units();
     if (!this.curUnit().ids.includes(sid)) this.ui.unit = (us.find((u) => u.ids.includes(sid)) ?? us[0]).key;
-    this.go('student', { sid, sec, entry, focus, q: '', editTags: false });
+    // the page is named, not left to "the next one": otherwise filling it would move on in the middle of the work
+    this.go('student', { sid, sec: sec ?? this.nextSec(sid) ?? null, entry, focus, q: '', editTags: false });
   }
   /** Any file this person may see: to fill it when it is one of hers, otherwise the full file to read. */
   openFile(sid: number) {
@@ -1225,7 +1226,7 @@ export class Store {
   myTags(): string[] { return this.data.myTags[this.me.tz] ?? []; }
   addCustomTag(sid: number, raw: string): boolean {
     const t = raw.trim();
-    if (!t) { this.warn('כתבו את התחביב או הכישור. ואז לחצו ״הוספה לרשימה שלי״.'); return false; }
+    if (!t) { this.warn('כתבו את התחביב או הכישור.'); return false; }
     this.update((d) => {
       const mine = (d.myTags[this.me.tz] ??= []);
       if (!BASE_TAGS.includes(t) && !mine.includes(t)) mine.push(t);
@@ -1233,7 +1234,7 @@ export class Store {
       h.tags = h.tags ?? [];
       if (!h.tags.includes(t)) h.tags.push(t);
     });
-    this.toast(`״${t}״ סומן ונוסף לרשימה שלך. מעכשיו הוא יופיע לך בכל התלמידים.`);
+    this.toast(`״${t}״ סומן ונוסף לרשימה שלך. הוא יופיע רק לך, בכל התלמידים שלך.`);
     return true;
   }
   removeMyTag(t: string) {

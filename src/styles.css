@@ -419,8 +419,12 @@ details.more[open] summary{margin-bottom:.4rem}
 .yn .opts{grid-template-columns:repeat(2,6rem)}
 .yn .stmt{font-weight:700;font-size:1.08rem}
 .convo{display:flex;flex-direction:column;gap:.5rem}
+/* grows with its text up to about eight lines, and scrolls from there */
+textarea.input.grow{min-height:0;padding-block:.65rem;max-height:15rem;resize:none;overflow-y:auto}
+.convo-entry span{white-space:pre-line;overflow-wrap:anywhere}
 .convo-entry{display:grid;grid-template-columns:7rem minmax(0,1fr) auto;gap:.75rem;align-items:start;padding:.6rem .8rem;background:var(--surface-2);border-radius:12px}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
+@media (min-width:761px){.two.when-what{grid-template-columns:11rem minmax(0,1fr)}}
 .saved{font-size:.85rem;color:var(--ok);font-weight:700;white-space:nowrap}
 /* "saved" flash in the corner of a text field (left in RTL); the field keeps room for it */
 .saves{position:relative}
@@ -439,6 +443,12 @@ details.more[open] summary{margin-bottom:.4rem}
 .tag:hover{border-color:var(--accent)}
 .tag.editing{cursor:default;border-style:dashed;padding-inline-end:.35rem}
 .tag .x{border:none;background:var(--bad-soft);color:var(--bad);width:2rem;height:2rem;border-radius:50%;font-weight:800;cursor:pointer}
+/* "+": adds to the row it stands in, and opens as a field in its place */
+.tag.add{border-style:dashed;color:var(--accent)}
+.tag.add svg,.tag .go svg{width:1.15rem;height:1.15rem}
+.tag.typing{cursor:text;padding-inline-end:.35rem;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.tag.typing input{width:10.5rem;min-width:0;border:none;outline:none;background:none;color:inherit;font:inherit;font-weight:600}
+.tag .go{display:grid;place-items:center;flex:none;width:2rem;height:2rem;padding:0;border:none;border-radius:50%;background:var(--accent-soft);color:var(--accent);cursor:pointer}
 .tag[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .tag.strong[aria-pressed="true"]{background:var(--ok-soft);border-color:var(--ok);color:var(--ok)}
 .tag.weak[aria-pressed="true"]{background:var(--bad-soft);border-color:var(--bad);color:var(--bad)}
@@ -786,6 +796,7 @@ select.input{cursor:pointer}
   .help-line{min-height:2.2rem;font-size:.85rem}
   .input{min-height:2.75rem;padding-block:.4rem;font-size:1rem}
   textarea.input{min-height:5rem}
+  textarea.input.grow{padding-block:.56rem}
   .ro{min-height:2.6rem;padding:.4rem .75rem}
   .opt{min-height:2.6rem}
   /* a 1–5 answer in one row of five; with enlarged text they wrap to two */
@@ -793,13 +804,10 @@ select.input{cursor:pointer}
   .opts .opt{min-height:3.6rem;padding:.15rem .1rem;font-size:.82rem;border-radius:12px}
   /* hobbies and traits: small chips, several to a row */
   .tag{min-height:2rem;padding:.1rem .65rem;gap:.25rem;border-width:1.5px;font-size:.88rem;font-weight:600}
-  .tag .x{width:1.6rem;height:1.6rem;font-size:.8rem}
+  .tag .x,.tag .go{width:1.6rem;height:1.6rem;font-size:.8rem}
+  .tag.typing input{font-size:1rem}
   .tags{gap:.3rem}
   .tag-group{font-size:.78rem;letter-spacing:0}
-  .hob-add{flex-wrap:nowrap;gap:.4rem}
-  .hob-add .input{min-height:2.4rem;flex:1 1 0!important;min-width:0}
-  .hob-add .btn{flex:none}
-  .hob-add .btn{min-height:2.4rem;padding-inline:.8rem;font-size:.88rem}
   .checkall{padding:.65rem .8rem}
   .pick-row{min-height:2.8rem;padding:.35rem .7rem}
   /* quick fill */
