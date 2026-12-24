@@ -156,6 +156,8 @@ interface Ui {
   filter: 'all' | 'todo' | 'done';
   /** the student list's order; it stays when moving between classes */
   sort: 'name' | 'least';
+  /** the student list as cards instead of rows; it stays too */
+  cards: boolean;
   /** inside a mixed ability group: show only this class */
   cls: string | null;
   /** the grade open on the home page (a teacher in more than one grade picks one first) */
@@ -247,7 +249,7 @@ export class Store {
   data: Persisted;
   ui: Ui = {
     user: null, auth: { step: 'id', id: '', err: '' }, view: 'home', unit: null, sid: 0, sec: null,
-    bulk: { dom: null, idx: 0 }, filter: 'all', sort: 'name', cls: null, grade: null, q: '', editTags: false, resetArm: false, toast: null,
+    bulk: { dom: null, idx: 0 }, filter: 'all', sort: 'name', cards: false, cls: null, grade: null, q: '', editTags: false, resetArm: false, toast: null,
   };
   lastSave: Date | null = null;
   constructor(data?: Persisted) {
@@ -1013,7 +1015,7 @@ export class Store {
   login(tz: string) {
     const u = this.userByTz(tz);
     if (!u) return;
-    this.ui = { ...this.ui, user: tz, auth: { step: 'id', id: '', err: '' }, unit: null, q: '', filter: 'all', sort: 'name', cls: null, grade: null };
+    this.ui = { ...this.ui, user: tz, auth: { step: 'id', id: '', err: '' }, unit: null, q: '', filter: 'all', sort: 'name', cards: false, cls: null, grade: null };
     this.ui = { ...this.ui, ...this.firstSpot(), resetArm: false };
     // the page was refreshed: back to the screen it was on
     const was = this.trail?.start(this.spot(), SERVER && this.booting);

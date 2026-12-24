@@ -339,7 +339,18 @@ input.input[type=date]::-webkit-date-and-time-value{text-align:start;min-height:
 .srow .stretch{all:unset;cursor:pointer}
 .srow .stretch::after{content:"";position:absolute;inset:0;border-radius:16px}
 @media (min-width:721px){.list-tools{flex:0 1 32rem;flex-wrap:nowrap}}
-.sort-by{flex-wrap:nowrap;white-space:nowrap;font-weight:700;color:var(--muted)}
+/* the top of a class: how much is filled, its name, and the two things done here */
+.unit-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.9rem 1.5rem}
+.unit-who{display:flex;align-items:center;gap:.9rem;flex:1 1 18rem;min-width:0}
+.unit-acts{display:flex;gap:.6rem}
+.sort-by{white-space:nowrap;gap:.5rem}
+.unit-acts .btn.quiet,.btn.sort-by{color:var(--accent)}
+.view-by{flex:none;display:grid;place-items:center;width:3rem;height:3rem;padding:0;border:1px solid var(--line-2);border-radius:50%;background:var(--surface);color:var(--accent);cursor:pointer}
+.view-by:hover{background:var(--accent-soft)}
+.students.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,14rem),1fr))}
+.students.cards .srow{flex-direction:column;justify-content:flex-start;text-align:center;padding:1.1rem .8rem}
+.students.cards .srow-txt{display:flex;flex-direction:column;align-items:center;gap:.4rem;width:100%}
+.students.cards .chev{display:none}
 .sort-by .input{width:auto;color:var(--ink)}
 
 .units{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr));gap:1rem}
@@ -1089,6 +1100,11 @@ dialog.finder>div{display:flex;flex-direction:column;gap:.9rem;padding:1rem}
   body:has(.input:focus):not(:has(select.input:focus)) .dock{display:none}
   .field.search{flex:1 1 100%!important}
   .list-tools{flex:1 1 100%}
+  .unit-acts{flex:1 1 100%}
+  .unit-acts .btn{flex:1 1 0;padding-inline:.6rem}
+  .list-tools .sort-by{flex:1 1 0}
+  .view-by{width:2.75rem;height:2.75rem}
+  .students.cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem}
   /* the way back is one step: only the last link of the trail */
   .crumbs>*{display:none}
   .crumbs>button:not(:has(~button)){display:inline-flex;align-items:center;gap:.3rem;min-height:2.4rem;font-size:.95rem}

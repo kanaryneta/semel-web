@@ -1,9 +1,9 @@
-import { DOMAINS, SECTIONS, isDomain } from '../config/tik';
+import { DOMAINS, PERIOD, SECTIONS, isDomain } from '../config/tik';
 import { HOME_SUB, STUDENTS } from '../config/demoSchool';
-import { byName, nameHas, pctOf } from '../lib/util';
+import { byName, fmtDate, nameHas, pctOf } from '../lib/util';
 import { store, useStore } from '../store';
 import type { SectionKey, Student, Unit } from '../types';
-import { Bar, DeadlineCard, DeadlineCube, Ring, SearchBox, StudentRow } from './common';
+import { Bar, DeadlineCard, DeadlineCube, Icon, Ring, SearchBox, StudentRow } from './common';
 import { QuickActions } from './QuickActions';
 import { Slide } from './Slide';
 
@@ -246,7 +246,7 @@ export function UnitView() {
     list.sort((a, b) => part.get(a.i)! - part.get(b.i)!);
   }
 
-  const tabs: [typeof s.ui.filter, string][] = [['all', 'כל התלמידים'], ['todo', 'טרם הושלמו'], ['done', 'הושלמו']];
+  const tabs: [typeof s.ui.filter, string][] = [['all', 'כולם'], ['todo', 'טרם הושלמו'], ['done', 'הושלמו']];
   // a homeroom teacher adds students of her class; the coordinators add in every class
   const canAdd = !!u.cls && s.listClasses().includes(u.cls);
   const addBtn = canAdd && <button className="btn" onClick={() => s.go('semel', { cls: u.cls, q: '' })}>הוספת תלמידים לרשימה</button>;
@@ -260,13 +260,25 @@ export function UnitView() {
           <span>{u.label}</span>
         </nav>
       )}
-      <div className="stack" style={{ gap: '.4rem' }}>
-        <h1>{multi ? u.label : `שלום, ${s.role.first}`}</h1>
-        <p className="muted">
-          {multi
-            ? <>{u.sub} · <span className="num">{st.n}</span> תיקי סמ״ל{u.as && <> · כאן את/ה {u.as}, ובכל תיק מופיעים רק: <b>{secList(s.unitSecs(u))}</b></>}{u.also && <> · כאן את/ה גם המורה ל{u.also}</>}</>
-            : `אלה התלמידים מכיתת החינוך שלך, ${u.label}, שנפתח להם תיק סמ״ל. בכל תיק מופיעים רק הפרקים שבאחריותך.`}
-        </p>
+      <div className="unit-top">
+        <div className="unit-who">
+          {st.n > 0 && <Ring pct={pctOf(st.done, st.total)} />}
+          <div>
+            <h1>{multi ? u.label : `שלום, ${s.role.first}`}</h1>
+            <p className="muted small">
+              {multi ? u.sub.replace(/^מחנך\/ת: /, '') : u.label} · <span className="num">{st.n}</span> תיקים
+              {!multi && st.n > 0 && <> · להגיש עד <span className="num">{fmtDate(PERIOD.deadline)}</span></>}
+              {multi && u.as && <> · כאן את/ה {u.as}, ובכל תיק מופיעים רק: <b>{secList(s.unitSecs(u))}</b></>}
+              {multi && u.also && <> · כאן את/ה גם המורה ל{u.also}</>}
+            </p>
+          </div>
+        </div>
+        {st.n > 0 && (
+          <div className="unit-acts">
+            <button className="btn primary" title="היגד אחד, כל התלמידים בבת אחת" onClick={() => s.go('bulk')}>מילוי מהיר{cls && ` ל${cls}`}</button>
+            {canAdd && <button className="btn quiet" onClick={() => s.go('semel', { cls: u.cls, q: '' })}>הוספת תלמידים</button>}
+          </div>
+        )}
       </div>
       {!multi && <><ResumeCard /><QuickActions /></>}
       {!u.ids.length ? (
@@ -281,19 +293,6 @@ export function UnitView() {
           {addBtn && <div>{addBtn}</div>}
         </div>
       ) : <>
-      <div className="hero-row">
-        <div className="card stack">
-          <div className="spread"><b>{multi ? `ההתקדמות ב${u.label}` : 'ההתקדמות שלך'}</b><span className="num muted">{st.done} מתוך {st.total} פרקים</span></div>
-          <Bar pct={pctOf(st.done, st.total)} />
-          <p className="small muted"><span className="num">{st.complete}</span> מתוך {st.n} תיקים הושלמו · מופיעים רק תלמידים שברשימת תיקי הסמ״ל</p>
-          <div className="row">
-            <button className="btn primary" onClick={() => s.go('bulk')}>מילוי מהיר ל{cls ? `תלמידי ${cls} בקבוצה` : u.group ? 'כל הקבוצה' : 'כל הכיתה'}</button>
-            <span className="small muted">היגד אחד, כל התלמידים בבת אחת</span>
-          </div>
-          {addBtn && <div className="row">{addBtn}<span className="small muted">סימון תלמידים נוספים מהכיתה שצריכים תיק</span></div>}
-        </div>
-        <DeadlineCard />
-      </div>
       {u.group && (
         <div className="row">
           <span className="small muted"><b>כיתה:</b></span>
@@ -310,13 +309,13 @@ export function UnitView() {
           {tabs.map(([k, l]) => <button key={k} aria-pressed={s.ui.filter === k} onClick={() => s.setUi({ filter: k })}>{l}</button>)}
         </Slide>
         <div className="row list-tools">
-          <label className="row small sort-by">מיון:
-            <select className="input" value={s.ui.sort} onChange={(e) => s.setUi({ sort: e.target.value as typeof s.ui.sort })}>
-              <option value="name">לפי שם</option>
-              <option value="least">הכי פחות מולא</option>
-            </select>
-          </label>
           <SearchBox placeholder="חיפוש לפי שם" />
+          <button className="btn quiet sort-by" aria-label={`מיון: ${s.ui.sort === 'name' ? 'לפי שם' : 'הכי פחות מולא'}. לחיצה מחליפה.`} onClick={() => s.setUi({ sort: s.ui.sort === 'name' ? 'least' : 'name' })}>
+            <Icon name="sort" size={19} />{s.ui.sort === 'name' ? 'לפי שם' : 'הכי פחות מולא'}
+          </button>
+          <button className="view-by" aria-label={s.ui.cards ? 'תצוגת רשימה' : 'תצוגת כרטיסים'} title={s.ui.cards ? 'תצוגת רשימה' : 'תצוגת כרטיסים'} onClick={() => s.setUi({ cards: !s.ui.cards })}>
+            <Icon name={s.ui.cards ? 'rows' : 'classview'} />
+          </button>
         </div>
       </div>
       {!list.length ? <p className="muted">לא נמצאו תלמידים.</p> : u.group && !cls ? (
@@ -324,11 +323,11 @@ export function UnitView() {
         groupClasses.filter((c) => list.some((x) => x.cls === c)).map((c) => (
           <section className="stack" key={c} aria-label={`כיתה ${c}`}>
             <h3 className="grade-head">כיתה {c} <span className="small muted num">· {list.filter((x) => x.cls === c).length} תלמידים</span></h3>
-            <div className="students">{list.filter((x) => x.cls === c).map((x) => <StudentRow key={x.i} st={x} showCls={false} />)}</div>
+            <div className={`students${s.ui.cards ? ' cards' : ''}`}>{list.filter((x) => x.cls === c).map((x) => <StudentRow key={x.i} st={x} showCls={false} />)}</div>
           </section>
         ))
       ) : (
-        <div className="students">{list.map((x) => <StudentRow key={x.i} st={x} showCls={false} />)}</div>
+        <div className={`students${s.ui.cards ? ' cards' : ''}`}>{list.map((x) => <StudentRow key={x.i} st={x} showCls={false} />)}</div>
       )}
       </>}
     </div>
