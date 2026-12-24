@@ -20,7 +20,7 @@ import type { Snapshot } from './lib/sync';
 import { cleanMail, planImport, summary, type PlanSummary, type PupilRow } from './lib/mashov';
 import { planTeachers, type TeacherRow, type TeacherSummary } from './lib/staffImport';
 import { seed } from './lib/seed';
-import { byName, dayISO, fmtDate, stem, todayISO, validId, yearAfter, yearBefore } from './lib/util';
+import { byName, dayISO, fmtDate, stem, todayISO, validId, yearBefore } from './lib/util';
 import { clearFiles, delFile, putFile, setFilePrefix } from './lib/files';
 import { ARCHIVE, yearLabel, type ArchiveYear, type ArchivedFile, type Grade } from './config/archive';
 
@@ -35,11 +35,41 @@ export interface Notif {
   date: string;
   text: string;
   sub: string;
+  /** a message: who sent it */
+  from?: string;
   /** the student it is about, to open the file */
   sid?: number;
   /** a password-reset request: the teacher who asked (תעודת זהות) */
   tz?: string;
 }
+
+/** What a banner is about, by colour: done, something missing, removed or failed, news. */
+export type Tone = 'ok' | 'warn' | 'bad' | 'info';
+/** The banner that comes down from the top (components/Banner.tsx): feedback on an action, or something new in the bell. */
+export interface Toast {
+  id: number;
+  tone: Tone;
+  icon: 'check' | 'trash' | 'signOut' | 'pencil' | 'alert' | 'semel' | 'clock' | 'lock' | 'note' | 'bell';
+  /** a message from a person: her initials instead of the icon */
+  who?: string;
+  title: string;
+  sub?: string;
+  /** puts things back; the button "ביטול" */
+  undo?: () => void;
+  /** what to say after that */
+  back?: string;
+  /** files of what was deleted: really deleted only once it can't be undone any more */
+  files?: string[];
+  /** stays until it is closed */
+  stay?: boolean;
+  /** "the change was not saved": leaves by itself when a save succeeds */
+  unsaved?: boolean;
+  /** the notification in the bell it announces */
+  notif?: Notif;
+  ms: number;
+}
+type ToastOpts = Partial<Omit<Toast, 'id' | 'title' | 'sub'>>;
+const TONE_ICON: Record<Tone, Toast['icon']> = { ok: 'check', warn: 'pencil', bad: 'alert', info: 'note' };
 
 /** A reminder sent to teachers from the dashboard, e.g. to finish filling the files. */
 export interface StaffMsg {
@@ -133,7 +163,9 @@ interface Ui {
   q: string;
   editTags: boolean;
   resetArm: boolean;
-  toast: string | null;
+  toast: Toast | null;
+  /** a password-reset request opened from the bell (תעודת זהות) */
+  resetFor?: string | null;
 }
 
 /** A conversation typed on page 5 and not added yet. */
@@ -221,6 +253,8 @@ export class Store {
   constructor(data?: Persisted) {
     this.data = data ?? (SERVER ? blankData() : load() ?? freshData());
     if (!SERVER && !data) this.catchUp();
+    // leaving the page: what was deleted can't be put back any more
+    if (typeof window !== 'undefined' && !data) window.addEventListener('pagehide', () => this.settle());
   }
 
   /* ---- the server (NEXT_PUBLIC_SERVER=1) ---- */
@@ -230,14 +264,14 @@ export class Store {
   demoServer = false;
   sync = new Sync(() => this.data as unknown as SyncData, {
     saved: (ok, err) => {
-      if (ok) this.lastSave = new Date();
-      else if (this.saveOk !== false) this.toast(`השינוי לא נשמר: ${err} ננסה שוב בעוד רגע. אל תסגרו את הדף.`);
+      if (ok) { this.lastSave = new Date(); if (this.ui.toast?.unsaved) this.closeToast(); }
+      else if (this.saveOk !== false) this.fail(`השינוי לא נשמר. ${err} ננסה שוב בעוד רגע. אל תסגרו את הדף.`, { unsaved: true });
       this.saveOk = ok;
       this.emit();
     },
     signedOut: (err) => { this.endLocal(err); },
-    reload: (err) => { this.toast(err); void this.enter(false); },
-    changed: (school) => { if (school) this.applySchool(); this.emit(); },
+    reload: (err) => { this.fail(err); void this.enter(false); },
+    changed: (school) => { if (school) this.applySchool(); this.emit(); this.watchBell(); },
   });
   /** On opening the site: already signed in (a session cookie) goes straight in; otherwise the sign-in page. */
   private booted = false;
@@ -247,7 +281,7 @@ export class Store {
     this.tapped = takeTappedNotif();
     onNotifTap((id) => { this.tapped = id; this.openTapped(); });
     const err = await this.enter(true);
-    if (err) this.toast(err);
+    if (err) this.fail(err);
     this.booting = false;
     this.emit();
   }
@@ -303,6 +337,7 @@ export class Store {
   }
   /** Back to the sign-in page, forgetting the data in this browser. */
   private endLocal(msg?: string) {
+    this.closeToast();
     this.sync.clear();
     this.forgetTab();
     this.data = blankData();
@@ -310,7 +345,7 @@ export class Store {
     this.ui = { ...this.ui, user: null, view: 'home', unit: null, editTags: false, resetArm: false };
     this.emit();
     window.scrollTo({ top: 0 });
-    if (msg) this.toast(msg);
+    if (msg) this.toast(msg, { tone: 'info', icon: 'lock', ms: 9000 });
   }
   /**
    * The inclusion coordinator resets a teacher's password to a temporary one she made up and tells the teacher.
@@ -408,6 +443,8 @@ export class Store {
   private forgetTab() {
     this.trail?.end();
     this.viewing = null;
+    this.bellKnown = null;
+    this.incoming = [];
     this.drafts = {};
     try { sessionStorage.removeItem(DRAFTS); } catch { /* blocked */ }
   }
@@ -465,8 +502,8 @@ export class Store {
     const json = JSON.stringify(this.data);
     let ok = false;
     try { localStorage.setItem(LS, json); ok = localStorage.getItem(LS) === json; } catch { /* blocked or full */ }
-    if (ok) this.lastSave = new Date();
-    else if (this.saveOk !== false) this.toast('השינוי לא נשמר: הדפדפן חוסם שמירה (אולי גלישה פרטית, או שהאחסון מלא). אל תסגרו את הדף, ונסו בדפדפן אחר.');
+    if (ok) { this.lastSave = new Date(); if (this.ui.toast?.unsaved) this.closeToast(); }
+    else if (this.saveOk !== false) this.fail('השינוי לא נשמר. הדפדפן חוסם שמירה (אולי גלישה פרטית, או שהאחסון מלא). אל תסגרו את הדף, ונסו בדפדפן אחר.', { unsaved: true });
     this.saveOk = ok;
   }
 
@@ -575,7 +612,7 @@ export class Store {
     }
     // reminders the coordinators sent to this teacher
     (this.data.msgs ?? []).forEach((m) => {
-      if (m.to.includes(this.me.name)) out.push({ id: m.id, kind: 'msg', date: m.date, text: m.text, sub: `הודעה מ${m.from}, ${m.fromTitle}` });
+      if (m.to.includes(this.me.name)) out.push({ id: m.id, kind: 'msg', date: m.date, text: m.text, sub: `הודעה מ${m.from}, ${m.fromTitle}`, from: m.from });
     });
     // "שכחתי את הסיסמה" from the sign-in page: the inclusion coordinators give the temporary password
     if (this.addsStaff) (this.data.resetAsks ?? []).forEach((a) => {
@@ -604,8 +641,12 @@ export class Store {
     if (ids.every((id) => this.notifSeen().includes(id))) return;
     this.update((d) => { (d.notifSeen ??= {})[this.me.tz] = ids; });
   }
+  private see(id: string) {
+    if (!this.notifSeen().includes(id)) this.update((d) => { (d.notifSeen ??= {})[this.me.tz] = [...this.notifSeen(), id]; });
+  }
   openNotif(n: Notif) {
-    if (n.sid !== undefined) this.openStudent(n.sid);
+    if (n.kind === 'reset') this.setUi({ resetFor: n.tz });
+    else if (n.sid !== undefined) this.openStudent(n.sid);
     else if (n.kind === 'removed') this.go('semel', { q: '', grade: null });
     else this.go('home', { q: '', grade: null });
   }
@@ -636,11 +677,13 @@ export class Store {
   attnIds(): number[] { return (this.data.attn?.[this.me.tz] ?? []).filter((i) => this.inSemel(i)); }
   setAttn(sid: number, on: boolean) {
     const st = STUDENTS[sid];
-    this.update((d) => {
+    const put = (yes: boolean) => this.update((d) => {
       const cur = (d.attn ??= {})[this.me.tz] ?? [];
-      d.attn[this.me.tz] = on ? [...cur.filter((i) => i !== sid), sid] : cur.filter((i) => i !== sid);
+      d.attn[this.me.tz] = yes ? [...cur.filter((i) => i !== sid), sid] : cur.filter((i) => i !== sid);
     });
-    this.toast(on ? `${st.first} ${st.last} נוסף/ה לתלמידים שדורשים תשומת לב.` : `${st.first} ${st.last} הוסר/ה מהרשימה.`);
+    put(on);
+    if (on) this.toast(`${st.first} ${st.last} נוסף/ה לתלמידים שדורשים תשומת לב.`);
+    else this.gone(`${st.first} ${st.last} הוסר/ה מהרשימה.`, () => put(true), `${st.first} ${st.last} חזר/ה לרשימה.`);
   }
 
   /** On the server: whether this device gets her notifications (each device is turned on by itself). */
@@ -658,11 +701,11 @@ export class Store {
       this.pushBusy = false;
       if (!err) this.pushHere = on;
       this.emit();
-      if (err) { this.toast(err); return; }
+      if (err) { this.fail(err); return; }
     } else this.update((d) => { (d.push ??= {})[this.me.tz] = on; });
     this.toast(!on ? 'ההתראות לטלפון כבויות. הן ימשיכו להופיע בפעמון.'
       : SERVER ? 'התראות לטלפון פועלות: כל התראה חדשה בפעמון תגיע גם למכשיר הזה. נשלחה עכשיו התראת ניסיון.'
-      : 'בגרסה שבדפדפן לא נשלחות התראות. באתר עם השרת הן מגיעות גם לטלפון.');
+      : 'בגרסה שבדפדפן לא נשלחות התראות. באתר עם השרת הן מגיעות גם לטלפון.', { icon: 'bell', tone: on ? 'ok' : 'info' });
   }
   /** The kinds of notification this person may get, with their names, for choosing which go to the phone. */
   pushKinds(): { kind: Notif['kind']; label: string }[] {
@@ -702,7 +745,7 @@ export class Store {
     this.tapped = null;
     const n = this.notifications().find((x) => x.id === id);
     if (!n) return;
-    if (!this.notifSeen().includes(id)) this.update((d) => { (d.notifSeen ??= {})[this.me.tz] = [...this.notifSeen(), id]; });
+    this.see(id);
     this.openNotif(n);
   }
 
@@ -733,24 +776,35 @@ export class Store {
   canAddToList(sid: number) { return this.listClasses().includes(STUDENTS[sid].cls); }
   /** Whoever can add a student can take one off, with no one's approval: the file can be restored for a year. */
   canRemoveFromList(sid: number) { return this.canAddToList(sid); }
+  /** Takes back an addition to the list just made: as if it never happened (no entry in "recently deleted"). */
+  private unlist(sids: number[], removed: RemovedEntry[]) {
+    this.update((d) => {
+      d.semel = d.semel.filter((e) => !sids.includes(e.sid));
+      d.removed = [...removed, ...(d.removed ?? []).filter((e) => !sids.includes(e.sid))];
+    });
+  }
   addToList(sid: number) {
     if (!this.canAddToList(sid) || this.inSemel(sid)) return;
     const st = STUDENTS[sid];
+    const was = (this.data.removed ?? []).filter((e) => e.sid === sid);
     this.update((d) => {
       d.semel.push({ sid, by: this.role.name, date: todayISO() });
       d.removed = (d.removed ?? []).filter((e) => e.sid !== sid);
     });
-    this.toast(`${st.first} ${st.last} נוסף/ה לרשימת תיקי הסמ״ל. כל המורים של ${st.first} יראו עכשיו את התיק ויוכלו למלא אותו.`);
+    this.toast(`${st.first} ${st.last} נוסף/ה לרשימת תיקי הסמ״ל. כל המורים של ${st.first} יראו עכשיו את התיק ויוכלו למלא אותו.`,
+      { tone: 'info', icon: 'semel', undo: () => this.unlist([sid], was), back: `ההוספה של ${st.first} ${st.last} בוטלה.` });
   }
   /** Several students at once, in one change. */
   addManyToList(sids: number[]) {
     const add = sids.filter((sid) => this.canAddToList(sid) && !this.inSemel(sid));
     if (add.length < 2) { add.forEach((sid) => this.addToList(sid)); return; }
+    const was = (this.data.removed ?? []).filter((e) => add.includes(e.sid));
     this.update((d) => {
       d.semel.push(...add.map((sid) => ({ sid, by: this.role.name, date: todayISO() })));
       d.removed = (d.removed ?? []).filter((e) => !add.includes(e.sid));
     });
-    this.toast(`${add.length} תלמידים נוספו לרשימת תיקי הסמ״ל. כל המורים שלהם יראו עכשיו את התיקים ויוכלו למלא אותם.`);
+    this.toast(`${add.length} תלמידים נוספו לרשימת תיקי הסמ״ל. כל המורים שלהם יראו עכשיו את התיקים ויוכלו למלא אותם.`,
+      { tone: 'info', icon: 'semel', undo: () => this.unlist(add, was), back: 'ההוספה בוטלה.' });
   }
   /** Takes the student off the list, into "recently deleted". What was filled stays saved. */
   removeFromList(sid: number) {
@@ -761,7 +815,8 @@ export class Store {
       d.semel = d.semel.filter((x) => x.sid !== sid);
       d.removed = [{ ...e, removedBy: this.role.name, removedOn: todayISO() }, ...(d.removed ?? []).filter((x) => x.sid !== sid)];
     });
-    this.toast(`${st.first} ${st.last} הוצא/ה מרשימת תיקי הסמ״ל. מה שכבר מולא נשמר, ואפשר לשחזר את התיק מ״נמחקו לאחרונה״ עד ${fmtDate(yearAfter(todayISO()))}.`);
+    this.gone(`${st.first} ${st.last} הוצא/ה מרשימת תיקי הסמ״ל. מה שכבר מולא נשמר.`,
+      () => this.putBack(sid), `${st.first} ${st.last} חזר/ה לרשימה.`);
   }
   /** Files taken off the list in the last year, in the classes this user manages: newest first. */
   recentlyRemoved(): RemovedEntry[] {
@@ -773,14 +828,19 @@ export class Store {
   removedOf(sid: number) { return this.recentlyRemoved().find((e) => e.sid === sid); }
   /** Puts the student back on the list as before (who added and when), with everything that was filled. */
   restore(sid: number) {
-    const e = this.removedOf(sid);
-    if (!e) return;
     const st = STUDENTS[sid];
+    if (!this.putBack(sid)) return;
+    this.toast(`התיק של ${st.first} ${st.last} שוחזר, עם כל מה שכבר מולא. ${st.first} חזר/ה לרשימת תיקי הסמ״ל.`);
+  }
+
+  private putBack(sid: number): boolean {
+    const e = this.removedOf(sid);
+    if (!e) return false;
     this.update((d) => {
       d.semel.push({ sid, by: e.by, date: e.date });
       d.removed = (d.removed ?? []).filter((x) => x.sid !== sid);
     });
-    this.toast(`התיק של ${st.first} ${st.last} שוחזר, עם כל מה שכבר מולא. ${st.first} חזר/ה לרשימת תיקי הסמ״ל.`);
+    return true;
   }
 
   /* ---- the archive: files of students who finished ט׳ ---- */
@@ -836,10 +896,111 @@ export class Store {
   nextSec(sid: number) { return this.secsFor(sid).find((x) => countsNow(x) && !['done', 'skipped'].includes(this.secState(sid, x))); }
   secState(sid: number, sec: SectionKey) { return sectionState(this.rec(sid), STUDENTS[sid], sec, this.roleKey, this.person); }
 
-  toast(msg: string) {
-    this.setUi({ toast: msg });
+  /* ---- the banner from the top ---- */
+  private toastId = 0;
+  /**
+   * Says what happened. The first sentence is the title and the rest goes under it.
+   * With `undo` there is a button that puts it back.
+   */
+  toast(msg: string, o: ToastOpts = {}) {
+    const cut = /^(.+?)\.\s+(.+)$/s.exec(msg);
+    const sub = cut?.[2];
+    // one sentence is a line, without a full stop at its end
+    this.showToast({ title: (cut?.[1] ?? msg).replace(/\.$/, ''), sub: sub && !/\.\s/.test(sub) ? sub.replace(/\.$/, '') : sub, ...o });
+  }
+  private undoneAt = 0;
+  /** A page was completed: said only when it doesn't take the place of "ביטול", or of what "ביטול" just did. */
+  cheer(msg: string) { if (!this.ui.toast?.undo && Date.now() - this.undoneAt > 1000) this.toast(msg); }
+  /** Something the person has to complete or change first. */
+  warn(msg: string) { this.toast(msg, { tone: 'warn' }); }
+  /** Something went wrong: stays until it is closed. */
+  fail(msg: string, o: ToastOpts = {}) { this.toast(msg, { tone: 'bad', stay: true, ...o }); }
+  /** Something was removed: in red, with "ביטול" when it can be put back. */
+  private gone(msg: string, undo?: () => void, back?: string, o: ToastOpts = {}) { this.toast(msg, { tone: 'bad', icon: 'signOut', undo, back, ...o }); }
+  private showToast({ tone = 'ok', ...o }: ToastOpts & { title: string; sub?: string }) {
+    this.settle();
+    // long enough to read; longer when there is something to press, or when it came by itself
+    const read = Math.min(9000, (o.title.length + (o.sub?.length ?? 0)) * 60);
+    const toast: Toast = { id: ++this.toastId, tone, icon: TONE_ICON[tone], ms: Math.max(o.undo || o.notif ? 6000 : 3000, read), ...o };
+    this.setUi({ toast });
+    this.runToast(toast.ms);
+  }
+  private runToast(ms: number) {
     clearTimeout(this.toastTimer);
-    this.toastTimer = setTimeout(() => this.setUi({ toast: null }), 4200);
+    if (!this.ui.toast?.stay) this.toastTimer = setTimeout(() => this.closeToast(), ms);
+  }
+  /** While the mouse or the keyboard is on the banner it waits. */
+  holdToast(on: boolean) {
+    if (!this.ui.toast) return;
+    if (on) clearTimeout(this.toastTimer); else this.runToast(2500);
+  }
+  /** What the banner offered to put back can't be put back any more: its files are really deleted. */
+  private settle() {
+    const t = this.ui.toast;
+    t?.files?.forEach((f) => void delFile(f));
+    if (t) t.files = undefined;
+  }
+  closeToast() {
+    clearTimeout(this.toastTimer);
+    this.settle();
+    if (this.ui.toast) this.setUi({ toast: null });
+    if (this.incoming.length) this.toastTimer = setTimeout(() => this.nextIncoming(), 450);
+  }
+  undoToast() {
+    const t = this.ui.toast;
+    if (!t?.undo) return;
+    t.files = undefined;
+    this.undoneAt = Date.now();
+    t.undo();
+    this.toast(t.back ?? 'הפעולה בוטלה.');
+  }
+  /** Deletes a file taken out of a form, once the banner that can put it back is gone. */
+  fileRemoved(name: string, id: string | undefined, undo: () => void) {
+    this.gone(`הקובץ ״${stem(name)}״ הוסר.`, undo, 'הקובץ הוחזר.', { icon: 'trash', files: id ? [id] : [] });
+  }
+
+  /* ---- something new in the bell while the site is open ---- */
+  /** what was in the bell already; null: just signed in, nothing is news yet */
+  private bellKnown: Set<string> | null = null;
+  private incoming: Notif[] = [];
+  watchBell() {
+    if (!this.ui.user) return;
+    const all = this.notifications();
+    const known = this.bellKnown;
+    this.bellKnown = new Set([...(known ?? []), ...all.map((n) => n.id)]);
+    if (!known) return;
+    const seen = new Set(this.notifSeen());
+    const news = all.filter((n) => !known.has(n.id) && !seen.has(n.id));
+    if (!news.length) return;
+    this.incoming.push(...news);
+    // what is on the screen now stays its time
+    if (!this.ui.toast) this.nextIncoming();
+  }
+  /** What this person did herself is not news to her. */
+  private knowBell() { this.notifications().forEach((n) => this.bellKnown?.add(n.id)); }
+  private nextIncoming() {
+    if (this.ui.toast || !this.ui.user) return;
+    if (this.incoming.length > 2) {
+      const n = this.incoming.length;
+      this.incoming = [];
+      this.showToast({ title: `${n} התראות חדשות`, sub: 'כולן מחכות לך בפעמון', tone: 'info', icon: 'bell', ms: 6000 });
+      return;
+    }
+    const n = this.incoming.shift();
+    if (!n) return;
+    const look: Record<Notif['kind'], ToastOpts> = {
+      alert: { tone: 'bad' }, added: { tone: 'info', icon: 'semel' }, removed: { tone: 'info', icon: 'signOut' },
+      deadline: { tone: 'warn', icon: 'clock' }, msg: { tone: 'info', who: n.from }, reset: { tone: 'info', icon: 'lock' },
+    };
+    this.showToast({ ...(n.from ? { title: n.from, sub: n.text } : { title: n.text, sub: n.sub }), notif: n, ...look[n.kind] });
+  }
+  /** A press on the banner: opens what it is about (a message is already there in full), or just closes it. */
+  pressToast() {
+    const n = this.ui.toast?.notif;
+    this.closeToast();
+    if (!n) return;
+    this.see(n.id);
+    if (n.kind !== 'msg') this.openNotif(n);
   }
   go(view: View, extra: Partial<Ui> = {}) {
     this.pushing = true;
@@ -857,11 +1018,15 @@ export class Store {
     // the page was refreshed: back to the screen it was on
     const was = this.trail?.start(this.spot(), SERVER && this.booting);
     this.setUi(was && this.canOpen(was) ? was : {});
+    // what is in the bell now is not news; what comes after this is
+    this.watchBell();
     window.scrollTo({ top: 0 });
   }
   logout(msg?: string) {
+    if (SERVER && !this.ui.user) return;
+    // while still signed in: files waiting to be deleted are deleted now
+    this.closeToast();
     if (SERVER) {
-      if (!this.ui.user) return;
       // what is still on its way is sent first; only then the session ends and the data is forgotten here
       this.ui.user = null;
       this.emit();
@@ -871,7 +1036,7 @@ export class Store {
     this.forgetTab();
     this.setUi({ user: null, view: 'home', unit: null, editTags: false });
     window.scrollTo({ top: 0 });
-    if (msg) this.toast(msg);
+    if (msg) this.toast(msg, { tone: 'info', icon: 'lock', ms: 9000 });
   }
   setScale(s: number) { this.update((d) => { d.scale = s; }); }
   setTheme(t: 'auto' | 'light' | 'dark') { this.update((d) => { d.theme = t; }); }
@@ -882,7 +1047,7 @@ export class Store {
     const me = this.me.tz;
     const on = cur.includes(key);
     this.update((d) => { d.quick = { ...d.quick, [me]: on ? cur.filter((x) => x !== key) : [...cur, key] }; });
-    this.toast(on ? `״${label}״ הוסר מהפעולות המהירות.` : `״${label}״ נוסף לפעולות המהירות.`);
+    this.toast(on ? `״${label}״ הוסר מהפעולות המהירות.` : `״${label}״ נוסף לפעולות המהירות.`, on ? { tone: 'bad', icon: 'signOut' } : {});
   }
   /** The pages the teacher pinned to the top of the student's page list. */
   myPins(): SectionKey[] { return this.data.pins?.[this.me.tz] ?? []; }
@@ -891,8 +1056,11 @@ export class Store {
     const me = this.me.tz;
     const cur = this.myPins();
     const on = cur.includes(sec);
-    this.update((d) => { d.pins = { ...d.pins, [me]: on ? cur.filter((x) => x !== sec) : [...cur, sec] }; });
-    this.toast(on ? `״${SECTIONS[sec].title}״ הוסר מהנעוצים.` : `״${SECTIONS[sec].title}״ ננעץ למעלה.`);
+    const put = (l: SectionKey[]) => this.update((d) => { d.pins = { ...d.pins, [me]: l }; });
+    put(on ? cur.filter((x) => x !== sec) : [...cur, sec]);
+    const title = `״${SECTIONS[sec].title}״`;
+    if (on) this.gone(`${title} הוסר מהנעוצים.`, () => put(cur), `${title} חזר לנעוצים.`);
+    else this.toast(`${title} ננעץ למעלה.`);
   }
   helpSeen(id: string) { return (this.data.seenHelp?.[this.me.tz] ?? []).includes(id); }
   setHelpSeen(id: string, seen: boolean) {
@@ -946,19 +1114,31 @@ export class Store {
         if (val === undefined || val === 5) r.alerts = r.alerts.filter((x) => x.d !== d);
       }
     });
-    if (alerted) this.toast(`בגרסה האמיתית נשלחה עכשיו התראה ליועצת השכבה${this.counsellorOf(sid) ? ` (${this.counsellorOf(sid)})` : ''}.`);
+    if (alerted) {
+      this.knowBell();
+      this.toast(`בגרסה האמיתית נשלחה עכשיו התראה ליועצת השכבה${this.counsellorOf(sid) ? ` (${this.counsellorOf(sid)})` : ''}.`, { tone: 'info', icon: 'bell' });
+    }
   }
   copyPrev(sid: number, d: DomainKey) {
     const prev = periodOf(STUDENTS[sid].cls).prev;
     if (!prev) return;
-    let n = 0;
+    const added: [number, number][] = [];
+    let signed = false;
     this.update(() => {
       const r = this.rec(sid);
       const cur = (r.cur[d] ??= {});
-      Object.entries(r.prev[d] ?? {}).forEach(([i, v]) => { if (cur[+i] === undefined) { cur[+i] = v; n++; } });
+      Object.entries(r.prev[d] ?? {}).forEach(([i, v]) => { if (cur[+i] === undefined) { cur[+i] = v; added.push([+i, v]); } });
+      signed = !(r.by[d] ?? []).some((b) => this.isMine(b));
       this.addBy(r, d);
     });
-    this.toast(`הועתקו ${n} דירוגים מ-${prev}. עברו עליהם ושנו מה שהשתנה.`);
+    const undo = () => this.update(() => {
+      const r = this.rec(sid);
+      // only what was copied, and not what was rated differently since
+      added.forEach(([i, v]) => { if (r.cur[d]?.[i] === v) delete r.cur[d]![i]; });
+      if (signed) r.by[d] = (r.by[d] ?? []).filter((b) => !this.isMine(b));
+    });
+    this.toast(`${added.length === 1 ? 'הועתק דירוג אחד' : `הועתקו ${added.length} דירוגים`} מ-${prev}. עברו עליהם ושנו מה שהשתנה.`,
+      { tone: 'info', ...(added.length ? { undo, back: 'הדירוגים שהועתקו הוסרו.' } : {}) });
   }
   confirmRatings(sid: number, d: DomainKey) {
     this.update(() => this.addBy(this.rec(sid), d));
@@ -997,9 +1177,12 @@ export class Store {
   }
   delEntry(sid: number, sec: ListSectionKey, id: string) {
     const e = this.entry(sid, sec, id);
-    if (e) fileKeys(sec).forEach((k) => { const f = e.v[`${k}_id`]; if (f) delFile(f); });
+    if (!e) return;
+    const at = this.rec(sid).lists[sec].indexOf(e);
     this.update(() => { const r = this.rec(sid); r.lists[sec] = r.lists[sec].filter((x) => x.id !== id); });
-    this.toast('נמחק.');
+    const what = sec === 'files' ? 'הקובץ' : 'הרישום';
+    this.gone(`${what} נמחק.`, () => this.update(() => { const l = this.rec(sid).lists[sec]; if (!l.some((x) => x.id === id)) l.splice(at, 0, e); }), `${what} הוחזר.`,
+      { icon: 'trash', files: fileKeys(sec).map((k) => e.v[`${k}_id`]).filter((f): f is string => !!f) });
   }
 
   /* ---- files in the student's folder (scans and uploads) ---- */
@@ -1010,10 +1193,10 @@ export class Store {
     try {
       const { id, kept } = await putFile(f, { sid, sec });
       this.memOnly = !kept;
-      if (!kept) this.toast(`״${stem(f.name)}״ צורף, אבל הדפדפן הזה לא שומר קבצים (אולי גלישה פרטית). הקובץ יישאר רק עד סגירת הדף.`);
+      if (!kept) this.warn(`״${stem(f.name)}״ צורף, אבל לא נשמר. הדפדפן הזה לא שומר קבצים (אולי גלישה פרטית). הקובץ יישאר רק עד סגירת הדף.`);
       return { [k]: f.name, [`${k}_id`]: id, [`${k}_sz`]: String(f.size) };
     } catch {
-      this.toast(SERVER ? `לא הצלחנו להעלות את ״${stem(f.name)}״ לשרת. בדקו את החיבור לאינטרנט ונסו שוב.` : `לא הצלחנו לקרוא את ״${stem(f.name)}״. נסו שוב.`);
+      this.fail(SERVER ? `לא הצלחנו להעלות את ״${stem(f.name)}״ לשרת. בדקו את החיבור לאינטרנט ונסו שוב.` : `לא הצלחנו לקרוא את ״${stem(f.name)}״. נסו שוב.`);
       return null;
     }
   }
@@ -1042,7 +1225,7 @@ export class Store {
   myTags(): string[] { return this.data.myTags[this.me.tz] ?? []; }
   addCustomTag(sid: number, raw: string): boolean {
     const t = raw.trim();
-    if (!t) { this.toast('כתבו את התחביב או הכישור, ואז לחצו ״הוספה לרשימה שלי״.'); return false; }
+    if (!t) { this.warn('כתבו את התחביב או הכישור. ואז לחצו ״הוספה לרשימה שלי״.'); return false; }
     this.update((d) => {
       const mine = (d.myTags[this.me.tz] ??= []);
       if (!BASE_TAGS.includes(t) && !mine.includes(t)) mine.push(t);
@@ -1055,14 +1238,16 @@ export class Store {
   }
   removeMyTag(t: string) {
     const me = this.me.tz;
+    const at = this.myTags().indexOf(t);
     this.update((d) => { d.myTags[me] = (d.myTags[me] ?? []).filter((x) => x !== t); });
     if (!this.myTags().length) this.setUi({ editTags: false });
-    this.toast(`״${t}״ הוסר מהרשימה שלך. תלמידים שכבר סומן אצלם לא השתנו.`);
+    this.gone(`״${t}״ הוסר מהרשימה שלך. תלמידים שכבר סומן אצלם לא השתנו.`,
+      () => this.update((d) => { const l = (d.myTags[me] ??= []); if (!l.includes(t)) l.splice(Math.max(at, 0), 0, t); }), `״${t}״ חזר לרשימה שלך.`);
   }
   addConvo(sid: number, kind: 'student' | 'parents', date: string, text: string): boolean {
-    if (!text.trim()) { this.toast('כתבו תמצית קצרה של השיחה ואז לחצו ״הוספת שיחה״.'); return false; }
+    if (!text.trim()) { this.warn('כתבו תמצית קצרה של השיחה. ואז לחצו ״הוספת שיחה״.'); return false; }
     // a conversation is recorded after it happened: no date later than today
-    if (date > todayISO()) { this.toast('תאריך השיחה לא יכול להיות אחרי היום. בחרו את היום שבו השיחה התקיימה.'); return false; }
+    if (date > todayISO()) { this.warn('תאריך השיחה לא יכול להיות אחרי היום. בחרו את היום שבו השיחה התקיימה.'); return false; }
     this.update(() => {
       const list = this.rec(sid).convos[kind];
       list.push({ date: date || todayISO(), text: text.trim() });
@@ -1072,12 +1257,14 @@ export class Store {
   }
   /** Found again by its text: the list may have changed (someone else's update) while the question was open. */
   delConvo(sid: number, kind: 'student' | 'parents', c: ConvoDraft) {
-    this.update(() => {
+    const at = this.rec(sid).convos[kind].findIndex((x) => x.date === c.date && x.text === c.text);
+    if (at < 0) return;
+    this.update(() => { this.rec(sid).convos[kind].splice(at, 1); });
+    this.gone('השיחה נמחקה.', () => this.update(() => {
       const list = this.rec(sid).convos[kind];
-      const at = list.findIndex((x) => x.date === c.date && x.text === c.text);
-      if (at >= 0) list.splice(at, 1);
-    });
-    this.toast('השיחה נמחקה.');
+      list.splice(at, 0, { date: c.date, text: c.text });
+      list.sort((x, y) => x.date.localeCompare(y.date));
+    }), 'השיחה הוחזרה.', { icon: 'trash' });
   }
 
   /* ---- page 9: opening page ---- */
@@ -1085,8 +1272,11 @@ export class Store {
     this.update(() => { const o = this.rec(sid).opening; if (o[d] === v) delete o[d]; else o[d] = v; });
   }
   setAllOpening(sid: number, yes: boolean) {
+    const was = { ...this.rec(sid).opening };
     this.update(() => { const o = this.rec(sid).opening; DOMAIN_ORDER.forEach((d) => { if (yes) o[d] = true; else delete o[d]; }); });
-    if (yes) this.toast('כל התחומים סומנו ״כן״. אפשר לשנות כל סעיף בנפרד.');
+    const undo = () => this.update(() => { this.rec(sid).opening = was; });
+    if (yes) this.toast('כל התחומים סומנו ״כן״. אפשר לשנות כל סעיף בנפרד.', { tone: 'info', undo, back: 'הסימון הקודם חזר.' });
+    else if (Object.keys(was).length) this.gone('כל הסימונים נוקו.', undo, 'הסימון הקודם חזר.');
   }
 
   /* ---- page 20: strengths ---- */
@@ -1099,14 +1289,17 @@ export class Store {
   redraft(sid: number) {
     const r = this.rec(sid);
     const next = draftStrengths(r);
+    const was = r.strengths;
     const same = next.s === r.strengths.s && next.w === r.strengths.w;
     // nothing to replace: an approved page stays approved
     if (!same) this.update(() => { r.strengths = next; });
-    this.toast(same ? 'הטיוטה כבר מעודכנת: היא תואמת לדירוגים הנוכחיים של כל המורים.' : 'הטיוטה הוכנה מחדש מהדירוגים הנוכחיים.');
+    if (same) this.toast('הטיוטה כבר מעודכנת. היא תואמת לדירוגים הנוכחיים של כל המורים.');
+    else this.toast('הטיוטה הוכנה מחדש מהדירוגים הנוכחיים.', { tone: 'info', undo: () => this.update(() => { this.rec(sid).strengths = was; }), back: 'הטיוטה הקודמת חזרה.' });
   }
   /** Take a domain out of the draft, or put it back, without touching the teacher's other edits. */
   toggleStrengthDomain(sid: number, d: DomainKey, kind: 's' | 'w') {
     const r = this.rec(sid);
+    const was = clone(r.strengths);
     const ex = r.strengths.exclude ?? [];
     const removing = !ex.includes(d);
     const title = DOMAINS[d].title;
@@ -1127,7 +1320,8 @@ export class Store {
       }
       r.strengths.ok = false;
     });
-    this.toast(removing ? `״${title}״ הוצא מהטיוטה.` : `״${title}״ הוחזר לטיוטה.`);
+    if (removing) this.gone(`״${title}״ הוצא מהטיוטה.`, () => this.update(() => { this.rec(sid).strengths = was; }), `״${title}״ הוחזר לטיוטה.`);
+    else this.toast(`״${title}״ הוחזר לטיוטה.`);
   }
   approveStrengths(sid: number) { this.update(() => { this.rec(sid).strengths.ok = true; }); this.toast('העמוד אושר ונשמר.'); }
 
@@ -1258,7 +1452,7 @@ export class Store {
     const his = m ? 'שלו' : 'שלה';
     const places = n === 1 ? `השיבוץ ${his}` : n ? `${n} השיבוצים ${his}` : '';
     const moved = n === 1 ? (next ? `עבר ל${next.name}` : 'נשאר ריק') : (next ? `עברו ל${next.name}` : 'נשארו ריקים');
-    this.toast(`${name} ${m ? 'הוסר' : 'הוסרה'} מהמאגר ולא ${m ? 'יכול' : 'יכולה'} להיכנס יותר.${places ? ` ${places} ${moved}.` : ''}${gradeRole && !next ? ` ${gradesOf(o, gradeRole).length ? gradesLabel(gradesOf(o, gradeRole)) : 'השכבה'} בלי ${ROLE_LABEL[gradeRole]} עד שמשבצים מישהי.` : ''} מה ש${o.first} ${m ? 'מילא' : 'מילאה'} נשאר בתיקים.`);
+    this.toast(`${name} ${m ? 'הוסר' : 'הוסרה'} מהמאגר ולא ${m ? 'יכול' : 'יכולה'} להיכנס יותר.${places ? ` ${places} ${moved}.` : ''}${gradeRole && !next ? ` ${gradesOf(o, gradeRole).length ? gradesLabel(gradesOf(o, gradeRole)) : 'השכבה'} בלי ${ROLE_LABEL[gradeRole]} עד שמשבצים מישהי.` : ''} מה ש${o.first} ${m ? 'מילא' : 'מילאה'} נשאר בתיקים.`, { tone: 'bad', icon: 'signOut' });
     return null;
   }
   /**
@@ -1400,7 +1594,7 @@ export class Store {
   setDeadline(iso: string | null, notify: string[] = []) {
     if (!this.setsDeadline) return;
     const { min, max } = this.deadlineRange();
-    if (iso && (!/^\d{4}-\d{2}-\d{2}$/.test(iso) || iso < min || iso > max)) { this.toast(`בחרו תאריך בין ${fmtDate(min)} ל-${fmtDate(max)}.`); return; }
+    if (iso && (!/^\d{4}-\d{2}-\d{2}$/.test(iso) || iso < min || iso > max)) { this.warn(`בחרו תאריך בין ${fmtDate(min)} ל-${fmtDate(max)}.`); return; }
     const to = [...new Set(notify)];
     this.update((d) => {
       const sc: School = { ...this.school };
@@ -1409,6 +1603,7 @@ export class Store {
       applySchool(sc, d.pupils);
       if (to.length) (d.msgs ??= []).push({ id: `msg-${Date.now()}`, date: todayISO(), from: this.me.name, fromTitle: this.titleOf(this.me), to, text: this.deadlineMsg(this.deadlineISO()) });
     });
+    this.knowBell();
     const sent = !to.length ? '' : to.length === 1 ? ` ההודעה נשלחה ל${to[0]}.` : ` ההודעה נשלחה ל-${to.length} מורים.`;
     this.toast(`מועד המילוי עודכן: כל המורים צריכים להגיש את התיקים עד ${fmtDate(PERIOD.deadline)}.${sent}`);
   }
@@ -1497,7 +1692,7 @@ export class Store {
       void (async () => {
         await this.sync.flush();
         const r = await api('/api/demo/reset', { body: {} });
-        if (!r.ok) { this.toast(r.error); return; }
+        if (!r.ok) { this.fail(r.error); return; }
         clearFiles();
         await this.enter(false);
         this.toast('נתוני ההדגמה אופסו, אצל כולם.');

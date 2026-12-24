@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { useStore } from './store';
+import { Banner } from './components/Banner';
 import { Login } from './components/Login';
 import { Shell } from './components/Shell';
 
@@ -22,6 +23,8 @@ export function App() {
     const tick = setInterval(() => {
       // 1.7: the school year moves up by itself, even with the app open
       s.catchUp();
+      // and what the day itself brings to the bell (the deadline getting close)
+      s.watchBell();
       if (s.ui.user && Date.now() - s.lastActive > IDLE_MS) s.logout('נותקת אוטומטית אחרי 15 דקות בלי פעילות. היכנסו שוב כדי להמשיך.');
     }, 30_000);
     window.addEventListener('pointerdown', touch);
@@ -35,7 +38,7 @@ export function App() {
   return (
     <>
       {s.booting ? <main className="login wrap"><p className="muted" role="status">טוען…</p></main> : s.ui.user ? <Shell /> : <Login />}
-      <div id="toast" role="status" aria-live="polite" hidden={!s.ui.toast}>{s.ui.toast}</div>
+      <Banner />
     </>
   );
 }

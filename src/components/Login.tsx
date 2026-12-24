@@ -273,7 +273,7 @@ function DemoLogin() {
               {a.err && <p className="err">{a.err}</p>}
               <button className="btn primary" type="submit">כניסה למערכת</button>
               <div className="row">
-                <button className="btn link" type="button" onClick={() => s.toast('בגרסה האמיתית נשלח עכשיו קוד חדש ב-SMS. בגרסת ההדגמה הקוד הוא 123456.')}>לא קיבלתי קוד, שלחו שוב</button>
+                <button className="btn link" type="button" onClick={() => s.toast('בגרסה האמיתית נשלח עכשיו קוד חדש ב-SMS. בגרסת ההדגמה הקוד הוא 123456.', { tone: 'info' })}>לא קיבלתי קוד, שלחו שוב</button>
                 <button className="btn link" type="button" onClick={() => s.setUi({ auth: { step: 'id', id: '', err: '' } })}>חזרה</button>
               </div>
             </form>

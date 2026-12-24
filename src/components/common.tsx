@@ -13,6 +13,17 @@ export const Bar = ({ pct }: { pct: number }) => (
   <div className="bar" aria-hidden="true"><i style={{ width: `${pct}%` }} /></div>
 );
 
+/** A share filled, as a ring with the percentage in it. */
+export const Ring = ({ pct }: { pct: number }) => (
+  <span className="ring">
+    <svg viewBox="0 0 40 40" aria-hidden="true">
+      <circle cx="20" cy="20" r="18" />
+      {pct > 0 && <circle className="on" cx="20" cy="20" r="18" pathLength="100" strokeDasharray={`${pct} 100`} />}
+    </svg>
+    <b className="num">{pct}%</b>
+  </span>
+);
+
 export const StatusChip = ({ status }: { status: Status }) => <span className={`chip ${status}`}>{STATUS_LABEL[status]}</span>;
 
 export function DeadlineCard() {
@@ -27,6 +38,22 @@ export function DeadlineCard() {
         <span>{d > 0 ? <>ימים נשארו<br />עד {fmtDate(PERIOD.deadline)}</> : 'המועד עבר'}</span>
       </div>
       {s.setsDeadline && <div><button className="btn sm quiet" onClick={() => setEdit(true)}>שינוי המועד</button></div>}
+      {edit && <DeadlineDialog onClose={() => setEdit(false)} />}
+    </div>
+  );
+}
+
+/** The same date as a cube on the home page. */
+export function DeadlineCube() {
+  const s = useStore();
+  const d = daysLeft();
+  const [edit, setEdit] = useState(false);
+  return (
+    <div className="card cube due">
+      <span className="cube-lbl">מועד המילוי</span>
+      <b className="cube-big num">{fmtDate(PERIOD.deadline).slice(0, 5)}</b>
+      <span className="small">{d < 0 ? 'המועד עבר' : d === 0 ? 'היום היום האחרון' : d === 1 ? 'נשאר יום אחד' : d === 2 ? 'נשארו יומיים' : <>נשארו <span className="num">{d}</span> ימים</>}</span>
+      {s.setsDeadline && <button className="btn link" onClick={() => setEdit(true)}>שינוי המועד</button>}
       {edit && <DeadlineDialog onClose={() => setEdit(false)} />}
     </div>
   );
@@ -232,6 +259,13 @@ const ICONS = {
   note: 'M6.5 4h11A1.5 1.5 0 0 1 19 5.5v13a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 18.5v-13A1.5 1.5 0 0 1 6.500 4zM9 8.5h6M9 12h6M9 15.5h3.5',
   upload: 'M12 15.500V4.500M7.500 9 12 4.500 16.500 9M4.500 15.500v2.500a1.500 1.500 0 0 0 1.500 1.500h12a1.500 1.500 0 0 0 1.500-1.500v-2.500',
   test: 'M4.500 6.500 6 8l2.500-3M4.500 13.500 6 15l2.500-3M12 6.500h8M12 13.500h8M5 19.500h15',
+  plus: 'M12 5v14M5 12h14',
+  check: 'M5 12.5l4.5 4.5L19 7.5',
+  trash: 'M5 7h14M10 7V4.500h4V7M7 7l.8 12.500h8.400L17 7M10.500 10.500v5.500M13.500 10.500v5.500',
+  alert: 'M12 6v7.500M12 17.500h.01',
+  clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7.500V12l3 2',
+  bell: 'M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 2h-15zM10 20.500a2.200 2.200 0 0 0 4 0',
+  close: 'M7 7l10 10M17 7L7 17',
   pencil: 'M4.500 19.500l1-4L16 5a1.800 1.800 0 0 1 2.600 0l.4.4a1.800 1.800 0 0 1 0 2.600L8.500 18.500zM14 7l3 3',
   eye: 'M2.5 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
   eyeOff: 'M4 4l16 16M10 5.700a8.800 8.800 0 0 1 2-.2c6 0 9.500 6.500 9.500 6.500a16 16 0 0 1-3 3.700M6.300 7.200A15.500 15.500 0 0 0 2.500 12S6 18.500 12 18.500a9 9 0 0 0 4-1M10 9.800a3 3 0 0 0 4.200 4.200',
@@ -244,6 +278,12 @@ export const Icon = ({ name, size = 21 }: { name: IconName; size?: number }) => 
     <path d={ICONS[name]} />
   </svg>
 );
+
+/** Two letters for a round picture: first name and last name. */
+export function initials(name: string) {
+  const w = name.trim().split(/\s+/);
+  return (w[0]?.[0] ?? '') + (w.length > 1 ? w[w.length - 1][0] : '');
+}
 
 /** Three lines: the menu icon. */
 export const Burger = () => (

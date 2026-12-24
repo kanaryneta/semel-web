@@ -435,7 +435,7 @@ function RemoveDialog({ name, onClose }: { name: string; onClose: () => void }) 
   const ready = !move || !!to;
   return (
     <ConfirmDialog title={`הסרה של ${name} מהמאגר`} danger yes={ready ? (move ? `להסיר ולהעביר ל${to}` : 'להסיר מהמאגר') : 'בחרו מי מקבל/ת את השיבוצים'}
-      onYes={() => { if (!ready) return; const bad = s.removeUser(name, move ? to : null); if (bad) s.toast(bad); }} onClose={onClose}>
+      onYes={() => { if (!ready) return; const bad = s.removeUser(name, move ? to : null); if (bad) s.warn(bad); }} onClose={onClose}>
       <div className="stack">
         <p>
           {name} לא {m ? 'יוכל' : 'תוכל'} להיכנס יותר למערכת{SERVER ? `, והסיסמה ${m ? 'שלו' : 'שלה'} תימחק` : ''}. מה ש{u.first} כבר {m ? 'מילא' : 'מילאה'} נשאר בתיקים, {m ? 'בשמו' : 'בשמה'}.

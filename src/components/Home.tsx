@@ -3,7 +3,7 @@ import { HOME_SUB, STUDENTS } from '../config/demoSchool';
 import { byName, nameHas, pctOf } from '../lib/util';
 import { store, useStore } from '../store';
 import type { SectionKey, Student, Unit } from '../types';
-import { Bar, DeadlineCard, SearchBox, StudentRow } from './common';
+import { Bar, DeadlineCard, DeadlineCube, Ring, SearchBox, StudentRow } from './common';
 import { QuickActions } from './QuickActions';
 import { Slide } from './Slide';
 
@@ -25,13 +25,10 @@ function ResumeCard() {
     what = `מילוי מהיר · ${u.label}${p.cls ? ` · ${p.cls}` : ''} · ${DOMAINS[d].title} · היגד ${p.idx + 1}`;
   }
   return (
-    <div className="card resume">
-      <div className="stack" style={{ gap: '.15rem' }}>
-        <b>להמשיך מאיפה שעצרת</b>
-        <span className="muted">{what}</span>
-      </div>
-      <button className="btn primary" onClick={() => s.resume()}>להמשיך ←</button>
-    </div>
+    <button className="card resume" onClick={() => s.resume()}>
+      <span className="resume-what"><span className="small muted">להמשיך מאיפה שעצרת</span><b>{what}</b></span>
+      <span className="resume-go" aria-hidden="true">להמשיך</span>
+    </button>
   );
 }
 
@@ -43,6 +40,22 @@ function unitStats(ids: number[]) {
     complete: ps.filter((p) => p.status === 'done').length,
     n: ids.length,
   };
+}
+
+/** The home page's two cubes, side by side on a phone too: how much is filled, and the date to finish by. */
+function HomeCubes({ all }: { all: ReturnType<typeof unitStats> }) {
+  const pct = pctOf(all.done, all.total);
+  return (
+    <div className="cubes">
+      <div className="card cube">
+        <span className="cube-lbl">ההתקדמות שלך</span>
+        <b className="cube-big num">{pct}%</b>
+        <Bar pct={pct} />
+        <span className="small"><span className="num">{all.done}</span> מתוך <span className="num">{all.total}</span> פרקים</span>
+      </div>
+      <DeadlineCube />
+    </div>
+  );
 }
 
 /** First screen: the teacher's grades (only those she works in), then a grade's classes and groups, then a class. One class: straight to it. */
@@ -96,16 +109,17 @@ export function HomeView() {
           {sameSecs && <> הפרקים שלך בכל תיק: <b>{secList(s.unitSecs(units[0]))}</b>.</>}
         </p>
       </div>
-      {!multi && <><ResumeCard /><QuickActions /></>}
-      <div className="hero-row duo">
-        <div className="card stack prog">
-          <div className="spread"><b>ההתקדמות שלך {multi ? `בשכבת ${grade}` : `בכל ה${plural}`}</b><span className="num muted">{all.done} מתוך {all.total} פרקים</span></div>
-          <span className="big num prog-pct">{pctOf(all.done, all.total)}%</span>
-          <Bar pct={pctOf(all.done, all.total)} />
-          <p className="small muted"><span className="num">{all.complete}</span> מתוך {all.n} תיקים הושלמו<span className="prog-note"> · מופיעים רק תלמידים שברשימת תיקי הסמ״ל</span></p>
+      {multi ? (
+        <div className="hero-row duo">
+          <div className="card stack prog">
+            <div className="spread"><b>ההתקדמות שלך בשכבת {grade}</b><span className="num muted">{all.done} מתוך {all.total} פרקים</span></div>
+            <span className="big num prog-pct">{pctOf(all.done, all.total)}%</span>
+            <Bar pct={pctOf(all.done, all.total)} />
+            <p className="small muted"><span className="num">{all.complete}</span> מתוך {all.n} תיקים הושלמו<span className="prog-note"> · מופיעים רק תלמידים שברשימת תיקי הסמ״ל</span></p>
+          </div>
+          <DeadlineCard />
         </div>
-        <DeadlineCard />
-      </div>
+      ) : <><ResumeCard /><HomeCubes all={all} /><QuickActions /></>}
       <div className="spread"><h2>{grp ? 'הקבוצות' : 'הכיתות'} {multi ? `בשכבת ${grade}` : 'שלי'}</h2><SearchBox placeholder={`חיפוש תלמיד ב${multi ? `שכבת ${grade}` : `כל ה${plural}`}`} /></div>
       {s.ui.q ? (
         <div className="students">
@@ -142,57 +156,38 @@ function GradesView({ grades }: { grades: string[] }) {
   const s = useStore();
   const units = s.units();
   const home = units.find((u) => u.sub === HOME_SUB);
-  const myIds = [...new Set(units.flatMap((u) => u.ids))];
-  const all = unitStats(myIds);
-  const hits = s.ui.q ? myIds.map((i) => STUDENTS[i]).filter((st) => nameHas(st, s.ui.q)).sort(byClass) : [];
+  const all = unitStats([...new Set(units.flatMap((u) => u.ids))]);
   return (
     <div className="stack" style={{ gap: '1.5rem' }}>
-      <div className="stack" style={{ gap: '.4rem' }}>
+      <div className="stack" style={{ gap: '.2rem' }}>
         <h1>שלום, {s.role.first}</h1>
-        <p className="muted">יש לך <b className="num">{myIds.length}</b> תלמידים עם תיק סמ״ל ב-{grades.length} שכבות. בוחרים שכבה, ואז כיתה.</p>
+        <p className="muted"><span className="num">{all.n}</span> תלמידים עם תיק סמ״ל, ב-{grades.length} שכבות</p>
       </div>
       <ResumeCard />
+      <HomeCubes all={all} />
       <QuickActions />
-      <div className="hero-row duo">
-        <div className="card stack prog">
-          <div className="spread"><b>ההתקדמות שלך בכל השכבות</b><span className="num muted">{all.done} מתוך {all.total} פרקים</span></div>
-          <span className="big num prog-pct">{pctOf(all.done, all.total)}%</span>
-          <Bar pct={pctOf(all.done, all.total)} />
-          <p className="small muted"><span className="num">{all.complete}</span> מתוך {all.n} תיקים הושלמו<span className="prog-note"> · מופיעים רק תלמידים שברשימת תיקי הסמ״ל</span></p>
-        </div>
-        <DeadlineCard />
-      </div>
       {/* a homeroom teacher's own class, above the grades */}
-      {!s.ui.q && home && <UnitCard u={home} showSecs={false} home />}
-      <div className="spread"><h2>השכבות שלי</h2><SearchBox placeholder="חיפוש תלמיד בכל השכבות" /></div>
-      {s.ui.q ? (
-        <div className="students">
-          {hits.length ? hits.map((st) => <StudentRow key={st.i} st={st} showCls />) : <p className="muted">לא נמצאו תלמידים בשם הזה.</p>}
-        </div>
-      ) : (
-        <div className="units">
+      {home && <UnitCard u={home} showSecs={false} home />}
+      <section className="stack" aria-labelledby="grades-h">
+        <h2 id="grades-h">השכבות שלי</h2>
+        <div className="grade-cards">
           {grades.map((g) => {
             const us = units.filter((u) => u.grade === g);
             const st = unitStats([...new Set(us.flatMap((u) => u.ids))]);
-            const left = st.n - st.complete;
             const names = us.map((u) => (u.group ? u.label : u.cls ?? u.label));
-            const isHome = us.some((u) => u.sub === HOME_SUB);
             return (
-              <div className="card unit go" key={g}>
-                <div className="spread">
-                  <h3 className="unit-name"><button className="stretch" onClick={() => (us.length === 1 ? s.openUnit(us[0].key) : s.go('home', { q: '', grade: g }))}>שכבת {g}</button></h3>
-                  {!st.n ? <span className="chip empty">אין תיקים</span> : left ? <span className="chip partial">{left} טרם הושלמו</span> : <span className="chip done">הכול הושלם</span>}
-                </div>
-                <p className="small muted">{names.join(' · ')} · <span className="num">{st.n}</span> תיקי סמ״ל{isHome && ' · כאן כיתת החינוך שלך'}</p>
-                <div className="unit-foot">
-                  <Bar pct={pctOf(st.done, st.total)} />
-                  <div className="spread small"><span className="muted num">{st.done} מתוך {st.total} פרקים מולאו</span><span className="go-cta" aria-hidden="true">{us.length === 1 ? (us[0].group ? 'לקבוצה' : 'לכיתה') : `ל-${us.length} ה${us.every((u) => u.group) ? 'קבוצות' : 'כיתות'}`} ←</span></div>
-                </div>
-              </div>
+              <button className="card grade-card" key={g} onClick={() => (us.length === 1 ? s.openUnit(us[0].key) : s.go('home', { q: '', grade: g }))}>
+                <Ring pct={pctOf(st.done, st.total)} />
+                <span className="grade-txt">
+                  <b>שכבת {g}</b>
+                  <span className="small muted">{names.join(' · ')} · {st.n === 1 ? 'תיק אחד' : st.n ? <><span className="num">{st.n}</span> תיקים</> : 'אין תיקים'}</span>
+                </span>
+                <span className="chev" aria-hidden="true" />
+              </button>
             );
           })}
         </div>
-      )}
+      </section>
     </div>
   );
 }

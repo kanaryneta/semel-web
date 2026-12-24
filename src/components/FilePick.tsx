@@ -27,7 +27,7 @@ export function AddFile({ onFiles, scanName, multiple, compact }: {
     const fs = Array.from(list ?? []);
     const big = fs.filter((f) => f.size > max);
     const ok = fs.filter((f) => f.size <= max).slice(0, multiple ? undefined : 1);
-    if (big.length) s.toast(`${big.map((f) => `״${f.name}״`).join(', ')} ${big.length === 1 ? 'גדול' : 'גדולים'} מדי (עד ${fmtSize(max)}). אפשר לסרוק מחדש או לכווץ.`);
+    if (big.length) s.warn(`${big.map((f) => `״${f.name}״`).join(', ')} ${big.length === 1 ? 'גדול' : 'גדולים'} מדי (עד ${fmtSize(max)}). אפשר לסרוק מחדש או לכווץ.`);
     if (ok.length) onFiles(ok);
   };
 
@@ -92,7 +92,7 @@ export function FileChip({ name, id, size, onReplace, onRemove, scanName }: {
           <b className="filename" title={name}>{stem(name)}</b>
           <span className="small muted">{id ? (size ? <bdi>{fmtSize(+size)}</bdi> : 'שמור בתיק') : 'מנתוני ההדגמה: נשמר רק שם הקובץ'}</span>
         </span>
-        {id && <button className="btn sm" onClick={async () => { if (!(await openFile(id, name))) s.toast('הקובץ לא נמצא בדפדפן הזה. אפשר להעלות אותו שוב.'); }}>פתיחה</button>}
+        {id && <button className="btn sm" onClick={async () => { if (!(await openFile(id, name))) s.fail('הקובץ לא נמצא בדפדפן הזה. אפשר להעלות אותו שוב.'); }}>פתיחה</button>}
       </div>
       <div className="row">
         <button className="btn link sm" aria-expanded={swap} onClick={() => setSwap(!swap)}>{swap ? 'ביטול ההחלפה' : 'החלפת הקובץ'}</button>

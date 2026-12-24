@@ -51,7 +51,7 @@ const BY_ROLE: Partial<Record<RoleKey, Action[]>> = {
   hachala: [ACT.interventions, ACT.files],
 };
 
-/** "פעולות מהירות": the things a teacher adds most often, each one student away. Each role starts with its usual ones; "עריכה" adds or removes. */
+/** "פעולות מהירות": the things a teacher adds most often, each one student away. Each role starts with its usual ones; the last circle adds or removes. */
 export function QuickActions() {
   const s = useStore();
   const [open, setOpen] = useState<Action | null>(null);
@@ -134,17 +134,17 @@ export function QuickActions() {
 
   return (
     <section aria-labelledby="quick-h">
-      <div className="quick-head">
-        <h2 id="quick-h">פעולות מהירות</h2>
-        <button className="btn link quick-edit" onClick={() => setEdit(true)} aria-label="עריכת הפעולות המהירות: הוספה והסרה"><Icon name="pencil" size={17} />עריכה</button>
-      </div>
+      <h2 id="quick-h">פעולות מהירות</h2>
       <div className="quick-btns">
-        {shown.map((a) => <button key={a.key} className="btn" aria-label={a.label} onClick={() => press(a)}>
-            <Icon name={a.icon} size={19} />
-            {/* "תיעוד" is dropped before a conversation, so the usual two fit one line on a phone */}
+        {shown.map((a) => <button key={a.key} className="quick" aria-label={a.label} onClick={() => press(a)}>
+            <span className={`quick-ico q-${a.icon}`}><Icon name={a.icon} size={26} /></span>
+            {/* "תיעוד" is dropped before a conversation, so the name stays short under its circle */}
             {a.label.replace(/^תיעוד (?=שיח)/, '')}
           </button>)}
-        {!shown.length && <span className="small muted">אין פעולות שמורות. לוחצים על ״עריכה״ כדי להוסיף.</span>}
+        <button className="quick" aria-label="הוספה והסרה של פעולות מהירות" onClick={() => setEdit(true)}>
+          <span className="quick-ico q-add"><Icon name="plus" size={26} /></span>
+          {shown.length ? 'עריכה' : 'הוספה'}
+        </button>
       </div>
       {edit && (
         <Drawer up label="הפעולות המהירות שלי" title="הפעולות המהירות שלי" sub="מסמנים מה יופיע במסך הבית. רק את/ה רואה את הבחירה הזו." onClose={() => setEdit(false)}>

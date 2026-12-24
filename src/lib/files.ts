@@ -108,7 +108,7 @@ export async function getFile(id: string): Promise<Blob | undefined> {
   return new Blob([v.buf], { type: v.type });
 }
 export const delFile = (id: string) => {
-  if (SERVER) return fetch(fileUrl(id), { method: 'DELETE', credentials: 'same-origin' }).then(() => undefined, () => undefined);
+  if (SERVER) return fetch(fileUrl(id), { method: 'DELETE', credentials: 'same-origin', keepalive: true }).then(() => undefined, () => undefined);
   mem.delete(id);
   return tx('readwrite', (s) => s.delete(id)).catch(() => undefined);
 };

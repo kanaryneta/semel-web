@@ -43,7 +43,7 @@ function Conversations({ sid, kind, title }: { sid: number; kind: 'student' | 'p
       </div>
       {del && (
         <ConfirmDialog title="למחוק את השיחה?" yes="מחיקה" danger onYes={() => s.delConvo(sid, kind, del)} onClose={() => setDel(null)}>
-          <p>השיחה מ-<span className="num">{fmtDate(del.date)}</span> תימחק מהתיק, ואי אפשר לשחזר אותה:</p>
+          <p>השיחה מ-<span className="num">{fmtDate(del.date)}</span> תימחק מהתיק. להחזיר אותה אפשר רק מיד אחרי המחיקה, ב״ביטול״:</p>
           <p className="muted">״{del.text}״</p>
         </ConfirmDialog>
       )}

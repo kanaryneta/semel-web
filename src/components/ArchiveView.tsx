@@ -257,7 +257,7 @@ function ArchiveEntry({ a, open, onToggle }: { a: ArchivedFile; open: boolean; o
           </div>
           <div className="spread">
             <span className="small muted">התיק נסגר והועבר לארכיון ב-<span className="num">{fmtDate(a.closed)}</span> · לקריאה בלבד</span>
-            <button className="btn sm" onClick={() => s.toast('בגרסה האמיתית נפתח כאן התיק המלא כפי שנסגר בסוף ט׳ (PDF).')}>פתיחת התיק המלא</button>
+            <button className="btn sm" onClick={() => s.toast('בגרסה האמיתית נפתח כאן התיק המלא כפי שנסגר בסוף ט׳ (PDF).', { tone: 'info' })}>פתיחת התיק המלא</button>
           </div>
         </div>
       )}

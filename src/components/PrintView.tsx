@@ -63,7 +63,7 @@ function SaveFile({ sheet, name, none }: { sheet: { current: HTMLElement | null 
       if ((await deliver(file)) === 'tap') setReady(file);
     } catch (e) {
       console.error('export', e);
-      s.toast('לא הצלחנו להכין את הקובץ. בדקו את החיבור לאינטרנט ונסו שוב.');
+      s.fail('לא הצלחנו להכין את הקובץ. בדקו את החיבור לאינטרנט ונסו שוב.');
     }
     setBusy(null);
   };

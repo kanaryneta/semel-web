@@ -7,7 +7,7 @@ import { useStore, type Notif } from '../store';
 import { ArchiveView } from './ArchiveView';
 import { BulkView } from './BulkView';
 import { ClassView } from './ClassView';
-import { Icon } from './common';
+import { Icon, initials } from './common';
 import { Dashboard } from './Dashboard';
 import { FindStudent } from './FindStudent';
 import { HomeView, UnitView } from './Home';
@@ -110,9 +110,8 @@ function Bell() {
   // the number on the app's icon, and the phone's notifications that were read already
   const unreadKey = unread.map((n) => n.id).join('|');
   useEffect(() => { if (SERVER) void showBell(unreadKey ? unreadKey.split('|') : []); }, [unreadKey]);
-  /** a password-reset request opened from the bell */
-  const [resetTz, setResetTz] = useState<string | null>(null);
-  const resetUser = resetTz ? s.userByTz(resetTz) : undefined;
+  /** a password-reset request opened from the bell or from its banner */
+  const resetUser = s.ui.resetFor ? s.userByTz(s.ui.resetFor) : undefined;
   return (
     <>
     <Pop id="bell-panel" label={unread.length ? `התראות, ${unread.length} חדשות` : 'התראות'} face={<BellIcon />} badge={unread.length}
@@ -127,7 +126,7 @@ function Bell() {
             <ul className="notif-list">
               {list.map((n) => (
                 <li key={n.id}>
-                  <button className={`notif ${fresh.has(n.id) ? 'new' : ''}`} onClick={() => { close(); if (n.kind === 'reset' && n.tz) setResetTz(n.tz); else s.openNotif(n); }}>
+                  <button className={`notif ${fresh.has(n.id) ? 'new' : ''}`} onClick={() => { close(); s.openNotif(n); }}>
                     <i className={`notif-dot ${KIND_MARK[n.kind]}`} aria-hidden="true" />
                     <span className="notif-txt">
                       <b>{n.text}</b>
@@ -167,16 +166,10 @@ function Bell() {
         </>
       )}
     </Pop>
-    {resetUser && <ResetDialog user={resetUser} onClose={() => setResetTz(null)}
+    {resetUser && <ResetDialog user={resetUser} onClose={() => s.setUi({ resetFor: null })}
       intro={`${resetUser.first} ביקש/ה בדף הכניסה סיסמה זמנית. כתבו סיסמה זמנית ואמרו אותה ל${resetUser.first} באופן אישי.`} />}
     </>
   );
-}
-
-/** Two letters for the round user button: first name and last name. */
-function initials(name: string) {
-  const w = name.trim().split(/\s+/);
-  return (w[0]?.[0] ?? '') + (w.length > 1 ? w[w.length - 1][0] : '');
 }
 
 /** On a phone: the names under the icons of the floating bar. */

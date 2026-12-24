@@ -65,7 +65,7 @@ function Field({ f, vals, set, setMany, st, r, sid, idp }: FieldsProps & { f: Fi
     case 'preset': {
       const press = () => {
         const add = typeof f.apply === 'function' ? f.apply(r) : f.apply ?? {};
-        if (!Object.keys(add).length) { s.toast('עדיין אין בתיק דירוגים שאפשר להציע מהם. אפשר לבחור ידנית.'); return; }
+        if (!Object.keys(add).length) { s.warn('עדיין אין בתיק דירוגים שאפשר להציע מהם. אפשר לבחור ידנית.'); return; }
         setMany(add);
       };
       return <div className="field wide preset" id={id}><button className="btn sm" onClick={press}>✓ {f.l}</button></div>;
@@ -177,8 +177,9 @@ function Field({ f, vals, set, setMany, st, r, sid, idp }: FieldsProps & { f: Fi
         if (!s.memOnly) s.toast(`״${stem(fl.name)}״ נשמר בתיק של ${st.first}.`);
       };
       const remove = () => {
-        if (old) delFile(old);
+        const was = { [f.k!]: v, [`${f.k}_id`]: old ?? '', [`${f.k}_sz`]: vals[`${f.k}_sz`] ?? '' };
         setMany({ [f.k!]: '', [`${f.k}_id`]: '', [`${f.k}_sz`]: '' });
+        s.fileRemoved(v, old, () => setMany(was));
       };
       const scanName = `סריקה ${st.first} ${st.last} ${fmtDate(new Date())}`;
       return (
@@ -201,7 +202,7 @@ function Field({ f, vals, set, setMany, st, r, sid, idp }: FieldsProps & { f: Fi
             <div>
               <button className="btn sm quiet" onClick={() => {
                 const t = f.prefill!.from(r);
-                if (filled(t)) set(f.k!, t); else s.toast('עדיין אין בתיק מה להעתיק לכאן.');
+                if (filled(t)) set(f.k!, t); else s.warn('עדיין אין בתיק מה להעתיק לכאן.');
               }}>{f.prefill.label}</button>
             </div>
           )}

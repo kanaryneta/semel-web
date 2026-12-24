@@ -91,10 +91,10 @@ export function StudentView() {
     const w = was.current;
     if (w.sid === sid && w.file !== 'done' && p.status === 'done') {
       setJust(sec);
-      s.toast(`✓ סיימת את כל הפרקים שלך בתיק של ${st.first}`);
+      s.cheer(`סיימת את כל הפרקים שלך בתיק של ${st.first}`);
     } else if (w.sid === sid && w.sec === sec && w.page !== 'done' && curState === 'done') {
       setJust(sec);
-      s.toast(`✓ הפרק "${SECTIONS[sec].title}" הושלם`);
+      s.cheer(`הפרק ״${SECTIONS[sec].title}״ הושלם`);
     }
     was.current = { sid, sec, page: curState, file: p.status };
   });
