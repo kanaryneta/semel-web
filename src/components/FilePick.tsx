@@ -40,10 +40,12 @@ export function AddFile({ onFiles, scanName, multiple, compact }: {
   if (phone) {
     return (
       <div className={`addfile phone${compact ? ' compact' : ''}`}>
-        <button className={`btn primary${compact ? ' sm' : ''} scan-btn`} onClick={() => setScan(true)}>
-          <CamIcon />סריקה במצלמה
+        <button className="save-as scan" type="button" aria-label="סריקה במצלמה" onClick={() => setScan(true)}>
+          <span className="save-ico"><CamIcon /></span><span aria-hidden="true">סריקה</span>
         </button>
-        <button className={`btn quiet${compact ? ' sm' : ''}`} onClick={() => pick.current?.click()}>קובץ מהטלפון</button>
+        <button className="save-as pick" type="button" aria-label="קובץ מהטלפון" onClick={() => pick.current?.click()}>
+          <span className="save-ico"><FolderIcon /></span><span aria-hidden="true">קובץ</span>
+        </button>
         {input}
         {scanner}
       </div>
@@ -103,9 +105,21 @@ export function FileChip({ name, id, size, onReplace, onRemove, scanName }: {
   );
 }
 
+/* in colour, beside the Word and PDF buttons of the full file */
 const CamIcon = () => (
-  <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
-    <path d="M4 8h3l1.6-2.4h6.8L17 8h3v11H4z" /><circle cx="12" cy="13" r="3.6" />
+  <svg viewBox="0 0 32 32" width="36" height="36" aria-hidden="true" focusable="false">
+    <path d="M11 9l2-3.500h6L21 9z" fill="#125F6C" />
+    <rect x="3" y="9" width="26" height="18" rx="3.500" fill="#1F8A9B" />
+    <path d="M3 14h26v4H3z" fill="#125F6C" />
+    <circle cx="16" cy="18" r="6.500" fill="#fff" /><circle cx="16" cy="18" r="4.500" fill="#F0B441" /><circle cx="14.500" cy="16.500" r="1.200" fill="#fff" />
+  </svg>
+);
+const FolderIcon = () => (
+  <svg viewBox="0 0 32 32" width="36" height="36" aria-hidden="true" focusable="false">
+    <path d="M4 26V8a2 2 0 0 1 2-2h6l3 3.500h11a2 2 0 0 1 2 2V26z" fill="#C98516" />
+    <rect x="8" y="4" width="15" height="17" rx="1.500" fill="#fff" stroke="#1F8A9B" strokeWidth="1.300" />
+    <path d="M11 8h9M11 11h6" stroke="#1F8A9B" strokeWidth="1.400" strokeLinecap="round" />
+    <path d="M3 15h26v10.500a2.500 2.500 0 0 1-2.500 2.500h-21A2.500 2.500 0 0 1 3 25.500z" fill="#F0B441" />
   </svg>
 );
 const UpIcon = () => (
