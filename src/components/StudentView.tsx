@@ -4,7 +4,7 @@ import { DOT, SECTIONS, STATUS_LABEL, countsNow, isDomain } from '../config/tik'
 import { STUDENTS } from '../config/demoSchool';
 import { pctOf } from '../lib/util';
 import { useStore } from '../store';
-import { Avatar, Bar, Burger, Crumbs, Drawer, SaveStatus, StatusChip } from './common';
+import { Avatar, Bar, Burger, Crumbs, Drawer, Icon, SaveStatus, StatusChip } from './common';
 import { FormSection } from './sections/FormSection';
 import { HobbiesSection } from './sections/HobbiesSection';
 import { ListSection } from './sections/ListSection';
@@ -60,6 +60,7 @@ export function StudentView() {
   // pages the opening page marked "fine": nobody fills them, so they fold into one line and "next" skips them
   const skipped = ordered.filter((x) => isDomain(x) && s.secState(sid, x) === 'skipped');
   const flow = ordered.filter((x) => x === sec || !skipped.includes(x));
+  const prev = flow[flow.indexOf(sec) - 1];
   const next = flow[flow.indexOf(sec) + 1];
   const [showSkipped, setShowSkipped] = useState(false);
   const skippedOpen = showSkipped || skipped.includes(sec);
@@ -222,10 +223,11 @@ export function StudentView() {
           <SectionBody key={`${sid}-${sec}`} sid={sid} sec={sec} />
           <div className="sec-foot">
             {sec === 'hobbies' && s.hasConvoDraft(sid) ? <span className="saved fail">יש שיחה שעוד לא נוספה לתיק</span> : <SaveStatus />}
-            <div className="row">
-              {next && <button className="btn primary" onClick={() => go(next)}>לפרק הבא: {SECTIONS[next].title} ←</button>}
-              <button className={`btn ${next ? 'quiet' : 'primary'}`} onClick={() => s.openStudent(nextSid)}>לתלמיד/ה הבא/ה: {STUDENTS[nextSid].first} ←</button>
-            </div>
+            <nav className="pager" aria-label="מעבר בין פרקים">
+              {prev && <button className="pager-prev" aria-label={`לפרק הקודם: ${SECTIONS[prev].title}`} onClick={() => go(prev)}><Icon name="right" />הקודם</button>}
+              {next && <button className="pager-next" onClick={() => go(next)}><span><small>הפרק הבא</small>{SECTIONS[next].title}</span><Icon name="left" /></button>}
+            </nav>
+            <button className="pager-student" onClick={() => s.openStudent(nextSid)}><Icon name="person" /><span><small>התלמיד/ה הבא/ה</small>{STUDENTS[nextSid].first} {STUDENTS[nextSid].last}</span></button>
           </div>
         </section>
       </div>
