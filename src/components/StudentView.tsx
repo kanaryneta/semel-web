@@ -211,12 +211,12 @@ export function StudentView() {
         <section className="card stack sec-card" style={{ gap: '1.25rem' }} aria-label={SECTIONS[sec].title}>
           <SectionBody key={`${sid}-${sec}`} sid={sid} sec={sec} />
           <div className="sec-foot">
-            {sec === 'hobbies' && s.hasConvoDraft(sid) ? <span className="saved fail">יש שיחה שעוד לא נוספה לתיק</span> : <SaveStatus />}
+            {sec === 'hobbies' && s.hasConvoDraft(sid) ? <span className="saved fail">יש שיחה שעוד לא נוספה לתיק</span> : s.saveOk === false && <SaveStatus />}
             <nav className="pager" aria-label="מעבר בין פרקים">
               {prev && <button className="pager-prev" aria-label={`לפרק הקודם: ${SECTIONS[prev].title}`} onClick={() => go(prev)}><Icon name="right" />הקודם</button>}
-              {next && <button className="pager-next" onClick={() => go(next)}><span><small>הפרק הבא</small>{SECTIONS[next].title}</span><Icon name="left" /></button>}
+              {next && <button className="pager-next" aria-label={`לפרק הבא: ${SECTIONS[next].title}`} onClick={() => go(next)}><span>{SECTIONS[next].title}</span><Icon name="left" /></button>}
             </nav>
-            <button className="pager-student" onClick={() => s.openStudent(nextSid)}><Icon name="person" /><span><small>התלמיד/ה הבא/ה</small>{STUDENTS[nextSid].first} {STUDENTS[nextSid].last}</span></button>
+            {nextSid !== sid && <button className="pager-student" onClick={() => s.openStudent(nextSid)}><span>לתיק של <b>{STUDENTS[nextSid].first} {STUDENTS[nextSid].last}</b></span><Icon name="left" size={18} /></button>}
           </div>
         </section>
       </div>
