@@ -1,13 +1,13 @@
 import type { DomainKey, FieldDef, FormSectionKey, FormValues, ListSectionKey, SectionKey, Student } from '../types';
-import { DOMAINS, DOMAIN_ORDER, PERIOD, SECTIONS, appliesTo, isDomain, periodOf } from '../config/tik';
+import { DOMAINS, DOMAIN_ORDER, LATER, PARTS, PERIOD, SECTIONS, appliesTo, countsNow, isDomain, periodOf } from '../config/tik';
 import { FORM, LISTS, parts } from '../config/forms';
 import { STUDENTS } from '../config/demoSchool';
 import { inFileOrder, isSkipped, visible } from '../lib/logic';
 import { filled, fmtDate } from '../lib/util';
 import { useStore } from '../store';
-import { ConfirmDialog, Crumbs } from './common';
+import { ConfirmDialog, Crumbs, Icon } from './common';
 import { ByLine } from './sections/RatingSection';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { deliver, makeFile, warmUp, type FileKind } from '../lib/exportSheet';
 
 /** A field's value as text for the printed file. */
@@ -40,7 +40,7 @@ function FormTable({ defs, v, st }: { defs: FieldDef[]; v: FormValues; st: Stude
 
 /** A page with a coloured label on it: which kind of file it is. */
 const FileIcon = ({ kind }: { kind: FileKind }) => (
-  <svg viewBox="0 0 32 32" width="34" height="34" aria-hidden="true" focusable="false">
+  <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true" focusable="false">
     <path d="M8 3h11l6 6v18a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z" className="fi-page" />
     <path d="M19 3v6h6" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
     <rect x="3" y="15" width="25" height="10.5" rx="3" fill="currentColor" />
@@ -48,9 +48,11 @@ const FileIcon = ({ kind }: { kind: FileKind }) => (
   </svg>
 );
 
-/** The file as Word or PDF: two round buttons. */
-function SaveFile({ sheet, name, none }: { sheet: { current: HTMLElement | null }; name: string; none: boolean }) {
+/** Exporting the file: as Word or as PDF, and which chapters go into it. */
+function SaveFile({ sheet, name, none, count, children }: { sheet: { current: HTMLElement | null }; name: string; none: boolean; count: string; children: ReactNode }) {
   const s = useStore();
+  /** the chapter list, folded until asked for */
+  const [pick, setPick] = useState(false);
   const [busy, setBusy] = useState<FileKind | null>(null);
   /** made, but the phone wants another tap before it opens its share window */
   const [ready, setReady] = useState<File | null>(null);
@@ -68,56 +70,86 @@ function SaveFile({ sheet, name, none }: { sheet: { current: HTMLElement | null 
     setBusy(null);
   };
   const button = (kind: FileKind, label: string) => (
-    <button className={`save-as ${kind}`} type="button" aria-label={`שמירה כקובץ ${label}`} aria-busy={busy === kind} disabled={!!busy || none} onClick={() => void save(kind)}>
-      <span className="save-ico"><FileIcon kind={kind} /></span>
-      <span aria-hidden="true">{busy === kind ? 'רגע…' : label}</span>
+    <button className={`exp-btn ${kind}`} type="button" aria-label={`ייצוא לקובץ ${label}`} aria-busy={busy === kind} disabled={!!busy || none} onClick={() => void save(kind)}>
+      <FileIcon kind={kind} /><span>{busy === kind ? 'רגע…' : label}</span><Icon name="download" size={20} />
     </button>
   );
   return (
-    <div className="save-bar">
-      <div><h1>התיק המלא</h1><p className="small muted">בפורמט של משרד החינוך</p></div>
-      <div className="row" role="group" aria-label="שמירת התיק כקובץ">{button('word', 'Word')}{button('pdf', 'PDF')}</div>
+    <section className="card export" aria-labelledby="export-title">
+      <div className="spread">
+        <h2 id="export-title">ייצוא לקובץ</h2>
+        <button className="exp-pick num" type="button" aria-expanded={pick} aria-label={`בחירת פרקים לקובץ: ${count}`} onClick={() => setPick(!pick)}>{count} <span aria-hidden="true">{pick ? '▴' : '▾'}</span></button>
+      </div>
+      <div className="exp-btns">{button('word', 'Word')}{button('pdf', 'PDF')}</div>
+      {none && <p className="small tone warn" role="status"><b>צריך לבחור לפחות פרק אחד.</b></p>}
+      {pick && children}
       {ready && (
         <ConfirmDialog title="הקובץ מוכן" yes="שמירה או שיתוף" onYes={() => void deliver(ready)} onClose={() => setReady(null)}>
           <p>{ready.name}</p>
         </ConfirmDialog>
       )}
-    </div>
+    </section>
   );
 }
 
-/** The table of contents: a tap on a title goes to its chapter, and the ticks choose what is in the file. */
-function Contents({ secs, out, setOut }: { secs: SectionKey[]; out: Set<SectionKey>; setOut: (o: Set<SectionKey>) => void }) {
+/** A tick for several chapters: half-ticked when only some of them are in. */
+function PartTick({ on, some, label, onChange }: { on: boolean; some: boolean; label: string; onChange: () => void }) {
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (ref.current) ref.current.indeterminate = some && !on; });
+  return <input ref={ref} type="checkbox" checked={on} aria-label={label} onChange={onChange} />;
+}
+
+/** Which chapters are in the file. By parts, as in the student's page: a few lines, and the chapters of a part when it is opened. */
+function Chapters({ secs, out, setOut }: { secs: SectionKey[]; out: Set<SectionKey>; setOut: (o: Set<SectionKey>) => void }) {
+  const [open, setOpen] = useState<string | null>(null);
   const n = secs.filter((x) => !out.has(x)).length;
+  const put = (xs: SectionKey[], on: boolean) => { const o = new Set(out); xs.forEach((x) => (on ? o.delete(x) : o.add(x))); setOut(o); };
   const go = (x: SectionKey) => {
     const h = document.getElementById(`chapter-${x}`);
     h?.scrollIntoView({ block: 'start' });
     h?.focus({ preventScroll: true });
   };
+  const row = (x: SectionKey) => {
+    const on = !out.has(x);
+    const { title, page } = SECTIONS[x];
+    return (
+      <li className="ch-row" key={x}>
+        <label><input type="checkbox" checked={on} onChange={() => put([x], !on)} /><span>{title}</span>{page && <span className="small muted ch-page">עמ׳ {page}</span>}</label>
+        <button className="ch-go" type="button" disabled={!on} aria-label={`מעבר לפרק: ${title}`} title="מעבר לפרק" onClick={() => go(x)}><Icon name="left" size={18} /></button>
+      </li>
+    );
+  };
+  // in the file's order; a part stands where its first chapter does
+  const parts: { key: string; title: string; items: SectionKey[] }[] = [];
+  for (const x of secs) {
+    const p = PARTS.find((q) => q.has(x)) ?? (countsNow(x) ? { key: x, title: '' } : LATER);
+    const was = parts.find((q) => q.key === p.key);
+    if (was) was.items.push(x); else parts.push({ key: p.key, title: p.title, items: [x] });
+  }
+  parts.sort((a, b) => Number(a.key === LATER.key) - Number(b.key === LATER.key));
+  const flat = secs.length <= 6;
   return (
-    <details className="card contents" id="contents">
-      <summary><b>תוכן עניינים ובחירת פרקים</b> <span className="small muted num">{n === secs.length ? `${n} פרקים` : `נבחרו ${n} מתוך ${secs.length}`}</span></summary>
-      <div className="spread">
-        <p className="small muted">לחיצה על שם עוברת לפרק. רק פרקים מסומנים יוצגו בעמוד וייכנסו לקובץ.</p>
-        <span className="row" style={{ gap: '.4rem' }}>
-          <button className="btn sm quiet" disabled={n === secs.length} onClick={() => setOut(new Set())}>סימון הכול</button>
-          <button className="btn sm quiet" disabled={n === 0} onClick={() => setOut(new Set(secs))}>ניקוי הכול</button>
-        </span>
-      </div>
-      <ul>
-        {secs.map((x) => {
-          const on = !out.has(x);
-          const t = SECTIONS[x].title;
-          return (
-            <li key={x}>
-              <label><input type="checkbox" checked={on} aria-label={`${t}: לכלול בקובץ`}
-                onChange={() => { const o = new Set(out); if (on) o.add(x); else o.delete(x); setOut(o); }} /></label>
-              <button disabled={!on} onClick={() => go(x)}>{t}{SECTIONS[x].page && <span className="small muted"> · עמ׳ {SECTIONS[x].page}</span>}</button>
-            </li>
-          );
-        })}
-      </ul>
-    </details>
+    <ul className="ch-list">
+      <li className="ch-row all">
+        <label><PartTick on={n === secs.length} some={n > 0} label="כל הפרקים" onChange={() => put(secs, n !== secs.length)} /><b aria-hidden="true">כל הפרקים</b></label>
+      </li>
+      {flat ? secs.map(row) : parts.map(({ key, title, items }) => {
+        if (items.length < 3) return items.map(row);
+        const k = items.filter((x) => !out.has(x)).length;
+        const is = open === key;
+        return (
+          <li className={`ch-part${is ? ' open' : ''}`} key={key}>
+            <div className="ch-row">
+              <label className="ch-tick"><PartTick on={k === items.length} some={k > 0} label={`${title}: כל הפרקים`} onChange={() => put(items, k !== items.length)} /></label>
+              <button className="ch-open" type="button" aria-expanded={is} onClick={() => setOpen(is ? null : key)}>
+                <b>{title}</b><span className="small muted num">{k === items.length ? `${k} פרקים` : `${k} מתוך ${items.length}`}</span><span className="chev" aria-hidden="true">{is ? '▴' : '▾'}</span>
+              </button>
+            </div>
+            {is && <ul>{items.map(row)}</ul>}
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -232,8 +264,11 @@ export function PrintView() {
       {s.fills
         ? <Crumbs last="התיק המלא" mid={<button onClick={() => s.openStudent(sid)}>{st.first} {st.last}</button>} />
         : <Crumbs last={`${st.first} ${st.last} · התיק המלא`} />}
-      <SaveFile sheet={sheet} name={fileName} none={!chosen.length} />
-      <Contents secs={mine} out={out} setOut={setOut} />
+      <h1>התיק המלא</h1>
+      <SaveFile sheet={sheet} name={fileName} none={!chosen.length}
+        count={part ? `${chosen.length} מתוך ${mine.length} פרקים` : `${mine.length} פרקים`}>
+        <Chapters secs={mine} out={out} setOut={setOut} />
+      </SaveFile>
       <article className="sheet" ref={sheet}>
         <h2>תיק סמ״ל: סיכום, מעקב, למידה</h2>
         <div className="tbl-wrap">

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { FormSectionKey, ListSectionKey, SectionKey, Status } from '../types';
-import { DOT, SECTIONS, STATUS_LABEL, countsNow, isDomain } from '../config/tik';
+import { DOT, LATER, PARTS, SECTIONS, STATUS_LABEL, countsNow, isDomain } from '../config/tik';
 import { STUDENTS } from '../config/demoSchool';
 import { pctOf } from '../lib/util';
 import { useStore } from '../store';
@@ -11,17 +11,6 @@ import { ListSection } from './sections/ListSection';
 import { OpeningSection } from './sections/OpeningSection';
 import { RatingSection } from './sections/RatingSection';
 import { StrengthsSection } from './sections/StrengthsSection';
-
-/**
- * Parts of the page list. Each part folds into one line with its progress; the part with the current page opens.
- * Parts with one or two pages for this teacher stay flat.
- */
-const PARTS: { key: string; title: string; has: (x: SectionKey) => boolean }[] = [
-  { key: 'details', title: 'פרטים, רקע ומבדקים', has: (x) => ['personal', 'hobbies', 'development', 'diagnoses', 'tests', 'makav'].includes(x) },
-  { key: 'domains', title: 'דירוג התחומים', has: isDomain },
-  { key: 'summary', title: 'סיכום ותיעוד', has: (x) => ['strengths', 'interventions', 'files'].includes(x) },
-];
-const LATER = { key: 'later', title: 'בהמשך השנה ולא חובה' };
 
 /** A pushpin: outlined, or filled when the page is pinned. */
 const PinIcon = ({ on }: { on: boolean }) => (

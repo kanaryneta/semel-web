@@ -9,12 +9,13 @@ import { ConfirmDialog, HelpNote } from '../common';
 import { SecHead } from './SecHead';
 import { Fields, MissingBar } from './Fields';
 import { AddFile } from '../FilePick';
+import { FileCards } from './FileCards';
 
 const INTRO: Record<ListSectionKey, { title: string; text: string }> = {
   diagnoses: { title: 'להשלמה ע״י יועצ/ת או פסיכולוג/ית.', text: 'הפרק גלוי רק ליועצת, לפסיכולוג/ית ולמחנך/ת. כל אבחון נרשם בנפרד. אם לא ידוע על אבחון, מסמנים זאת והעמוד נסגר.' },
   interventions: { title: 'כל התערבות נרשמת פעם אחת, ובסוף התקופה מוסיפים לה את התוצאות.', text: 'התערבות בכיתה (מחנך/ת, מורה מקצועי) או בשיעור, פרטנית או קבוצתית (מת״לית, יועצת, מורה פרטנית ועוד).' },
   discussions: { title: 'לא חובה.', text: 'ישיבות פדגוגיות, ימי הורים ושיחות עם התלמיד/ה, ההורים והצוות, מעבר לשיחות שבעמוד 5.' },
-  files: { title: 'עדויות שמחזקות את המידע בתיק.', text: 'בטלפון: ״סריקה״ פותחת את המצלמה, מצלמים עמוד אחרי עמוד, והכול נשמר כקובץ PDF אחד. במחשב: מעלים קובץ או גוררים אותו לכאן. אפשר להוסיף תיאור קצר בלחיצה על הקובץ.' },
+  files: { title: 'עדויות שמחזקות את המידע בתיק.', text: 'בטלפון: ״סריקה״ פותחת את המצלמה, מצלמים עמוד אחרי עמוד, והכול נשמר כקובץ PDF אחד. במחשב: מעלים קובץ או גוררים אותו לכאן. לחיצה על הדף פותחת אותו על כל המסך.' },
 };
 
 /** A log page: a list of entries, one open at a time, each with its own fields. */
@@ -82,7 +83,7 @@ export function ListSection({ sid, sec }: { sid: number; sec: ListSectionKey }) 
         </label>
       )}
 
-      {es.length > 0 && (
+      {es.length > 0 && (fileKey ? <FileCards sid={sid} es={es} onDelete={setDel} /> : (
         <div className="entries">
           {es.map((e) => {
             const m = missing(L.fields, e.v, st);
@@ -113,7 +114,7 @@ export function ListSection({ sid, sec }: { sid: number; sec: ListSectionKey }) 
             );
           })}
         </div>
-      )}
+      ))}
 
       {fileKey
         ? (

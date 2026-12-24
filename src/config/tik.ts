@@ -216,3 +216,14 @@ export const appliesTo = (sec: SectionKey, cls: string) => {
 };
 /** Counted in this period's progress: required, and due now. */
 export const countsNow = (sec: SectionKey) => !SECTIONS[sec].later && !SECTIONS[sec].optional;
+
+/**
+ * Parts of the page list, in the student's page and in the full file's export. Each part folds into one line;
+ * parts with one or two pages for this teacher stay flat.
+ */
+export const PARTS: { key: string; title: string; has: (x: SectionKey) => boolean }[] = [
+  { key: 'details', title: 'פרטים, רקע ומבדקים', has: (x) => ['personal', 'hobbies', 'development', 'diagnoses', 'tests', 'makav'].includes(x) },
+  { key: 'domains', title: 'דירוג התחומים', has: isDomain },
+  { key: 'summary', title: 'סיכום ותיעוד', has: (x) => ['strengths', 'interventions', 'files'].includes(x) },
+];
+export const LATER = { key: 'later', title: 'בהמשך השנה ולא חובה' };

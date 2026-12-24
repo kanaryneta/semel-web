@@ -16,10 +16,12 @@ export async function GET(req: Request) {
   if (!at || !access || !access.seesPage(at.sid, at.sec) || !access.lists(at.sid, at.sec, id!)) return fail(404, 'הקובץ לא נמצא.');
   const r = await get(id!, { access: 'private' }).catch(() => null);
   if (!r || r.statusCode !== 200 || !r.stream) return fail(404, 'הקובץ לא נמצא.');
-  // every opening of a file is written in the audit log
-  await audit(req, tz, 'file-open', id!);
+  // taken hold of at once: left alone while the log is written, Node may cancel it, and the file would arrive empty
+  const body = r.stream.pipeThrough(new TransformStream());
+  // every opening of a file is written in the audit log; the small picture in the list under a name of its own
+  await audit(req, tz, q.get('preview') === '1' ? 'file-preview' : 'file-open', id!);
   const name = (q.get('name') || 'קובץ').slice(0, 120);
-  return new Response(r.stream, {
+  return new Response(body, {
     headers: {
       'Content-Type': r.blob.contentType || 'application/octet-stream',
       'Content-Disposition': `inline; filename*=UTF-8''${encodeURIComponent(name)}`,

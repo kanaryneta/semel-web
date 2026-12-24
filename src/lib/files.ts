@@ -96,9 +96,11 @@ export async function putFile(f: Blob, at?: { sid: number; sec: string }): Promi
 }
 const fileUrl = (id: string, name = '') => `/api/files?id=${encodeURIComponent(id)}${name ? `&name=${encodeURIComponent(name)}` : ''}`;
 
-export async function getFile(id: string): Promise<Blob | undefined> {
+
+/** `preview`: only for the small picture in the list, which the server's log tells apart from opening the file. */
+export async function getFile(id: string, preview = false): Promise<Blob | undefined> {
   if (SERVER) {
-    const r = await fetch(fileUrl(id), { credentials: 'same-origin', cache: 'no-store' }).catch(() => null);
+    const r = await fetch(fileUrl(id) + (preview ? '&preview=1' : ''), { credentials: 'same-origin', cache: 'no-store' }).catch(() => null);
     return r?.ok ? r.blob() : undefined;
   }
   const m = mem.get(id);

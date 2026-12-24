@@ -22,6 +22,7 @@ import { planTeachers, type TeacherRow, type TeacherSummary } from './lib/staffI
 import { seed } from './lib/seed';
 import { byName, dayISO, fmtDate, stem, todayISO, validId, yearBefore } from './lib/util';
 import { clearFiles, delFile, putFile, setFilePrefix } from './lib/files';
+import { clearThumbs, keepThumb } from './lib/preview';
 import { ARCHIVE, yearLabel, type ArchiveYear, type ArchivedFile, type Grade } from './config/archive';
 
 // v8: every page of the תשפ"ו file (development, מעק"ב, interventions, meetings...); older saved data starts fresh
@@ -339,6 +340,7 @@ export class Store {
   }
   /** Back to the sign-in page, forgetting the data in this browser. */
   private endLocal(msg?: string) {
+    clearThumbs();
     this.closeToast();
     this.sync.clear();
     this.forgetTab();
@@ -1196,6 +1198,7 @@ export class Store {
     try {
       const { id, kept } = await putFile(f, { sid, sec });
       this.memOnly = !kept;
+      keepThumb(id, f.name, f);
       if (!kept) this.warn(`״${stem(f.name)}״ צורף, אבל לא נשמר. הדפדפן הזה לא שומר קבצים (אולי גלישה פרטית). הקובץ יישאר רק עד סגירת הדף.`);
       return { [k]: f.name, [`${k}_id`]: id, [`${k}_sz`]: String(f.size) };
     } catch {
