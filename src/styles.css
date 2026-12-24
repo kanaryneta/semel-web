@@ -13,6 +13,8 @@ img{max-width:100%}
   --accent:#1B5A68; --accent-ink:#FFFFFF; --accent-soft:#DCEBEE;
   --mashov:#FFF2BF; --mashov-ink:#5F4B00;
   --ok:#21704A; --ok-soft:#DCF0E4; --warn:#94600F; --warn-soft:#FAEED6; --bad:#A3372A; --bad-soft:#F8E0DB;
+  /* the rings around students: softer than the text colours, blue, green, amber and rose equally light */
+  --going:#68A5BD; --going-soft:#E0EEF3; --full:#72BD90; --full-soft:#E0F2E7; --due:#EDB040; --due-soft:#FCF1D8; --due-ink:#8A6100; --late:#DB7A80; --late-soft:#FAE6E7; --late-ink:#B0424C;
   --skip:#5F7177; --skip-soft:#E6ECEE;
   --blue:#2F57A6; --blue-soft:#E2EBF9; --violet:#6B459C; --violet-soft:#ECE4F6; /* quick actions only */
   --display:var(--body);
@@ -25,6 +27,7 @@ img{max-width:100%}
     --accent:#72BACA; --accent-ink:#0E191C; --accent-soft:#1D3A41;
     --mashov:#3A3212; --mashov-ink:#F2DC85;
     --ok:#74C795; --ok-soft:#173528; --warn:#E5B55A; --warn-soft:#3A2D14; --bad:#EE8A77; --bad-soft:#3D1E19;
+    --going:#79B4CB; --going-soft:#1D333C; --full:#7CC79A; --full-soft:#1B3529; --due:#E3B558; --due-soft:#383019; --due-ink:#E8C274; --late:#DB8389; --late-soft:#3E2428; --late-ink:#EFA0A5;
     --skip:#A3B3B8; --skip-soft:#22343A; --blue:#9DBBF2; --blue-soft:#1E2E4C; --violet:#C8ACEE; --violet-soft:#32244A;
     color-scheme:dark;
   }
@@ -34,6 +37,7 @@ img{max-width:100%}
   --accent:#72BACA; --accent-ink:#0E191C; --accent-soft:#1D3A41;
   --mashov:#3A3212; --mashov-ink:#F2DC85;
   --ok:#74C795; --ok-soft:#173528; --warn:#E5B55A; --warn-soft:#3A2D14; --bad:#EE8A77; --bad-soft:#3D1E19;
+    --going:#79B4CB; --going-soft:#1D333C; --full:#7CC79A; --full-soft:#1B3529; --due:#E3B558; --due-soft:#383019; --due-ink:#E8C274; --late:#DB8389; --late-soft:#3E2428; --late-ink:#EFA0A5;
   --skip:#A3B3B8; --skip-soft:#22343A; --blue:#9DBBF2; --blue-soft:#1E2E4C; --violet:#C8ACEE; --violet-soft:#32244A;
   color-scheme:dark;
 }
@@ -252,12 +256,17 @@ input.input[type=date]::-webkit-date-and-time-value{text-align:start;min-height:
 .quick-ico.q-add{background:none;border:2px dashed var(--line-2);color:var(--muted)}
 .grade-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr));gap:1rem}
 .grade-txt b{font-size:1.2rem;font-weight:800}
-.grade-card .chev{flex:none;width:.6rem;height:.6rem;margin-inline-end:.3rem;border-left:2px solid var(--accent);border-bottom:2px solid var(--accent);rotate:45deg}
-.ring{position:relative;flex:none;display:grid;place-items:center;width:4rem;height:4rem;color:var(--accent)}
+.grade-card .chev,.srow .chev{flex:none;width:.6rem;height:.6rem;margin-inline-end:.3rem;border-left:2px solid var(--accent);border-bottom:2px solid var(--accent);rotate:45deg}
+.ring{--c:var(--accent);--s:var(--accent-soft);position:relative;flex:none;display:grid;place-items:center;width:4rem;height:4rem;color:var(--c)}
+.ring.face{--c:var(--going);--s:var(--going-soft)}
+.ring.ok{--c:var(--full);--s:var(--full-soft)} .ring.warn{--c:var(--due);--s:var(--due-soft)} .ring.bad{--c:var(--late);--s:var(--late-soft)}
 .ring svg{position:absolute;inset:0;transform:rotate(-90deg) scaleY(-1)}
-.ring circle{fill:none;stroke:var(--accent-soft);stroke-width:3.2}
-.ring circle.on{stroke:var(--accent);stroke-linecap:round}
+.ring circle{fill:none;stroke:var(--s);stroke-width:3.2}
+.ring circle.on{stroke:var(--c);stroke-linecap:round}
 .ring b{position:relative;font-size:1rem;font-weight:800}
+/* around a student's initials; the initials themselves stay in the usual colour */
+.ring.face{width:3.5rem;height:3.5rem}
+.ring.face b{display:grid;place-items:center;width:2.55rem;height:2.55rem;border-radius:50%;background:var(--accent-soft);color:var(--accent);font-size:.95rem}
 .pick-list{display:flex;flex-direction:column;gap:.4rem}
 .pick-row{display:flex;align-items:center;gap:.7rem;width:100%;min-height:3.2rem;padding:.45rem .8rem;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);text-align:start;cursor:pointer}
 .pick-row:hover,.pick-row:focus-visible{border-color:var(--accent);background:var(--accent-soft)}
@@ -286,9 +295,10 @@ input.input[type=date]::-webkit-date-and-time-value{text-align:start;min-height:
 .tabs button[aria-pressed="true"]{color:var(--accent-ink)}
 .tabs .slide-pill{border-radius:999px}
 .students{display:flex;flex-direction:column;gap:.6rem}
-.srow{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) auto;gap:1rem;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:.8rem 1.1rem}
+.srow{display:flex;gap:1rem;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:.8rem 1.1rem}
 .srow .name{font-size:1.15rem;font-weight:800}
-.srow.done{border-color:var(--ok);background:color-mix(in srgb,var(--ok-soft) 55%,var(--surface))}
+.srow-txt{flex:1;min-width:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.15rem 1rem;align-items:center}
+.tone.ok{color:var(--ok)} .tone.warn{color:var(--due-ink)} .tone.bad{color:var(--late-ink)}
 .lrow{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem 1rem;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:.65rem 1rem}
 .lrow.on{border-color:color-mix(in srgb,var(--ok) 35%,var(--line));background:color-mix(in srgb,var(--ok-soft) 60%,var(--surface))}
 /* taken off the list: greyed out until restored */
@@ -322,7 +332,6 @@ input.input[type=date]::-webkit-date-and-time-value{text-align:start;min-height:
 .avatar.big{width:4rem;height:4rem;font-size:1.4rem}
 .brow .nm{display:flex;align-items:center;gap:.6rem}
 .brow .avatar{width:2.2rem;height:2.2rem;font-size:.85rem}
-.srow .prog{display:flex;flex-direction:column;gap:.3rem}
 .srow{position:relative;transition:border-color .15s}
 .srow:hover{border-color:var(--accent)}
 .srow:focus-within{outline:3px solid var(--accent);outline-offset:2px}
@@ -711,7 +720,7 @@ select.input{cursor:pointer}
   .choices .opt{flex:1 1 5.5rem;min-width:0;padding-inline:.6rem}
   .ellipsis{max-width:14rem}
   .entry-body{padding-inline:.7rem}
-  .srow{grid-template-columns:minmax(0,1fr)}
+  .srow-txt{grid-template-columns:minmax(0,1fr)}
   .brow{grid-template-columns:minmax(0,1fr)}
   .convo-entry{grid-template-columns:minmax(0,1fr)}
   /* phone: progress and days left as two small tiles, each a heading, a big number and a short line */
@@ -746,18 +755,14 @@ select.input{cursor:pointer}
   .deadline .dl-date{display:none}
   .unit .unit-name{font-size:1.15rem}
   .unit{gap:.45rem}
-  .srow{padding:.7rem .9rem;gap:.6rem}
+  .srow{padding:.7rem .9rem;gap:.8rem}
   .srow .name,.lrow .name{font-size:1rem}
   .avatar{width:2.3rem;height:2.3rem;font-size:.85rem}
   /* the other screens (not the class view, which has its own phone layout) */
   .page:not(.v-classview) .tabs button{min-height:2.2rem;padding:.1rem .7rem;font-size:.9rem}
   .crumbs{font-size:.88rem;gap:.25rem}
   /* a student in a list: name and the button on one line, progress below */
-  .srow{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"who btn" "prog prog";gap:.5rem .75rem;padding:.6rem .8rem}
-  .srow .who{grid-area:who;gap:.6rem}
-  .srow .prog{grid-area:prog}
-  .srow>.btn{grid-area:btn;min-height:2.4rem;padding:.2rem .8rem;font-size:.88rem}
-  .srow .avatar,.pick-row .avatar{width:2.1rem;height:2.1rem;font-size:.8rem}
+  .pick-row .avatar{width:2.1rem;height:2.1rem;font-size:.8rem}
   .students{gap:.5rem}
   /* a class or group page: the buttons without their explanations, the days left on one line */
   .hero-row:not(.duo) .card .row>.small{display:none}

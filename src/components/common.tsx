@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Status, Student } from '../types';
 import { PERIOD, SECTIONS, STATUS_LABEL } from '../config/tik';
-import { daysLeft } from '../lib/logic';
+import { daysLeft, fileTone, leftText } from '../lib/logic';
 import { SERVER } from '../lib/remote';
 import { fmtDate, pctOf } from '../lib/util';
 import { ALL_CLASSES } from '../config/demoSchool';
@@ -13,14 +13,14 @@ export const Bar = ({ pct }: { pct: number }) => (
   <div className="bar" aria-hidden="true"><i style={{ width: `${pct}%` }} /></div>
 );
 
-/** A share filled, as a ring with the percentage in it. */
-export const Ring = ({ pct }: { pct: number }) => (
-  <span className="ring">
+/** A share filled, as a ring with the percentage in it, or a student's initials. */
+export const Ring = ({ pct, tone, children }: { pct: number; tone?: 'ok' | 'warn' | 'bad'; children?: ReactNode }) => (
+  <span className={`ring${children ? ' face' : ''}${tone ? ` ${tone}` : ''}`}>
     <svg viewBox="0 0 40 40" aria-hidden="true">
       <circle cx="20" cy="20" r="18" />
       {pct > 0 && <circle className="on" cx="20" cy="20" r="18" pathLength="100" strokeDasharray={`${pct} 100`} />}
     </svg>
-    <b className="num">{pct}%</b>
+    {children ? <b aria-hidden="true">{children}</b> : <b className="num">{pct}%</b>}
   </span>
 );
 
@@ -52,7 +52,7 @@ export function DeadlineCube() {
     <div className="card cube due">
       <span className="cube-lbl">מועד המילוי</span>
       <b className="cube-big num">{fmtDate(PERIOD.deadline).slice(0, 5)}</b>
-      <span className="small">{d < 0 ? 'המועד עבר' : d === 0 ? 'היום היום האחרון' : d === 1 ? 'נשאר יום אחד' : d === 2 ? 'נשארו יומיים' : <>נשארו <span className="num">{d}</span> ימים</>}</span>
+      <span className="small">{leftText(d)}</span>
       {s.setsDeadline && <button className="btn link" onClick={() => setEdit(true)}>שינוי המועד</button>}
       {edit && <DeadlineDialog onClose={() => setEdit(false)} />}
     </div>
@@ -147,27 +147,34 @@ export function Avatar({ st, big }: { st: Student; big?: boolean }) {
   return <span className={`avatar${big ? ' big' : ''}`} aria-hidden="true">{st.first[0]}{st.last[0]}</span>;
 }
 
-/** A student in a list. The name is the row's one button, stretched over the whole row; it opens on the page named as next. */
+/**
+ * A student in a list: the ring shows how much is filled, and its colour whether something has to be done.
+ * The name is the row's one button, stretched over the whole row; it opens on the page named as next.
+ */
 export function StudentRow({ st, showCls }: { st: Student; showCls: boolean }) {
   const s = useStore();
   const p = s.progress(st.i);
   const next = s.nextSec(st.i);
-  const act = p.status === 'done' ? 'צפייה בתיק' : p.status === 'empty' ? 'התחלת מילוי' : 'המשך מילוי';
+  const done = p.status === 'done';
+  const pct = pctOf(p.done, p.total);
+  const left = daysLeft();
+  const tone = fileTone(pct, done, left);
+  const act = done ? 'צפייה בתיק' : p.status === 'empty' ? 'התחלת מילוי' : 'המשך מילוי';
   return (
-    <div className={`srow${p.status === 'done' ? ' done' : ''}`}>
-      <div className="who">
-        <Avatar st={st} />
+    <div className="srow">
+      <Ring pct={pct} tone={tone}>{st.first[0]}{st.last[0]}</Ring>
+      <div className="srow-txt">
         <div>
           <div className="name"><button className="stretch" onClick={() => s.openStudent(st.i)}>{st.first} {st.last}<span className="sr-only">, {act}</span></button></div>
-          <div className="small muted num">{showCls && `כיתה ${st.cls} · `}ת״ז {st.id}</div>
+          <div className="small muted">
+            {showCls && `כיתה ${st.cls} · `}
+            {done ? <b className="tone ok">✓ הושלם</b> : <><span className="num">{p.done}</span> מתוך <span className="num">{p.total}</span> פרקים</>}
+            {(tone === 'warn' || tone === 'bad') && <> · <b className={`tone ${tone}`}>{leftText(left)}</b></>}
+          </div>
         </div>
+        {next && <div className="small muted srow-next">הפרק הבא: <b>{SECTIONS[next].title}</b></div>}
       </div>
-      <div className="prog">
-        <div className="spread"><StatusChip status={p.status} /><span className="small muted num">{p.done} / {p.total} פרקים</span></div>
-        <Bar pct={pctOf(p.done, p.total)} />
-        {next && <div className="small muted">הפרק הבא: <b>{SECTIONS[next].title}</b></div>}
-      </div>
-      <span className={`btn ${p.status === 'done' ? 'quiet' : 'primary'}`} aria-hidden="true">{act}</span>
+      <span className="chev" aria-hidden="true" />
     </div>
   );
 }

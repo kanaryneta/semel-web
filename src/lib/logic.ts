@@ -148,3 +148,13 @@ export function lowCount(r: StudentRecord) {
 }
 
 export const daysLeft = () => Math.ceil((PERIOD.deadline.getTime() - new Date(new Date().toDateString()).getTime()) / 86400000);
+
+/** The time left to the filling deadline, in words. */
+export const leftText = (d: number) => (d < 0 ? 'המועד עבר' : d === 0 ? 'היום היום האחרון' : d === 1 ? 'נשאר יום אחד' : d === 2 ? 'נשארו יומיים' : `נשארו ${d} ימים`);
+
+/**
+ * What a student's file asks for, as a colour: green when complete, orange in the last week while under 80%,
+ * red once the deadline has passed. A file on its way with time left has no tone.
+ */
+export const fileTone = (pct: number, done: boolean, left: number): 'ok' | 'warn' | 'bad' | undefined =>
+  done ? 'ok' : left < 0 ? 'bad' : left <= 7 && pct < 80 ? 'warn' : undefined;
