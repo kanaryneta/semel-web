@@ -6,7 +6,7 @@ import { filled, fmtDate, stem } from '../../lib/util';
 import { delFile } from '../../lib/files';
 import { useStore } from '../../store';
 import { Saves } from '../common';
-import { VoiceText } from '../VoiceText';
+import { GrowText } from '../GrowText';
 import { AddFile, FileChip } from '../FilePick';
 
 export interface FieldsProps {
@@ -143,7 +143,7 @@ function Field({ f, vals, set, setMany, st, r, sid, idp }: FieldsProps & { f: Fi
           </div>
           {needDetail && (
             <Saves value={d}>
-              <textarea className="input" rows={2} aria-label={`${f.l}: פירוט`} placeholder="פירוט (חובה)" value={d} onChange={(e) => set(`${f.k}_d`, e.target.value)} />
+              <GrowText aria-label={`${f.l}: פירוט`} placeholder="פירוט (חובה)" value={d} onText={(t) => set(`${f.k}_d`, t)} />
             </Saves>
           )}
         </div>
@@ -208,7 +208,7 @@ function Field({ f, vals, set, setMany, st, r, sid, idp }: FieldsProps & { f: Fi
             </div>
           )}
           {picks && <Picks id={id} opts={picks} v={v} set={(t) => set(f.k!, t)} />}
-          <Saves value={v}><VoiceText id={`${id}-i`} rows={picks ? 4 : 3} placeholder={f.ph} value={v} onChange={(t) => set(f.k!, t)} /></Saves>
+          <Saves value={v}><GrowText id={`${id}-i`} placeholder={f.ph} value={v} onText={(t) => set(f.k!, t)} /></Saves>
         </div>
       );
 
@@ -218,8 +218,10 @@ function Field({ f, vals, set, setMany, st, r, sid, idp }: FieldsProps & { f: Fi
           <label htmlFor={`${id}-i`}>{f.l}{optional}</label>
           {hint}
           <Saves value={v}>
-            <input className="input" id={`${id}-i`} type={f.type === 'date' ? 'date' : 'text'} placeholder={f.ph}
-              inputMode={f.type === 'number' ? 'numeric' : undefined} value={v} onChange={(e) => set(f.k!, e.target.value)} />
+            {f.type === 'date' || f.type === 'number'
+              ? <input className="input" id={`${id}-i`} type={f.type === 'date' ? 'date' : 'text'} placeholder={f.ph}
+                  inputMode={f.type === 'number' ? 'numeric' : undefined} value={v} onChange={(e) => set(f.k!, e.target.value)} />
+              : <GrowText single id={`${id}-i`} placeholder={f.ph} value={v} onText={(t) => set(f.k!, t)} />}
           </Saves>
         </div>
       );

@@ -5,6 +5,7 @@ import { lowCount, studentProgress } from '../lib/logic';
 import { byName, fmtDate, pctOf } from '../lib/util';
 import { SERVER } from '../lib/remote';
 import { useStore } from '../store';
+import { GrowText } from './GrowText';
 import { Bar, DeadlineDialog } from './common';
 import { PhoneDialog } from './PhoneDialog';
 import { TeacherPicker } from './TeacherPicker';
@@ -358,7 +359,7 @@ function RemindDialog({ to, all, onSend, onClose }: { to: string[]; all: boolean
           {draft === null
             ? <p className="note info">{body}</p>
             : <>
-              <textarea className="input" aria-label="נוסח ההודעה" autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} />
+              <GrowText aria-label="נוסח ההודעה" autoFocus value={draft} onText={setDraft} />
               <div className="row">
                 <button className="pill-btn" disabled={!draft.trim()} onClick={save}>שמירה כהודעה הקבועה</button>
                 <button className="pill-btn" onClick={() => setDraft(null)}>ביטול העריכה</button>

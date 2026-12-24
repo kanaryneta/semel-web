@@ -3,56 +3,44 @@ import { BASE_TAGS } from '../../config/tik';
 import { fmtDate, todayISO } from '../../lib/util';
 import { useStore } from '../../store';
 import { ConfirmDialog, Icon, Saves } from '../common';
-import { VoiceText } from '../VoiceText';
+import { GrowText } from '../GrowText';
 import { SecHead } from './SecHead';
 
 function Conversations({ sid, kind, title }: { sid: number; kind: 'student' | 'parents'; title: string }) {
   const s = useStore();
   const list = s.rec(sid).convos[kind];
-  // what is typed is kept as a draft (another page, a refresh) until "הוספת שיחה" puts it in the file
+  // what is typed is kept as a draft (another page, a refresh) until "+" puts it in the file
   const draft = s.convoDraft(sid, kind);
   const date = draft?.date ?? todayISO();
   const text = draft?.text ?? '';
   const setDraft = (d: string, t: string) => s.setConvoDraft(sid, kind, t || d !== todayISO() ? { date: d, text: t } : null);
   const [del, setDel] = useState<{ date: string; text: string } | null>(null);
-  // a conversation is recorded after it happened: a later date is marked at once, before "הוספת שיחה"
+  // a conversation is recorded after it happened: a later date is marked at once, before "+"
   const future = date > todayISO();
-  // the fields open on a press; a draft, or a quick action that leads here, finds them open
-  const [asked, setAsked] = useState(() => s.ui.focus === `convo-${kind}`);
-  const open = asked || !!draft;
-  const press = useRef(false);
-  const field = useRef<HTMLTextAreaElement>(null);
-  const opener = useRef<HTMLButtonElement>(null);
-  useEffect(() => { if (press.current) (open ? field : opener).current?.focus(); press.current = false; }, [open]);
-  const show = (on: boolean) => { press.current = true; setAsked(on); if (!on) s.setConvoDraft(sid, kind, null); };
-  const add = () => { if (s.addConvo(sid, kind, date, text)) show(false); };
+  const add = () => { if (s.addConvo(sid, kind, date, text)) s.setConvoDraft(sid, kind, null); };
   return (
     <div className="stack" style={{ gap: '.6rem' }} id={`convo-${kind}`}>
-      <div className="spread">
-        <h3>{title}</h3>
-        {!open && <button ref={opener} className="tag add" aria-label={`הוספת שיחה: ${title}`} onClick={() => show(true)}><Icon name="plus" />שיחה</button>}
+      <h3 id={`ch-${kind}`}>{title}</h3>
+      <div className="convo-new">
+        <GrowText id={`ct-${kind}`} data-autofocus aria-labelledby={`ch-${kind}`} placeholder="מה סוכם בשיחה?" value={text} onText={(v) => setDraft(date, v)} onEnter={add} />
+        <button className={`convo-add${text.trim() ? ' on' : ''}`} aria-label={`הוספת שיחה: ${title}`} onClick={add}><Icon name="plus" /></button>
       </div>
-      {list.length > 0 && <div className="convo">
-        {list.map((c, ci) => (
-          <div className="convo-entry" key={ci}>
-            <b className="num">{fmtDate(c.date)}</b><span>{c.text}</span>
-            <button className="btn link sm" aria-label={`מחיקת השיחה מ-${fmtDate(c.date)}`} onClick={() => setDel({ date: c.date, text: c.text })}>מחיקה</button>
-          </div>
-        ))}
-      </div>}
-      {open && <><div className="two when-what">
-        <div className="field"><label htmlFor={`cd-${kind}`}>תאריך השיחה</label>
-          <input className={`input${future ? ' bad' : ''}`} type="date" id={`cd-${kind}`} max={todayISO()} value={date} onChange={(e) => setDraft(e.target.value, text)}
+      {draft && (
+        <div className="convo-when small">
+          <label htmlFor={`cd-${kind}`}>מתי הייתה השיחה?</label>
+          <input className={`input sm${future ? ' bad' : ''}`} type="date" id={`cd-${kind}`} max={todayISO()} value={date} onChange={(e) => setDraft(e.target.value, text)}
             aria-invalid={future || undefined} aria-describedby={future ? `cd-${kind}-err` : undefined} />
-          {future && <span className="err small" id={`cd-${kind}-err`} role="alert">התאריך עוד לא הגיע. בחרו את היום שבו השיחה התקיימה.</span>}</div>
-        <div className="field"><label htmlFor={`ct-${kind}`}>תמצית השיחה</label>
-          <VoiceText id={`ct-${kind}`} box={field} grow placeholder="משפט או שניים" value={text} onChange={(v) => setDraft(date, v)} onEnter={add} /></div>
-      </div>
-      <div className="row">
-        <button className={`btn sm${text.trim() ? ' primary' : ''}`} onClick={add}>הוספת שיחה</button>
-        {!text.trim() && <button className="btn sm quiet" onClick={() => show(false)}>ביטול</button>}
-        {text.trim() && <span className="small muted">טיוטה: השיחה תיכנס לתיק רק אחרי ״הוספת שיחה״.</span>}
-      </div></>}
+          {future && <span className="err" id={`cd-${kind}-err`} role="alert">התאריך עוד לא הגיע. בחרו את היום שבו השיחה התקיימה.</span>}
+        </div>
+      )}
+      {list.length > 0 && <ul className="convo">
+        {list.map((c, ci) => (
+          <li key={ci}>
+            <div><span className="small muted num">{fmtDate(c.date)}</span><p>{c.text}</p></div>
+            <button className="convo-del" aria-label={`מחיקת השיחה מ-${fmtDate(c.date)}`} title="מחיקה" onClick={() => setDel({ date: c.date, text: c.text })}><Icon name="trash" /></button>
+          </li>
+        )).reverse()}
+      </ul>}
       {del && (
         <ConfirmDialog title="למחוק את השיחה?" yes="מחיקה" danger onYes={() => s.delConvo(sid, kind, del)} onClose={() => setDel(null)}>
           <p>השיחה מ-<span className="num">{fmtDate(del.date)}</span> תימחק מהתיק. להחזיר אותה אפשר רק מיד אחרי המחיקה, ב״ביטול״:</p>
@@ -125,7 +113,7 @@ export function HobbiesSection({ sid }: { sid: number }) {
         {!h.text && !more ? <div><button className="tag add" onClick={() => setMore(true)}><Icon name="plus" />פירוט נוסף</button></div> :         <div className="field">
           <label htmlFor="hob">כישור ייחודי או פירוט נוסף <span className="muted small">(לא חובה)</span></label>
           <p className="small muted">למשהו שמתאים רק לתלמיד/ה הזה/ו, למשל הישג מיוחד או פרט שחשוב לצוות לדעת.</p>
-          <Saves value={h.text}><VoiceText id="hob" value={h.text ?? ''} autoFocus={more} onChange={(v) => { setMore(true); s.setHobbyText(sid, v); }} /></Saves>
+          <Saves value={h.text}><GrowText id="hob" value={h.text ?? ''} autoFocus={more} onText={(v) => { setMore(true); s.setHobbyText(sid, v); }} /></Saves>
         </div>}
       </div>
       <Conversations sid={sid} kind="student" title="שיחות אישיות עם התלמיד/ה" />

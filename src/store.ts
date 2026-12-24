@@ -262,8 +262,6 @@ export class Store {
   booting = SERVER;
   /** the server keeps demo data: the demo reset is allowed (for the inclusion coordinator) */
   demoServer = false;
-  /** everyone here is made up: the browser's own demo, or a demo server */
-  get demoData() { return !SERVER || this.demoServer; }
   sync = new Sync(() => this.data as unknown as SyncData, {
     saved: (ok, err) => {
       if (ok) { this.lastSave = new Date(); if (this.ui.toast?.unsaved) this.closeToast(); }
@@ -1248,7 +1246,7 @@ export class Store {
       () => this.update((d) => { const l = (d.myTags[me] ??= []); if (!l.includes(t)) l.splice(Math.max(at, 0), 0, t); }), `״${t}״ חזר לרשימה שלך.`);
   }
   addConvo(sid: number, kind: 'student' | 'parents', date: string, text: string): boolean {
-    if (!text.trim()) { this.warn('כתבו תמצית קצרה של השיחה. ואז לחצו ״הוספת שיחה״.'); return false; }
+    if (!text.trim()) { this.warn('כתבו מה סוכם בשיחה. ואז לחצו על ה-+.'); return false; }
     // a conversation is recorded after it happened: no date later than today
     if (date > todayISO()) { this.warn('תאריך השיחה לא יכול להיות אחרי היום. בחרו את היום שבו השיחה התקיימה.'); return false; }
     this.update(() => {

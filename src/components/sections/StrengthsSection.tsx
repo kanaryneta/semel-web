@@ -5,7 +5,7 @@ import { analyze } from '../../lib/logic';
 import { filled } from '../../lib/util';
 import { useStore } from '../../store';
 import { SecHead } from './SecHead';
-import { VoiceText } from '../VoiceText';
+import { GrowText } from '../GrowText';
 import { ConfirmDialog, Saves } from '../common';
 
 /** Page 20: a draft built from every teacher's ratings, which the homeroom teacher edits and approves. */
@@ -56,9 +56,9 @@ export function StrengthsSection({ sid }: { sid: number }) {
 
       <div className="two">
         <div className="field"><label htmlFor="st-s">חוזקות ותחומים שבהם לא נמצא קושי</label>
-          <Saves value={st.s}><VoiceText id="st-s" rows={7} value={st.s} onChange={(v) => s.setStrength(sid, 's', v)} /></Saves></div>
+          <Saves value={st.s}><GrowText id="st-s" value={st.s} onText={(v) => s.setStrength(sid, 's', v)} /></Saves></div>
         <div className="field"><label htmlFor="st-w">תחומים לחיזוק</label>
-          <Saves value={st.w}><VoiceText id="st-w" rows={7} value={st.w} onChange={(v) => s.setStrength(sid, 'w', v)} /></Saves></div>
+          <Saves value={st.w}><GrowText id="st-w" value={st.w} onText={(v) => s.setStrength(sid, 'w', v)} /></Saves></div>
       </div>
       {st.ok
         ? <div className="note ok"><b>העמוד אושר.</b><p>אפשר עדיין לערוך. כל שינוי יישמר.</p></div>

@@ -4,6 +4,7 @@ import { ROLES, STUDENTS } from '../../config/demoSchool';
 import { isSkipped } from '../../lib/logic';
 import { fmtDate } from '../../lib/util';
 import { useStore } from '../../store';
+import { GrowText } from '../GrowText';
 import { HelpNote, MashovHint, Saves } from '../common';
 import { SecHead } from './SecHead';
 
@@ -87,8 +88,8 @@ export function RatingSection({ sid, d }: { sid: number; d: DomainKey }) {
               <details className="more" open={!!note}>
                 <summary>{note ? 'הערה' : 'הוספת הערה'}</summary>
                 <Saves value={note}>
-                  <textarea className="input" rows={2} placeholder="הערה קצרה (לא חובה)" value={note}
-                    aria-label={`הערה: ${it.t}`} onChange={(e) => s.setNote(sid, d, ii, e.target.value)} />
+                  <GrowText placeholder="הערה קצרה (לא חובה)" value={note}
+                    aria-label={`הערה: ${it.t}`} onText={(t) => s.setNote(sid, d, ii, t)} />
                 </Saves>
               </details>
             </div>

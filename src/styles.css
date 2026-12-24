@@ -14,7 +14,7 @@ img{max-width:100%}
   --mashov:#FFF2BF; --mashov-ink:#5F4B00;
   --ok:#21704A; --ok-soft:#DCF0E4; --warn:#94600F; --warn-soft:#FAEED6; --bad:#A3372A; --bad-soft:#F8E0DB;
   /* the rings around students: softer than the text colours, blue, green, amber and rose equally light */
-  --mic:#3B9668; --mic-ink:#FFFFFF; --going:#68A5BD; --going-soft:#E0EEF3; --full:#72BD90; --full-soft:#E0F2E7; --due:#EDB040; --due-soft:#FCF1D8; --due-ink:#8A6100; --late:#DB7A80; --late-soft:#FAE6E7; --late-ink:#B0424C;
+  --going:#68A5BD; --going-soft:#E0EEF3; --full:#72BD90; --full-soft:#E0F2E7; --due:#EDB040; --due-soft:#FCF1D8; --due-ink:#8A6100; --late:#DB7A80; --late-soft:#FAE6E7; --late-ink:#B0424C;
   --skip:#5F7177; --skip-soft:#E6ECEE;
   --blue:#2F57A6; --blue-soft:#E2EBF9; --violet:#6B459C; --violet-soft:#ECE4F6; /* quick actions only */
   --display:var(--body);
@@ -27,7 +27,7 @@ img{max-width:100%}
     --accent:#72BACA; --accent-ink:#0E191C; --accent-soft:#1D3A41;
     --mashov:#3A3212; --mashov-ink:#F2DC85;
     --ok:#74C795; --ok-soft:#173528; --warn:#E5B55A; --warn-soft:#3A2D14; --bad:#EE8A77; --bad-soft:#3D1E19;
-    --mic:#74C795; --mic-ink:#0F2A1D; --going:#79B4CB; --going-soft:#1D333C; --full:#7CC79A; --full-soft:#1B3529; --due:#E3B558; --due-soft:#383019; --due-ink:#E8C274; --late:#DB8389; --late-soft:#3E2428; --late-ink:#EFA0A5;
+    --going:#79B4CB; --going-soft:#1D333C; --full:#7CC79A; --full-soft:#1B3529; --due:#E3B558; --due-soft:#383019; --due-ink:#E8C274; --late:#DB8389; --late-soft:#3E2428; --late-ink:#EFA0A5;
     --skip:#A3B3B8; --skip-soft:#22343A; --blue:#9DBBF2; --blue-soft:#1E2E4C; --violet:#C8ACEE; --violet-soft:#32244A;
     color-scheme:dark;
   }
@@ -37,7 +37,7 @@ img{max-width:100%}
   --accent:#72BACA; --accent-ink:#0E191C; --accent-soft:#1D3A41;
   --mashov:#3A3212; --mashov-ink:#F2DC85;
   --ok:#74C795; --ok-soft:#173528; --warn:#E5B55A; --warn-soft:#3A2D14; --bad:#EE8A77; --bad-soft:#3D1E19;
-    --mic:#74C795; --mic-ink:#0F2A1D; --going:#79B4CB; --going-soft:#1D333C; --full:#7CC79A; --full-soft:#1B3529; --due:#E3B558; --due-soft:#383019; --due-ink:#E8C274; --late:#DB8389; --late-soft:#3E2428; --late-ink:#EFA0A5;
+    --going:#79B4CB; --going-soft:#1D333C; --full:#7CC79A; --full-soft:#1B3529; --due:#E3B558; --due-soft:#383019; --due-ink:#E8C274; --late:#DB8389; --late-soft:#3E2428; --late-ink:#EFA0A5;
   --skip:#A3B3B8; --skip-soft:#22343A; --blue:#9DBBF2; --blue-soft:#1E2E4C; --violet:#C8ACEE; --violet-soft:#32244A;
   color-scheme:dark;
 }
@@ -189,7 +189,8 @@ footer.foot .wrap{padding-block:1rem 2rem;display:flex;flex-wrap:wrap;gap:.5rem 
 .search{position:relative}
 .search svg{position:absolute;inset-inline-start:.9rem;top:50%;translate:0 -50%;color:var(--muted);pointer-events:none}
 .search .input{padding-inline-start:2.8rem}
-textarea.input{min-height:6.5rem;resize:vertical;line-height:1.5}
+/* one line that grows with its text (useGrow) */
+textarea.input{display:block;padding-block:.65rem;resize:none;overflow:hidden;line-height:1.5}
 /* iPhone Safari gives a date field its own minimum width and ignores width:100%, so it ran past the card; this keeps it inside */
 input.input[type=date]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;text-align:start}
 input.input[type=date]::-webkit-date-and-time-value{text-align:start;min-height:1.5em}
@@ -418,20 +419,27 @@ details.more[open] summary{margin-bottom:.4rem}
 .yn{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.75rem 1rem;align-items:center;padding-block:.9rem;border-bottom:1px solid var(--line)}
 .yn .opts{grid-template-columns:repeat(2,6rem)}
 .yn .stmt{font-weight:700;font-size:1.08rem}
-.convo{display:flex;flex-direction:column;gap:.5rem}
-/* grows with its text up to about eight lines, and scrolls from there */
-textarea.input.grow{min-height:0;padding-block:.65rem;max-height:15rem;resize:none;overflow-y:auto}
-.convo-entry span{white-space:pre-line;overflow-wrap:anywhere}
-.convo-entry{display:grid;grid-template-columns:7rem minmax(0,1fr) auto;gap:.75rem;align-items:start;padding:.6rem .8rem;background:var(--surface-2);border-radius:12px}
+/* conversations: a line to write in with a round "+", and under it what was said, along a line in time (as in RoleCall) */
+.convo-new{display:flex;align-items:flex-end;gap:.5rem}
+.convo-new .input{flex:1;min-width:0}
+.convo-add{flex:none;display:grid;place-items:center;width:3rem;height:3rem;padding:0;border:none;border-radius:50%;background:var(--accent-soft);color:var(--accent);cursor:pointer;transition:background .2s,color .2s}
+.convo-add svg{width:22px;height:22px}
+.convo-add.on{background:var(--accent);color:var(--accent-ink)}
+.convo-when{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem .6rem}
+.convo-when .err{flex-basis:100%}
+.convo{list-style:none;margin:.2rem 0 0;padding:0 .4rem 0 0}
+.convo li{position:relative;display:flex;align-items:flex-start;gap:.5rem;padding:0 1.2rem 1rem 0;border-inline-start:2px solid var(--line)}
+.convo li:last-child{padding-bottom:.1rem}
+.convo li::before{content:"";position:absolute;inset-inline-start:-7px;top:.35rem;width:12px;height:12px;border-radius:50%;background:var(--accent)}
+.convo div{flex:1;min-width:0}
+.convo p{white-space:pre-line;overflow-wrap:anywhere}
+.convo-del{flex:none;display:grid;place-items:center;width:2.75rem;height:2.75rem;margin-top:-.3rem;padding:0;border:none;border-radius:50%;background:none;color:var(--bad);cursor:pointer}
+.convo-del:hover{background:var(--bad-soft)}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
-@media (min-width:761px){.two.when-what{grid-template-columns:11rem minmax(0,1fr)}}
 .saved{font-size:.85rem;color:var(--ok);font-weight:700;white-space:nowrap}
-/* "saved" flash in the corner of a text field (left in RTL); the field keeps room for it */
+/* "saved" flash on the bottom edge of a text field (left in RTL), where it covers no text */
 .saves{position:relative}
-.saves .input{padding-inline-end:5.5rem}
-.saves textarea.input{padding-inline-end:.9rem;padding-bottom:2.2rem}
-.save-hint{position:absolute;inset-inline-end:.6rem;bottom:.55rem;padding:.1rem .55rem;border-radius:999px;background:var(--ok-soft);color:var(--ok);font-size:.85rem;font-weight:700;pointer-events:none;opacity:0;transition:opacity .2s}
-.saves:has(input) .save-hint{bottom:50%;transform:translateY(50%)}
+.save-hint{position:absolute;inset-inline-end:.8rem;bottom:0;transform:translateY(60%);z-index:1;padding:0 .55rem;border-radius:999px;background:var(--ok-soft);color:var(--ok);font-size:.85rem;font-weight:700;pointer-events:none;opacity:0;transition:opacity .2s}
 .save-hint.on{opacity:1}
 .save-hint.fail{background:var(--bad-soft);color:var(--bad)}
 .saved.fail{color:var(--bad);white-space:normal}
@@ -732,7 +740,7 @@ select.input{cursor:pointer}
   .entry-body{padding-inline:.7rem}
   .srow-txt{grid-template-columns:minmax(0,1fr)}
   .brow{grid-template-columns:minmax(0,1fr)}
-  .convo-entry{grid-template-columns:minmax(0,1fr)}
+  .convo-add{width:2.75rem;height:2.75rem}
   /* phone: progress and days left as two small tiles, each a heading, a big number and a short line */
   .hero-row.duo{gap:.75rem}
   .hero-row.duo>.card{padding:.9rem;gap:.5rem}
@@ -795,9 +803,7 @@ select.input{cursor:pointer}
   .note{padding:.7rem .8rem}
   .help-line{min-height:2.2rem;font-size:.85rem}
   .input{min-height:2.75rem;padding-block:.4rem;font-size:1rem}
-  textarea.input{min-height:5rem}
-  textarea.input.grow{padding-block:.56rem}
-  .voice{--m:2.75rem}
+  textarea.input{padding-block:.56rem}
   .ro{min-height:2.6rem;padding:.4rem .75rem}
   .opt{min-height:2.6rem}
   /* a 1–5 answer in one row of five; with enlarged text they wrap to two */
@@ -1031,55 +1037,6 @@ dialog.finder>div{display:flex;flex-direction:column;gap:.9rem;padding:1rem}
 .finder p{margin:0}
 .finder-sub{display:block;font-weight:400}
 .pick-row.none,.pick-row.none:hover{cursor:default;border-style:dashed;border-color:var(--line);background:none}
-
-/* speaking into a field (VoiceText): a round microphone beside it, with the gestures of WhatsApp's voice message */
-.v-box{position:relative}
-.v-box textarea{display:block}
-.voice.can textarea.input{width:calc(100% - var(--m,3rem) - .5rem);margin-inline-end:calc(var(--m,3rem) + .5rem)}
-.voice.on textarea.input,.voice.on textarea.input.grow{padding-bottom:3.4rem}
-.saves .voice.can~.save-hint{inset-inline-end:4.1rem}
-.v-bar{position:absolute;inset-inline-end:0;bottom:0;display:flex;align-items:center;gap:.6rem}
-.v-bar:not(.v-is-idle){inset-inline-start:0;height:var(--m,3rem);padding-inline-start:.3rem}
-/* the strip with the clock and the lines, inside the field; the round button stays where it was */
-.v-bar:not(.v-is-idle)::before{content:"";position:absolute;inset:.05rem .3rem .3rem;inset-inline-end:calc(var(--m,3rem) + .8rem);border-radius:999px;background:var(--surface-2)}
-.v-bar>:not(.sr-only){position:relative}
-.v-hold{flex:none;z-index:2}
-.v-is-hold .v-hold,.v-is-bin .v-hold{margin-inline-start:auto}
-.v-mic{position:relative;flex:none;display:grid;place-items:center;width:var(--m,3rem);height:var(--m,3rem);padding:0;border:none;border-radius:50%;background:color-mix(in srgb,var(--mic) 13%,var(--surface));color:var(--mic);cursor:pointer;touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
-.v-mic:hover{filter:brightness(.94)}
-.v-is-locked .v-mic,.v-is-busy .v-mic{margin-inline-start:auto}
-.v-is-hold .v-mic,.v-is-locked .v-mic,.v-is-busy .v-mic{background:var(--mic);color:var(--mic-ink)}
-.v-is-hold .v-mic{scale:1.25;box-shadow:0 6px 18px -4px rgba(0,0,0,.4)}
-.v-mic:disabled{opacity:.5}
-.v-lock{position:absolute;bottom:0;inset-inline:.05rem;display:flex;flex-direction:column;align-items:center;gap:.2rem;padding-top:.6rem;border-radius:999px;background:var(--surface);color:var(--muted);box-shadow:0 4px 18px -4px rgba(0,0,0,.35)}
-.v-lock b{line-height:1}
-.v-say{padding-inline:.9rem 0}
-.v-slide{flex:none;margin-inline-end:1rem;white-space:nowrap}
-.v-wave{flex:1 1 0;min-width:0;height:1.6rem;display:flex;direction:ltr;align-items:center;justify-content:flex-end;gap:2px;overflow:hidden}
-.v-wave i{flex:none;width:3px;border-radius:3px;background:var(--mic)}
-.v-is-locked .v-wave{margin-inline-end:.8rem}
-.v-time{flex:none;min-width:2.2rem;text-align:center}
-.v-red{flex:none;display:grid;margin-inline-start:.7rem;color:var(--bad)}
-.v-toss{flex:none;display:grid;place-items:center;width:2.7rem;height:2.7rem;padding:0;border:none;border-radius:50%;background:none;color:var(--bad);cursor:pointer}
-.v-toss:hover{background:var(--bad-soft)}
-.v-note{display:block;margin-top:.35rem}
-.v-bin{position:relative;margin-inline-start:.7rem;display:grid;color:var(--muted)}
-.v-bin svg{overflow:visible}
-.v-fall{position:absolute;inset:0;color:var(--bad);opacity:0}
-.v-lid{transform-box:view-box;transform-origin:5px 7px}
-@media (prefers-reduced-motion:no-preference){
-  .v-red{animation:v-blink 1s ease-in-out infinite alternate}
-  .v-lock b{animation:v-nudge .7s ease-in-out infinite alternate}
-  .v-lock{transition:height .08s linear}
-  .v-fall{animation:v-fall 1.1s ease-in both}
-  .v-bin .v-lid{animation:v-lid 1.4s ease-in-out both}
-  .v-bin>svg{animation:v-shake 1.5s ease-out both}
-}
-@keyframes v-blink{to{opacity:.15}}
-@keyframes v-nudge{to{translate:0 -4px}}
-@keyframes v-fall{0%{opacity:1;translate:0 0;animation-timing-function:ease-out}45%{opacity:1;translate:0 -3.4rem;rotate:180deg;animation-timing-function:ease-in}88%{opacity:1;translate:0 0;rotate:360deg;scale:.55}100%{opacity:0;rotate:360deg;scale:.4}}
-@keyframes v-lid{0%,10%{rotate:0deg}30%,72%{rotate:-65deg}88%,100%{rotate:0deg}}
-@keyframes v-shake{0%{opacity:0}20%,90%{opacity:1}100%{opacity:0}}
 
 /* The phone's shell (as in RoleCall): the account, the bell and accessibility in round buttons on the right,
    the name on the left, the pages in the floating bar */
