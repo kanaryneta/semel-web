@@ -81,9 +81,9 @@ dialog.stay .btn{width:100%;justify-content:center}
 .spread{display:flex;flex-wrap:wrap;gap:.75rem;align-items:center;justify-content:space-between}
 .stack{display:flex;flex-direction:column;gap:1rem}
 
-/* Top bar: the name and the buttons, the pages in a row under them */
+/* Top bar, one row: the name, the pages, the buttons */
 .topbar{background:var(--surface);border-bottom:1px solid var(--line)}
-.topbar .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem 1rem;padding-block:.7rem}
+.topbar .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem .9rem;padding-block:.7rem}
 .brand{font-family:var(--display);font-weight:800;font-size:1.55rem;letter-spacing:-.01em;color:var(--accent);white-space:nowrap}
 button.brand{display:inline-flex;align-items:center;gap:.55rem;background:none;border:0;padding:0;margin:0;cursor:pointer;border-radius:12px;line-height:inherit}
 /* the name faces the folder's middle; the flower rises above it */
@@ -91,19 +91,26 @@ button.brand{display:inline-flex;align-items:center;gap:.55rem;background:none;b
 button.brand:hover{opacity:.8}
 button.brand:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 .nav-ico{flex:none}
-.mainnav{display:flex;flex-wrap:wrap;gap:.2rem;flex-basis:100%;min-width:0}
-.mainnav button{display:inline-flex;align-items:center;gap:.5rem;min-height:2.6rem;padding:.2rem .85rem;border-radius:12px;border:none;background:none;font-weight:700;color:var(--muted);cursor:pointer;white-space:nowrap}
+.mainnav{display:flex;flex-wrap:wrap;gap:.25rem;min-width:0}
+.mainnav button{display:inline-flex;align-items:center;min-height:2.6rem;padding:.2rem .85rem;border-radius:12px;border:none;background:none;font-weight:700;color:var(--muted);cursor:pointer;white-space:nowrap}
 .mainnav button:hover{background:var(--surface-2);color:var(--ink)}
 .mainnav button[aria-current="page"]{color:var(--accent)}
 .mainnav .slide-pill{border-radius:12px;background:var(--accent-soft)}
+/* no room for one row (a narrower window, or larger text: rem here follows the text size): first the pages move closer, then they drop to a row of their own */
+@media (min-width:761px){
+  .topbar .wrap{container-type:inline-size;position:relative;z-index:6}
+  @container (max-width:60.6rem){.mainnav.many{gap:.1rem}.mainnav.many button{padding-inline:.6rem}}
+  @container (max-width:56.8rem){.mainnav.many{order:3;flex-basis:100%}}
+  @container (max-width:54rem){.mainnav{order:3;flex-basis:100%}}
+}
 /* phone: a floating glass capsule with the pages, a tinted capsule behind the current one */
 .dock{display:none}
 /* bell, accessibility and the user, at the far side */
 .tools{display:flex;align-items:center;gap:.5rem;margin-inline-start:auto}
 .pop{position:relative}
-.tool-btn{position:relative;display:inline-grid;place-items:center;width:2.6rem;height:2.6rem;padding:0;border:1px solid var(--line-2);border-radius:12px;background:var(--surface);color:var(--accent);cursor:pointer}
+.tool-btn{position:relative;display:inline-grid;place-items:center;width:2.6rem;height:2.6rem;padding:0;border:1px solid var(--line-2);border-radius:50%;background:var(--surface);color:var(--accent);cursor:pointer}
 .tool-btn:hover,.tool-btn[aria-expanded="true"]{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
-.tool-btn.avatar{border-radius:50%;background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:800;font-size:.95rem}
+.tool-btn.avatar{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:800;font-size:.95rem}
 .tool-btn.avatar:hover,.tool-btn.avatar[aria-expanded="true"]{background:var(--accent);color:var(--accent-ink);box-shadow:0 0 0 3px var(--accent-soft)}
 .tool-badge{position:absolute;top:-.3rem;inset-inline-end:-.35rem;min-width:1.25rem;height:1.25rem;padding-inline:.25rem;border-radius:999px;background:var(--bad);color:var(--surface);font-size:.72rem;font-weight:800;line-height:1.25rem;text-align:center;box-shadow:0 0 0 2px var(--surface)}
 .pop-panel{position:absolute;top:calc(100% + .5rem);inset-inline-end:0;z-index:6;display:flex;flex-direction:column;align-items:flex-start;gap:.75rem;min-width:15rem;width:max-content;max-width:min(24rem,calc(100vw - 32px));padding:1rem;background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 30px -10px rgba(0,0,0,.3)}
@@ -1152,7 +1159,7 @@ dialog.finder>div{display:flex;flex-direction:column;gap:.9rem;padding:1rem}
   /* with large text the name drops under the buttons instead of covering them */
   .topbar .wrap{gap:.4rem}
   .tools{margin-inline-start:0;gap:.3rem}
-  .tool-btn{width:44px;height:44px;border-radius:50%}
+  .tool-btn{width:44px;height:44px}
   .tool-btn.avatar,.tool-btn.avatar:hover{width:44px;height:44px;background:var(--accent-soft);border-color:transparent;color:var(--accent);font-size:1rem;box-shadow:none}
   .tool-btn.avatar[aria-expanded="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);box-shadow:none}
   .tools>.pop:has(>.avatar){order:-1}

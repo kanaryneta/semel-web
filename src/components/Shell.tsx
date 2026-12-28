@@ -226,7 +226,7 @@ export function Shell() {
   if (s.viewClasses().length) nav.push(['classview', 'מבט כיתתי']);
   if (s.managesStaff) nav.push(['staff', 'שיבוץ מורים']);
   // whoever can add students to the Semel list (an English teacher only fills)
-  if (s.listClasses().length) nav.push(['semel', 'רשימת תיקי סמ״ל']);
+  if (s.listClasses().length) nav.push(['semel', 'תיקי סמ״ל']);
   // closed files of students who finished ט׳: the whole archive for the list managers, a homeroom teacher's own former students
   if (s.seesArchive) nav.push(['archive', 'ארכיון']);
   const cur: Tab = s.ui.view === 'staff' || s.ui.view === 'semel' || s.ui.view === 'archive' || s.ui.view === 'classview' ? s.ui.view : s.ui.view === 'dashboard' || (!s.fills && R.dashboard) ? 'dashboard' : 'home';
@@ -267,6 +267,11 @@ export function Shell() {
         <div className="wrap">
           {/* the name leads home: the first tab, each role's main page (all the files, the grade's snapshot, my class) */}
           <button className="brand" aria-label="מערכת סמ״ל: למסך הבית" onClick={() => open(nav[0]?.[0] ?? 'home')}><img src="/logo.svg" alt="" />מערכת סמ״ל</button>
+          <Slide as="nav" className={`mainnav ${nav.length > 4 ? 'many' : ''}`} aria-label="ניווט ראשי">
+            {nav.map(([v, l]) => (
+              <button key={v} aria-current={cur === v ? 'page' : undefined} onClick={() => open(v)}>{l}</button>
+            ))}
+          </Slide>
           <div className="tools">
             <FindStudent />
             <Bell />
@@ -274,11 +279,6 @@ export function Shell() {
               {(close) => <Account onPassword={() => { close(); setPw(true); }} />}
             </Pop>
           </div>
-          <Slide as="nav" className="mainnav" aria-label="ניווט ראשי">
-            {nav.map(([v, l]) => (
-              <button key={v} aria-current={cur === v ? 'page' : undefined} onClick={() => open(v)}><Icon name={v} />{l}</button>
-            ))}
-          </Slide>
         </div>
       </header>
       {pw && <PasswordDialog onClose={() => setPw(false)} />}
