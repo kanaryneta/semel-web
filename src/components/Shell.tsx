@@ -7,7 +7,7 @@ import { useStore, type Notif } from '../store';
 import { ArchiveView } from './ArchiveView';
 import { BulkView } from './BulkView';
 import { ClassView } from './ClassView';
-import { Icon, initials } from './common';
+import { Copyright, Icon, initials } from './common';
 import { Dashboard } from './Dashboard';
 import { FindStudent } from './FindStudent';
 import { HomeView, UnitView } from './Home';
@@ -306,6 +306,7 @@ export function Shell() {
               {s.ui.resetArm ? (SERVER ? 'לחצו שוב כדי לאפס את נתוני ההדגמה אצל כולם' : 'לחצו שוב כדי לאפס את נתוני ההדגמה') : 'איפוס נתוני ההדגמה'}
             </button>
           )}
+          <Copyright />
         </div>
       </footer>
     </>

@@ -24,6 +24,9 @@ export const Ring = ({ pct, tone, children }: { pct: number; tone?: 'ok' | 'warn
   </span>
 );
 
+/** The small copyright line at the bottom of every page, once signed in. */
+export const Copyright = () => <p className="copy">© {new Date().getFullYear()} נטע כנרי</p>;
+
 export const StatusChip = ({ status }: { status: Status }) => <span className={`chip ${status}`}>{STATUS_LABEL[status]}</span>;
 
 export function DeadlineCard() {
